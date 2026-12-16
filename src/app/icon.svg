@@ -1,1 +1,10 @@
-<svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg"><rect width="40" height="40" fill="#191916" rx="10"/><g stroke="#fff" stroke-linecap="round" stroke-width="4.4"><path d="M7 19 16 9m-6 18L26 9M15 31l16-18m-7 18 9-10"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="#101532">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      svg { fill: white; }
+    }
+  </style>
+  <!-- Two bands leave a pixel of clear space at tab size. -->
+  <path id="track" d="M15.8 1H5A4.5 4.5 0 0 0 5 10H11A.5 .5 0 0 1 11 11H3.48L2.66 12H11A1.5 1.5 0 0 0 11 9H5A3 3 0 0 1 5 3H14.16Z"/>
+  <use href="#track" transform="rotate(180 8 8)"/>
+</svg>

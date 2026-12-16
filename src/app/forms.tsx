@@ -4,7 +4,7 @@ import { type Invite, type Reference, cleanTags } from '@/lib/model'
 import { resolveDirection } from '@/lib/directions'
 import { makeBrief } from '@/lib/brief'
 import { api, type State } from './client'
-import { Artwork, ProjectSelect, useAction, CopyButton } from './shared'
+import { ActionButton, Artwork, ProjectSelect, useAction, CopyButton } from './shared'
 
 type Draft = Invite & { token?: string; file?: File }
 export function Editor({
@@ -123,8 +123,8 @@ export function Editor({
               ) : (
                 <>
                   <Upload size={28} />
-                  <b>Drop a screenshot or click to browse</b>
-                  <span>Paste an image, or choose a PNG or JPEG up to 4 MB</span>
+                  <b>Choose a screenshot</b>
+                  <span>Click, drop or paste a PNG or JPEG up to 4 MB.</span>
                 </>
               )}
             </label>
@@ -172,28 +172,39 @@ export function Editor({
               defaultValue={item?.note ?? draft.note}
               rows={3}
               maxLength={1200}
-              placeholder="What should we borrow or avoid?"
+              placeholder="What should your agent borrow or avoid?"
             />
           </label>
-          <label>
-            Tags
-            <input
-              name="tags"
-              defaultValue={item?.tags.join(', ')}
-              placeholder="Portfolio, editorial, type"
-            />
-          </label>
-          <label>
-            Source URL{' '}
-            <input
-              name="source"
-              type="url"
-              pattern="https?://.+"
-              defaultValue={item?.source ?? draft.source}
-              placeholder="https://…"
-              maxLength={1000}
-            />
-          </label>
+          <details
+            className="extra-fields"
+            onInvalid={(event) => {
+              event.currentTarget.open = true
+            }}
+            open={Boolean(item?.source || item?.tags.length || draft.source)}
+          >
+            <summary>Tags and source link</summary>
+            <div className="stack">
+              <label>
+                Tags
+                <input
+                  name="tags"
+                  defaultValue={item?.tags.join(', ')}
+                  placeholder="Portfolio, editorial, type"
+                />
+              </label>
+              <label>
+                Source URL{' '}
+                <input
+                  name="source"
+                  type="url"
+                  pattern="https?://.+"
+                  defaultValue={item?.source ?? draft.source}
+                  placeholder="https://…"
+                  maxLength={1000}
+                />
+              </label>
+            </div>
+          </details>
           {item ? (
             <>
               <label>
@@ -220,7 +231,7 @@ export function Editor({
                 </label>
               )}
               <p className="helper">
-                Colors and proportions are measured automatically.{' '}
+                Slopless measures colors and proportions.{' '}
                 {library.vision
                   ? 'Vision analysis is optional.'
                   : 'No image is sent to an AI service during upload.'}
@@ -267,9 +278,9 @@ export function Editor({
             <button className="btn" type="button" onClick={close}>
               Cancel
             </button>
-            <button className="btn primary" type="submit" disabled={pending || (!item && !file)}>
+            <ActionButton type="submit" disabled={pending || (!item && !file)}>
               {pending ? 'Saving…' : item ? 'Save changes' : 'Save reference'}
-            </button>
+            </ActionButton>
           </>
         )}
       </footer>
@@ -305,10 +316,10 @@ export function NewProject({ done }: { done: (name: string) => void }) {
         Briefs combine matching project references with your chosen direction.
       </p>
       {error && <p role="alert">{error}</p>}
-      <button disabled={pending} className="btn primary">
+      <ActionButton disabled={pending}>
         <Plus />
         Create project
-      </button>
+      </ActionButton>
     </form>
   )
 }
@@ -365,6 +376,9 @@ export function Brief({
         </div>
         {brief.direction.prefer && <p>{brief.direction.prefer}</p>}
         {brief.direction.avoid && <p>Avoid — {brief.direction.avoid}</p>}
+        {brief.direction.decisions?.map((decision) => (
+          <p key={decision}>Approved — {decision}</p>
+        ))}
         <h3>References</h3>
         {brief.matches.length > 0 && (
           <label className="opt">
@@ -456,9 +470,9 @@ export function Brief({
           onChange={(e) => change(e.target.value)}
         />
       </label>
-      <button disabled={!task.trim()} className="btn primary">
+      <ActionButton disabled={!task.trim()}>
         Generate brief <ArrowRight />
-      </button>
+      </ActionButton>
     </form>
   )
 }

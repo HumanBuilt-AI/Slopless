@@ -33,13 +33,29 @@ test('stdio shares live library changes, scoped images and single-use uploads wi
     const [first, ...rest] = result.content
     assert.ok(first?.type === 'text')
     assert.ok(!result.isError, first.text)
-    return { text: first.text, rest }
+    return { text: first.text, rest, structured: result.structuredContent }
   }
   assert.ok((await client.listPrompts()).prompts.some((p) => p.name === 'slopless'))
   const task = 'Design a portfolio homepage'
   const brief = (args: Record<string, string | boolean> = {}) =>
     call('get_design_brief', { project, task, ...args })
-  assert.match((await brief()).text, /No matching references/)
+  const empty = await brief()
+  assert.match(empty.text, /No matching references/)
+  assert.match(empty.text, /review_design/)
+  const inspect = async (evidence: unknown[]) =>
+    CallToolResultSchema.parse(
+      await client.callTool({
+        name: 'review_design',
+        arguments: { task, revision: 'before', evidence },
+      }),
+    )
+  const partial = await inspect([
+    { id: 'phone', status: 'unavailable', observation: 'Only a wide screenshot' },
+  ])
+  assert.equal(partial.structuredContent?.status, 'incomplete')
+  assert.ok(
+    (await inspect([{ id: 'ghost', status: 'pass', observation: 'Unknown check' }])).isError,
+  )
 
   // Simulate saving through another process while the MCP client stays connected.
   const sample = (await db.list()).references.find((r) => r.example === 'forma')
@@ -74,6 +90,33 @@ test('stdio shares live library changes, scoped images and single-use uploads wi
   assert.match(full.text, /Borrow Typography/)
   assert.match(full.text, /Observation —/)
   assert.match(full.text, /Palette —/)
+  assert.deepEqual(full.structured?.references, [{ id: 'custom', title: 'Studio reference' }])
+  const used = [{ id: 'custom', influence: 'Set the wordmark above the photograph.' }]
+  const report = (overrides: Record<string, unknown> = {}) =>
+    client
+      .callTool({
+        name: 'report_reference_usage',
+        arguments: {
+          task,
+          project,
+          direction: 'Print',
+          brief_id: full.structured?.brief_id,
+          used,
+          ...overrides,
+        },
+      })
+      .then((r) => CallToolResultSchema.parse(r))
+  const receipt = await report()
+  assert.deepEqual(receipt.structuredContent?.used, [{ ...used[0], title: 'Studio reference' }])
+  assert.ok(!JSON.stringify(receipt).includes(note))
+  for (const invalid of [
+    { used: [...used, ...used] },
+    { used: [{ id: sample.id, influence: 'Wrong project' }] },
+    { used: [{ id: 'custom', influence: ' ' }] },
+    { task: 'Another task' },
+    { include_analysis: false },
+  ])
+    assert.ok((await report(invalid)).isError)
   const clean = await brief({ direction: 'Print', include_analysis: false })
   assert.ok(clean.text.includes(note))
   assert.doesNotMatch(clean.text, /Observation —|Palette —/)
@@ -89,6 +132,14 @@ test('stdio shares live library changes, scoped images and single-use uploads wi
   assert.equal(textOnly.text, full.text)
   assert.equal(textOnly.rest.length, 0)
   assert.match((await brief()).text, /No matching references/)
+  await db.saveSettings({
+    ...settings,
+    revision: settings.revision + 1,
+    directions: settings.directions.map((d) =>
+      d.id === 'print' ? { ...d, prefer: 'Updated preference' } : d,
+    ),
+  })
+  assert.ok((await report()).isError)
 
   const upload = await call('add_reference', { project, note })
   const link = new URL(upload.text.trim().split('\n').at(-1)!)

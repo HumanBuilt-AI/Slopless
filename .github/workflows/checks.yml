@@ -1,0 +1,55 @@
+name: Slopless
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: slopless-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App and MCP
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      TEST_BROWSER: chromium
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+  policies:
+    name: Database isolation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check both migrations in disposable Postgres
+        run: |
+          export PATH="$(pg_config --bindir):$PATH"
+          export PGHOST="$(mktemp -d)"
+          export PGDATA="$PGHOST/data"
+          initdb --auth-local=trust --auth-host=reject --username=postgres
+          pg_ctl -o "-k $PGHOST -c listen_addresses=''" -l "$PGHOST/server.log" -w start
+          trap 'pg_ctl -m fast -w stop' EXIT
+          psql -X -v ON_ERROR_STOP=1 -U postgres -d postgres -f tests/policies.sql

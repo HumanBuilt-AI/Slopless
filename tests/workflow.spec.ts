@@ -2,6 +2,92 @@ import { test, expect } from '@playwright/test'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
+import { examples } from '../src/lib/examples'
+import { initialSettings } from '../src/lib/directions'
+
+test('glass actions and layout controls respect accessibility settings', async ({ page }) => {
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.goto('/')
+  const add = page.getByRole('button', { name: 'Add reference', exact: true })
+  const edge = () => add.evaluate((el) => getComputedStyle(el, '::before').content)
+  await add.hover({ position: { x: 10, y: 12 } })
+  await expect(add).toHaveCSS('backdrop-filter', /blur/)
+  const first = await add.evaluate((el) => el.style.getPropertyValue('--light-at'))
+  expect(first).toContain('px')
+  await add.hover({ position: { x: 80, y: 12 } })
+  expect(await add.evaluate((el) => el.style.getPropertyValue('--light-at'))).not.toBe(first)
+  await page.mouse.move(0, 0)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  expect(await edge()).toBe('none')
+  const list = page.getByRole('button', { name: 'List view' })
+  await list.focus()
+  await page.keyboard.press('Enter')
+  await expect(list).toHaveAttribute('aria-pressed', 'true')
+  await expect(list).toBeFocused()
+  const segment = page.getByRole('group', { name: 'Reference layout' })
+  expect(await segment.evaluate((el) => getComputedStyle(el, '::before').transitionDuration)).toBe(
+    '0s',
+  )
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+  })
+  expect(
+    await add.evaluate((el) => {
+      const style = getComputedStyle(el)
+      return [style.backdropFilter, style.backgroundColor, style.transitionDuration]
+    }),
+  ).toEqual(['none', 'rgb(237, 243, 255)', '0s'])
+  await add.hover()
+  await expect(add).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  expect(await edge()).toBe('none')
+})
+
+test('portrait references keep their framing and align with adjacent previews', async ({
+  page,
+}) => {
+  const library = examples()
+  const sizes = [
+    [700, 800],
+    [600, 800],
+    [1200, 900],
+  ]
+  const references = sizes.map(([width, height], index) => ({
+    ...library.references[index],
+    width,
+    height,
+  }))
+  await page.route('**/api/library', (route) =>
+    route.fulfill({
+      json: { ...library, references, settings: { ...initialSettings(), revision: 1 } },
+    }),
+  )
+  await page.goto('/')
+  const thumbs = page.locator('.library-grid .thumb')
+  await expect(thumbs).toHaveCount(3)
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    const boxes = await thumbs.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { width, height, bottom } = node.getBoundingClientRect()
+        return {
+          ratio: width / height,
+          bottom,
+          fit: getComputedStyle(node.querySelector('img')!).objectFit,
+        }
+      }),
+    )
+    for (const [index, box] of boxes.entries()) {
+      expect(box.ratio).toBeCloseTo(sizes[index][0] / sizes[index][1], 2)
+      expect(box.fit).toBe('contain')
+      if (index < 2 || width === 1440)
+        expect(Math.abs(box.bottom - boxes[0].bottom)).toBeLessThan(1)
+    }
+  }
+})
 
 test('Save, reload, search, star, edit, preview brief, delete', async ({ page }) => {
   await page.goto('/')
@@ -9,6 +95,11 @@ test('Save, reload, search, star, edit, preview brief, delete', async ({ page })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   await expect(button('Open Forma Studio')).toBeVisible()
   await page.screenshot({ path: 'test-results/library.jpg', quality: 90 })
+  await button('Hide sidebar').click()
+  await expect(page.getByRole('navigation')).toBeHidden()
+  await expect(button('Show sidebar')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(button('Hide sidebar')).toBeFocused()
   await button('New project').click()
   await page.getByLabel('Project name').fill('Garden')
   await button('Create project').click()
@@ -18,7 +109,13 @@ test('Save, reload, search, star, edit, preview brief, delete', async ({ page })
   await page.getByLabel('Title', { exact: true }).fill('Wildflowers')
   await page.screenshot({ path: 'test-results/add.jpg', quality: 90 })
   await page.getByLabel('Designer note').fill('Botanical illustrations')
+  await expect(page.getByLabel('Tags', { exact: true })).toBeHidden()
+  await page.getByText('Tags and source link').click()
+  await page.getByLabel('Tags', { exact: true }).fill('flora, flowers')
+  await page.getByLabel('Source URL').fill('https://example.com/garden')
+  await page.getByText('Tags and source link').click()
   await button('Save reference').click()
+  await expect(page.locator('.metadata')).toContainText('Botanical illustrations')
   await expect(button('Open Wildflowers')).toBeVisible()
   await button('Star Wildflowers').click()
   await expect(button('Unstar Wildflowers')).toBeVisible()
@@ -27,6 +124,8 @@ test('Save, reload, search, star, edit, preview brief, delete', async ({ page })
   await expect(page.locator('.ref')).toHaveCount(1)
   await button('List view').click()
   await button('Open Wildflowers').click()
+  await expect(page.getByLabel('Tags', { exact: true })).toHaveValue(/^flora, flowers(,|$)/)
+  await expect(page.getByLabel('Source URL')).toHaveValue('https://example.com/garden')
   await expect(page.getByLabel('Design observations')).toHaveValue(/light areas/)
   await page.getByLabel('Designer note').fill('Layered botanical photography')
   await button('Save changes').click()
@@ -79,6 +178,8 @@ test('MCP SDK client completes a real tool and upload round trip', async ({
       'add_reference',
       'get_design_brief',
       'list_library',
+      'report_reference_usage',
+      'review_design',
     ])
     const prompts = await client.listPrompts()
     expect(prompts.prompts.map((p) => p.name)).toContain('slopless')
@@ -95,6 +196,27 @@ test('MCP SDK client completes a real tool and upload round trip', async ({
         await client.callTool({ name: 'get_design_brief', arguments: { project, task } }),
       )
     const data = await get('Studio site', 'Architecture studio portfolio')
+    expect(data.structuredContent?.review_plan).toContainEqual(
+      expect.objectContaining({ id: 'portfolio' }),
+    )
+    const review = await client.callTool({
+      name: 'review_design',
+      arguments: { task: 'Architecture studio portfolio', revision: 'preview', evidence: [] },
+    })
+    expect(review.structuredContent).toMatchObject({ status: 'incomplete' })
+    const receipt = await client.callTool({
+      name: 'report_reference_usage',
+      arguments: {
+        project: 'Studio site',
+        task: 'Architecture studio portfolio',
+        brief_id: data.structuredContent?.brief_id,
+        used: [],
+      },
+    })
+    expect(receipt.structuredContent).toMatchObject({
+      used: [],
+      unused: expect.arrayContaining([expect.objectContaining({ title: 'Forma Studio' })]),
+    })
     expect(data.content[0]).toMatchObject({
       type: 'text',
       text: expect.stringContaining('Forma Studio'),
@@ -183,7 +305,7 @@ test('workspace removes only starter content and works with an empty library', a
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('button', { name: /Directions/ }).click()
   await page.getByRole('button', { name: 'New direction' }).click()
-  const offset = page.getByRole('button', { name: 'Select Offset Festival' })
+  const offset = page.getByRole('button', { name: 'Select Offset Festival', exact: true })
   await expect(offset).toHaveCount(0)
   await page.getByRole('button', { name: 'Show starter designs' }).click()
   await offset.click()
@@ -221,6 +343,13 @@ test('first brief, new direction, project assignment, MCP override and replay', 
   await button('Get started').click()
   if (await button('Show starter designs').isVisible()) await button('Show starter designs').click()
   await button('Select Forma Studio').click()
+  await page.getByLabel('Find designs').fill('Wildland')
+  await expect(button('Select Forma Studio')).toBeHidden()
+  await button('Deselect Forma Studio').click()
+  await expect(button('Start with words')).toBeVisible()
+  await page.getByLabel('Find designs').clear()
+  await expect(button('Select Forma Studio')).toHaveAttribute('aria-pressed', 'false')
+  await button('Select Forma Studio').click()
   await button('Continue').click()
   await button('Typography').click()
   await page.getByLabel('What do you like?').fill('Strong wordmarks')
@@ -239,6 +368,9 @@ test('first brief, new direction, project assignment, MCP override and replay', 
   await button('Imagery').click()
   await page.getByLabel('Direction name').fill('Travel')
   await page.getByLabel('What should your agent avoid?').fill('Busy horizons')
+  await page.getByText('Design memory', { exact: true }).click()
+  const decision = 'Keep portrait photos uncropped.'
+  await page.getByLabel('Approved decisions').fill(decision)
   await button('Save direction').click()
   await expect(page.locator('.direction-list')).toContainText('Travel')
   await page.screenshot({ path: 'test-results/directions.jpg', quality: 90 })
@@ -257,6 +389,7 @@ test('first brief, new direction, project assignment, MCP override and replay', 
   await button('Generate brief').click()
   await expect(page.locator('.brief')).toContainText('Travel · Project setting')
   await expect(page.locator('.brief')).toContainText('Busy horizons')
+  await expect(page.locator('.brief')).toContainText('Approved — ' + decision)
   await page.getByLabel('Include image observations').uncheck()
   await expect(page.locator('.brief pre')).not.toContainText('Observation —')
   await button('Close').click()
@@ -283,9 +416,12 @@ test('first brief, new direction, project assignment, MCP override and replay', 
     expect(await read({})).toContain('Strong wordmarks')
     const project = 'Project overrides'
     expect(await read({ project })).toContain('Busy horizons')
+    expect((await get({ project })).structuredContent?.approved_decisions).toEqual([decision])
     const r = await get({ project, direction: 'master', include_analysis: false })
     if (r.content[0].type !== 'text') throw Error('Missing brief')
     expect(r.content[0].text).toContain('Borrow Typography')
+    expect(r.content[0].text).not.toContain(decision)
+    expect(r.structuredContent?.approved_decisions).toEqual([])
     expect(r.content[0].text).not.toContain('Observation —')
     expect(r.content[1].type).toBe('image')
     expect((await get({ direction: 'Imaginary' })).isError).toBeTruthy()
@@ -304,6 +440,9 @@ test('first brief, new direction, project assignment, MCP override and replay', 
     .getByRole('button', { name: 'Edit', exact: true })
     .click()
   await page.getByLabel('Make this my default direction').check()
+  await page.getByText('Design memory · 1').click()
+  await expect(page.getByLabel('Approved decisions')).toHaveValue(decision)
+  await page.getByLabel('Approved decisions').clear()
   await button('Save direction').click()
   await expect(page.locator('.direction-list article').filter({ hasText: 'Travel' })).toContainText(
     'Default',
@@ -313,6 +452,9 @@ test('first brief, new direction, project assignment, MCP override and replay', 
   await expect(
     page.getByRole('combobox', { name: 'Direction', exact: true }).locator('option:checked'),
   ).toHaveText('Travel · Workspace default')
+  await page.getByLabel('What are you designing?').fill('A new homepage')
+  await button('Generate brief').click()
+  await expect(page.locator('.brief pre')).not.toContainText(decision)
 })
 
 test('phone quick start accepts an upload and keeps it selected with an individual note', async ({

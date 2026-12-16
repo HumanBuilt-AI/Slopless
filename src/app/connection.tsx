@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { OAuthAuthorizationDetails, OAuthGrant } from '@supabase/supabase-js'
 import { api, cloud, message } from './client'
-import { Brand, CopyButton, useAction } from './shared'
+import { ActionButton, Brand, CopyButton, useAction } from './shared'
 
 export function Consent({ id }: { id: string }) {
   const [info, set] = useState<OAuthAuthorizationDetails>(),
@@ -43,9 +43,9 @@ export function Consent({ id }: { id: string }) {
               <button className="btn" disabled={pending} onClick={() => decide(false)}>
                 Deny
               </button>
-              <button className="btn primary" disabled={pending} onClick={() => decide(true)}>
+              <ActionButton disabled={pending} onClick={() => decide(true)}>
                 Allow access
-              </button>
+              </ActionButton>
             </footer>
           </>
         ) : (

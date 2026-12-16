@@ -16,13 +16,14 @@ import {
   type Direction,
   type Settings,
   optionsFor,
+  approvedDecisions,
   aspects,
   resolveDirection,
 } from '@/lib/directions'
 import { same, type Reference } from '@/lib/model'
 import { makeBrief } from '@/lib/brief'
 import { Editor, NewProject } from './forms'
-import { Artwork, Brand, CopyButton, Modal, useAction } from './shared'
+import { ActionButton, Artwork, Brand, CopyButton, Modal, useAction } from './shared'
 import { api, type State } from './client'
 
 export type SaveSettings = (settings: Settings) => void
@@ -84,8 +85,8 @@ export function Directions({
   return (
     <div className="direction-list">
       <p>
-        Save a set of references and preferences for reuse. Your default applies until you choose
-        another direction for a project or a single brief.
+        A direction tells your agent what to borrow and what to avoid. Set a default, then switch it
+        for a project or a single brief.
       </p>
       {s.directions.map((d) => {
         const assigned = s.assignments.filter((a) => a.directionId === d.id).map((a) => a.project)
@@ -228,10 +229,10 @@ function Walkthrough({ start }: { start: () => void }) {
               Back
             </button>
           )}
-          <button className="btn primary" onClick={() => (i === 2 ? start() : change(i + 1))}>
+          <ActionButton onClick={() => (i === 2 ? start() : change(i + 1))}>
             {i === 2 ? 'Get started' : 'Next'}
             <ArrowRight />
-          </button>
+          </ActionButton>
         </div>
       </div>
     </div>
@@ -262,6 +263,11 @@ export function DirectionFlow({
     tour ? 'welcome' : editing ? 'refine' : 'choose',
   )
   const [isDefault, makeDefault] = useState(s.defaultId === draft.id)
+  const [memory, editMemory] = useState(() => draft.decisions?.join('\n') ?? '')
+  const decisions = memory
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
   const [find, search] = useState('')
   const [showStarters, setShowStarters] = useState(false)
   const [upload, setUpload] = useState(false)
@@ -292,7 +298,9 @@ export function DirectionFlow({
   }
   function submit(deleting = false) {
     run(async () => {
-      const d = { ...draft, name: draft.name.trim() }
+      if (!deleting && !approvedDecisions.safeParse(decisions).success)
+        throw Error('Use up to eight distinct decisions, each no longer than 180 characters.')
+      const d = { ...draft, name: draft.name.trim(), decisions }
       if (
         !deleting &&
         (!d.name || s.directions.some((other) => other.id !== d.id && same(other.name, d.name)))
@@ -332,7 +340,7 @@ export function DirectionFlow({
         <Brand />
         {(isChoosing || step === 'refine') && (
           <span>
-            {isChoosing ? '01' : '02'} / 02 &nbsp; {isChoosing ? 'References' : 'Preferences'}
+            Step {isChoosing ? '1' : '2'} of 2 <b>{isChoosing ? 'References' : 'Preferences'}</b>
           </span>
         )}
         <button className="text-link" disabled={pending} onClick={exit}>
@@ -345,14 +353,11 @@ export function DirectionFlow({
           <div className="intro">
             <Fan />
             <h1>Show AI what you like.</h1>
-            <p>
-              Pick a few designs and say what works. Slopless turns your choices into a design brief
-              for Codex.
-            </p>
+            <p>Choose designs you like and tell Slopless why. Preview the brief Codex will use.</p>
             <div className="actions">
-              <button className="btn primary" onClick={start}>
+              <ActionButton onClick={start}>
                 Get started <ArrowRight />
-              </button>
+              </ActionButton>
               <button className="text-link" onClick={() => show('demo')}>
                 <CirclePlay />
                 How it works
@@ -363,10 +368,10 @@ export function DirectionFlow({
         {step === 'demo' && <Walkthrough start={start} />}
         {isChoosing && (
           <div className="pick-page">
-            <h1>{choices.length ? 'Which designs catch your eye?' : 'Add your first reference'}</h1>
+            <h1>{choices.length ? 'Pick references.' : 'Add your first reference'}</h1>
             <p>
               {choices.length
-                ? 'Choose up to 12. Next, you’ll tell your agent what to borrow from each.'
+                ? 'Choose up to 12 designs. Next, tell your agent what to borrow from each.'
                 : 'Upload a screenshot or start with a few words about what you like.'}
             </p>
             <div className="controls">
@@ -382,14 +387,14 @@ export function DirectionFlow({
                   />
                 </div>
               )}
-              <button
-                className={choices.length ? 'btn' : 'btn primary'}
+              <ActionButton
+                primary={!choices.length}
                 disabled={picks.length >= 12}
                 onClick={() => setUpload(true)}
               >
                 <Plus />
                 Add your own
-              </button>
+              </ActionButton>
               {items.length > library.references.length && (
                 <button
                   className="text-link"
@@ -460,11 +465,34 @@ export function DirectionFlow({
         )}
         {isChoosing && (
           <div className="pick-bar">
-            <span aria-live="polite">{picks.length} selected</span>
-            <button className="btn primary" onClick={() => show('refine')}>
+            <div className="selection-count" aria-live="polite">
+              <span>{picks.length} selected</span>
+              {picks.length === 0 && <small>Images are optional</small>}
+            </div>
+            {picks.length > 0 && (
+              <div className="selected-previews" aria-label="Selected references" role="group">
+                {picks.slice(-3).map((p) => {
+                  const item = items.find((r) => r.id === p.id)
+                  return (
+                    item && (
+                      <button
+                        key={item.id}
+                        aria-label={'Deselect ' + item.title}
+                        title={'Deselect ' + item.title}
+                        onClick={() => toggle(item.id)}
+                      >
+                        <Artwork item={item} />
+                        <X />
+                      </button>
+                    )
+                  )
+                })}
+              </div>
+            )}
+            <ActionButton onClick={() => show('refine')}>
               {picks.length ? 'Continue' : 'Start with words'}
               <ArrowRight />
-            </button>
+            </ActionButton>
           </div>
         )}
         {step === 'refine' && (
@@ -556,9 +584,12 @@ export function DirectionFlow({
                   />
                 </label>
                 <label>
-                  What do you like?
+                  <span className="field-title">
+                    What do you like?
+                    <small aria-hidden="true">{draft.prefer.length} / 800</small>
+                  </span>
                   <textarea
-                    rows={3}
+                    rows={5}
                     maxLength={800}
                     value={draft.prefer}
                     onChange={(e) => patch({ prefer: e.target.value })}
@@ -566,15 +597,37 @@ export function DirectionFlow({
                   />
                 </label>
                 <label>
-                  What should your agent avoid?
+                  <span className="field-title">
+                    What should your agent avoid?
+                    <small aria-hidden="true">{draft.avoid.length} / 500</small>
+                  </span>
                   <textarea
-                    rows={2}
+                    rows={4}
                     maxLength={500}
                     value={draft.avoid}
                     onChange={(e) => patch({ avoid: e.target.value })}
                     placeholder="Decorative gradients and rows of identical cards."
                   />
                 </label>
+                <details className="extra-fields">
+                  <summary>Design memory{decisions.length ? ' · ' + decisions.length : ''}</summary>
+                  <div className="stack">
+                    <label>
+                      Approved decisions
+                      <textarea
+                        rows={3}
+                        value={memory}
+                        onChange={(e) => editMemory(e.target.value)}
+                        placeholder="Keep product photos uncropped."
+                        aria-describedby="memory-help"
+                      />
+                    </label>
+                    <p className="helper" id="memory-help">
+                      Save up to eight decisions, one per line. Each applies to every brief using
+                      this direction. Delete a line and save to forget it.
+                    </p>
+                  </div>
+                </details>
                 {s.defaultId === draft.id ? (
                   <p className="helper">
                     This is your default direction. Use it by asking your agent to design with
@@ -591,10 +644,10 @@ export function DirectionFlow({
                   </label>
                 )}
                 {error && <p role="alert">{error}</p>}
-                <button className="btn primary" disabled={pending || !draft.name.trim()}>
+                <ActionButton disabled={pending || !draft.name.trim()}>
                   {pending ? 'Saving…' : tour ? 'Save and preview brief' : 'Save direction'}
                   <ArrowRight />
-                </button>
+                </ActionButton>
                 {editing &&
                   s.defaultId !== draft.id &&
                   !isDefault &&
@@ -644,10 +697,10 @@ export function DirectionFlow({
                 <input value={task} maxLength={1500} onChange={(e) => change(e.target.value)} />
               </label>
               <div className="actions">
-                <button className="btn primary" onClick={connect}>
+                <ActionButton onClick={connect}>
                   <Unplug />
                   Connect Codex
-                </button>
+                </ActionButton>
                 {task.trim() && <CopyButton value={brief.text} label="Copy brief" />}
               </div>
               <div className="try-prompt">
@@ -668,6 +721,9 @@ export function DirectionFlow({
                   <h2>{task}</h2>
                   {draft.prefer && <p>{draft.prefer}</p>}
                   {draft.avoid && <p>Avoid — {draft.avoid}</p>}
+                  {draft.decisions?.map((decision) => (
+                    <p key={decision}>Approved — {decision}</p>
+                  ))}
                   {brief.matches.map((r) => (
                     <div className="match-row" key={r.id}>
                       <Artwork item={r} />

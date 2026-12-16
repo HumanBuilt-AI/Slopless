@@ -5,15 +5,37 @@ export const supabaseURL = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, 
 export const publicKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 export function originFor(req: Request) {
   const host = req.headers.get('host') || ''
-  const origin = process.env.SLOPLESS_ORIGIN?.replace(/\/$/, '')
-  if (supabaseURL || publicKey || origin || process.env.VERCEL) {
-    if (!supabaseURL || !publicKey || !origin || !origin.startsWith('https://'))
-      throw new Problem(503, 'Hosted configuration is incomplete.')
-    if (new URL(origin).host !== host) throw new Problem(403, 'Use the configured Slopless domain.')
-    return origin
+  if (
+    supabaseURL ||
+    publicKey ||
+    process.env.SLOPLESS_ORIGIN ||
+    process.env.VERCEL ||
+    process.env.VERCEL_ENV
+  ) {
+    if (!supabaseURL || !publicKey) throw new Problem(503, 'Hosted configuration is incomplete.')
+    return hostedOrigin(host, process.env)
   }
   if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) throw new Problem(403, 'Local access only.')
   return 'http://' + host
+}
+
+// Only deployment metadata may add an origin. Never trust an arbitrary Host or forwarded header.
+export function hostedOrigin(host: string, env: Record<string, string | undefined>) {
+  const configured = env.SLOPLESS_ORIGIN?.replace(/\/$/, '')
+  const previewHosts =
+    env.VERCEL_ENV === 'preview' && env.VERCEL === '1'
+      ? [env.VERCEL_URL, env.VERCEL_BRANCH_URL].filter((h): h is string => !!h)
+      : []
+  const candidates = configured ? [configured] : previewHosts.map((h) => 'https://' + h)
+  const allowed = candidates.filter((value) => {
+    if (!URL.canParse(value)) return false
+    const url = new URL(value)
+    return url.protocol === 'https:' && value === url.origin
+  })
+  if (!allowed.length) throw new Problem(503, 'Hosted configuration is incomplete.')
+  const match = allowed.find((value) => new URL(value).host === host)
+  if (!match) throw new Problem(403, 'Use the configured Slopless domain.')
+  return match
 }
 export async function access(req: Request, mcp = false): Promise<Store> {
   const origin = originFor(req)

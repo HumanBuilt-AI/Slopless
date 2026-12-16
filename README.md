@@ -22,6 +22,12 @@ A **direction** is a reusable set of preferences, avoidances and up to 12 select
 3. In **Build brief**, a named direction applies once. The brief shows which setting won, what was selected and why. The optional project expands the search beyond your chosen examples.
 4. **Discover** searches nine local examples or [Art Institute of Chicago](https://api.artic.edu/docs/) public-domain artwork. A museum search sends your query to the museum and requests previews. Saving creates a library copy with the source URL. For other sources such as Cosmos, add a screenshot you can use and paste the source link.
 
+### Design memory
+
+In **Directions → Edit → Design memory**, enter only decisions you want to approve for future work. Save the direction to remember them. A direction accepts eight distinct lines of up to 180 characters each. Remove a line and save again to forget it in future briefs.
+
+These decisions apply to every project that uses this direction. Give a project its own direction to keep its decisions separate. A one-time override uses only the selected direction’s memory. Decisions are visible in previews, exported settings and MCP briefs, including when automatic image analysis is off. The MCP server cannot add decisions. Reviews, stars and reference selections never become memory automatically.
+
 ## Your library
 
 - Create a project with **+** beside **Projects**. Drop, paste, or choose a PNG or JPEG up to 4 MiB and 24 megapixels. Source URLs are attribution only.
@@ -73,9 +79,37 @@ Try “Use Slopless with my Master direction to design a portfolio homepage.” 
 | --- | --- |
 | `list_library` | No arguments. Returns project names, reference counts, direction names, the default and project assignments without notes or images. |
 | `get_design_brief` | Supply `task` and optional `project` and `direction`. Omit `project` for available names and a direction-only brief. Set `include_images` to false for text only. Set `include_analysis` to false to omit observations and colors. |
+| `review_design` | Supply the same `task`, a render `revision` and `evidence` using the brief’s `review_plan` IDs. Optionally include intentional choices to `preserve` and a `previous` snapshot for a recheck. |
+| `report_reference_usage` | Repeat the task, project, direction and analysis setting from the brief. Pass its `brief_id` and a `used` array of reference IDs and influences. Returns the agent’s account of what shaped the design. |
 | `add_reference` | Supply `project` and optional `note` and `source_url`. The designer completes the upload using a 15-minute single-use link. |
 
 A direction can contribute up to three selections, ranked by focus and text overlap. A matching project reference reserves one of those three places. The project search weights notes, tags, titles and observations in that order, using stars to break ties. A brief with no matches still includes written preferences and task-specific checks. Only explicitly selected references cross project boundaries.
+
+### Explain what influenced the result
+
+The MCP brief includes a `brief_id` and a list of reference IDs and titles. After completing the work, the agent can send `used` entries such as `{"id":"example-forma","influence":"Kept the title on one line above the photograph."}` for the examples it used. Send an empty array when none contributed. Each ID may appear once.
+
+Slopless rebuilds the brief to check the selection. If it changes, request a fresh brief and reassess the matches. A successful report lists used and unused references separately. This checks attribution against the available examples. Only the agent can describe its creative decisions. Reports go back to the caller and are never saved to the library or memory.
+
+### Review a render
+
+Ask the agent to inspect the actual design at wide and narrow widths, try the keyboard flow and exercise a difficult state. The plan adds checks for the task, including reduced motion for animated UI. Use the brief and the designer’s intent to decide whether a pattern is a problem. A review alone gives no permission to edit.
+
+For example, a partial call to `review_design` might include the following observations.
+
+```json
+{
+  "task": "Polish the mobile toolbar",
+  "revision": "preview-1",
+  "preserve": ["Frosted primary action"],
+  "evidence": [
+    { "id": "phone", "status": "issue", "observation": "Save clips at 360px", "fix": "Wrap the secondary controls" },
+    { "id": "keyboard", "status": "unavailable", "observation": "Only a static render was supplied" }
+  ]
+}
+```
+
+After an authorized change, pass the returned `snapshot` as `previous` with a different revision and fresh evidence. Only an explicit `pass` with an observation clears an open finding. Missing or unavailable checks prevent a `checked` result. The server checks coverage of agent reports, cannot verify their truth and stores no reviews. Leave private content out of observations.
 
 ## Image analysis
 
@@ -83,11 +117,23 @@ To compare the effect of including analysis, build a brief and toggle **Include 
 
 By default, Sharp computes dominant colors, light and dark area estimates, aspect ratio and palette tags locally. For optional layout, hierarchy and type observations, set `OPENAI_API_KEY` in `.env.local` and restart. `OPENAI_MODEL` defaults to `gpt-4.1-mini`. The upload form then offers an unchecked opt-in. Only the image is sent with the analysis prompt, using structured output and `store: false`. This does not establish a zero-retention policy. Calling MCP separately shares selected notes and images with the requesting client.
 
+## Reviewing a change
+
+Start a branch from an up-to-date `main` and open a draft pull request. [GitHub Actions](.github/workflows/checks.yml) checks types, runs library and MCP tests, builds the app and exercises the browser flows. A second job checks both database migrations in a disposable PostgreSQL service. Neither job needs a hosted account or repository secrets.
+
+After you connect the repository through [Vercel for GitHub](https://vercel.com/docs/git/vercel-for-github), review the branch deployment on a phone and a desktop. Keep fork protection on for this public repository. Use sample data for screenshots and preview testing. A merge to the configured production branch normally triggers a production deployment, so finish the production setup below before enabling that release path.
+
+### Preview environment
+
+1. Use a dedicated test Supabase project. Apply the same migrations and account restrictions as the hosted pilot. Use test accounts and disposable images only.
+2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in the Vercel **Preview** environment. Leave `SLOPLESS_ORIGIN` unset there. Enable [system environment variables](https://vercel.com/docs/environment-variables/system-environment-variables) so the app can verify the exact deployment and branch hostnames. An explicit HTTPS origin overrides both.
+3. Sign in on the preview and test the reference, direction and brief flows. For a hosted MCP test, use the stable branch URL as the test provider's Site URL and complete the OAuth setup below. Use that same URL throughout the test. A successful build alone does not verify sign-in or MCP.
+
 ## Hosted pilot
 
 For a hosted pilot, use a separate Supabase project and a stable Vercel production domain. The local library remains on the Mac. Local directions and uploads do not automatically migrate. For commercial use choose an eligible paid plan per [Vercel's Hobby terms](https://vercel.com/legal/terms).
 
-1. After the source is on GitHub, authorize Vercel to access the repository. [Import the repository](https://vercel.com/new/import) using the Next.js preset and repository root. Confirm the production branch and the exact HTTPS domain. A production `.vercel.app` alias works.
+1. [Import the repository](https://vercel.com/new/import) once using the Next.js preset, Node 24 and the repository root. Confirm the production branch and the exact HTTPS domain. A production `.vercel.app` alias works.
 2. Apply the [library migration](supabase/migrations/20261216142039_slopless_library.sql) followed by the [directions migration](supabase/migrations/20261216161841_slopless_directions.sql) to an empty Supabase project. Turn off open registration and create a confirmed email/password test account.
 3. Set the following [Vercel production variables](https://vercel.com/docs/environment-variables) before building, or redeploy after setting them. Keep the local database and all tokens out of Git. Never expose service-role keys.
 
@@ -99,7 +145,7 @@ For a hosted pilot, use a separate Supabase project and a stable Vercel producti
 | `OPENAI_API_KEY` | Optional server-only secret for opt-in visual analysis |
 
 4. Set the [Supabase Site URL](https://supabase.com/docs/guides/auth/oauth-server/getting-started) to the same origin. Enable the OAuth server with authorization path `/`. Slopless handles `authorization_id` there. Use asymmetric JWT signing for `openid`. Enable [dynamic registration for MCP](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication) or pre-register the client.
-5. Sign in, create a project and upload one image. In **Connect MCP**, use the setup commands with a current Codex CLI. The hosted entry is **slopless_cloud** and connects at the production origin plus `/mcp`. Confirm that the OAuth discovery endpoint `/.well-known/oauth-protected-resource/mcp` is reachable from your client. Test the grant and revocation against that same domain. Preview domains need separate origins and matching OAuth settings.
+5. Sign in, create a project and upload one image. In **Connect MCP**, use the setup commands with a current Codex CLI. The hosted entry is **slopless_cloud** and connects at the production origin plus `/mcp`. Confirm that the OAuth discovery endpoint `/.well-known/oauth-protected-resource/mcp` is reachable from your client. Test the grant and revocation against that same domain.
 
 Before inviting users, verify hosted authorization, storage isolation and deletion with two accounts. Confirm token audience binding and revocation behavior on the chosen provider, enforce upload and analysis quotas, verify provider data terms, and test retries and failed uploads. The pilot assumes small libraries within the configured Supabase query limit. Local checks alone do not establish production readiness.
 
