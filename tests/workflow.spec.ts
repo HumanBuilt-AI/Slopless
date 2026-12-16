@@ -2,6 +2,51 @@ import { test, expect } from '@playwright/test'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
+import { examples } from '../src/lib/examples'
+import { initialSettings } from '../src/lib/directions'
+
+test('portrait references keep their framing and align with adjacent previews', async ({
+  page,
+}) => {
+  const library = examples()
+  const sizes = [
+    [700, 800],
+    [600, 800],
+    [1200, 900],
+  ]
+  const references = sizes.map(([width, height], index) => ({
+    ...library.references[index],
+    width,
+    height,
+  }))
+  await page.route('**/api/library', (route) =>
+    route.fulfill({
+      json: { ...library, references, settings: { ...initialSettings(), revision: 1 } },
+    }),
+  )
+  await page.goto('/')
+  const thumbs = page.locator('.library-grid .thumb')
+  await expect(thumbs).toHaveCount(3)
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    const boxes = await thumbs.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const { width, height, bottom } = node.getBoundingClientRect()
+        return {
+          ratio: width / height,
+          bottom,
+          fit: getComputedStyle(node.querySelector('img')!).objectFit,
+        }
+      }),
+    )
+    for (const [index, box] of boxes.entries()) {
+      expect(box.ratio).toBeCloseTo(sizes[index][0] / sizes[index][1], 2)
+      expect(box.fit).toBe('contain')
+      if (index < 2 || width === 1440)
+        expect(Math.abs(box.bottom - boxes[0].bottom)).toBeLessThan(1)
+    }
+  }
+})
 
 test('Save, reload, search, star, edit, preview brief, delete', async ({ page }) => {
   await page.goto('/')

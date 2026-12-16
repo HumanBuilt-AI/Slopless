@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   LibraryBig,
   Compass,
@@ -24,6 +24,10 @@ import {
   PanelLeft,
   BookOpen,
   LogOut,
+  Images,
+  Monitor,
+  UserRound,
+  SearchX,
 } from 'lucide-react'
 import { type Invite, type Reference } from '@/lib/model'
 import { DirectionFlow, Directions, ProjectDirection } from './directions'
@@ -46,6 +50,13 @@ const titles = {
   menu: 'Navigation',
 }
 type View = 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
+
+// Keep portrait and landscape shots in the same row without cutting off their edges.
+// Limit extreme aspect ratios so long pages and wide banners remain easy to open.
+function previewSize(item: Reference) {
+  const ratio = item.width / item.height
+  return { '--ratio': Math.max(0.72, Math.min(1.85, ratio)) } as CSSProperties
+}
 
 export default function Page() {
   const [session, login] = useState<string | null>(cloud ? null : 'local')
@@ -278,23 +289,29 @@ function Workspace({ user }: { user: string }) {
   }
   const navigation = (
     <nav aria-label="Library">
-      <button className={view === 'all' ? 'selected' : ''} onClick={() => go('all')}>
+      <button aria-current={view === 'all' ? 'page' : undefined} onClick={() => go('all')}>
         <LibraryBig />
         All references<span>{references.length}</span>
       </button>
-      <button className={view === 'starred' ? 'selected' : ''} onClick={() => go('starred')}>
+      <button aria-current={view === 'starred' ? 'page' : undefined} onClick={() => go('starred')}>
         <Star />
         Starred<span>{references.filter((x) => x.starred).length}</span>
       </button>
-      <button className={view === 'discover' ? 'selected' : ''} onClick={() => go('discover')}>
+      <button
+        aria-current={view === 'discover' ? 'page' : undefined}
+        onClick={() => go('discover')}
+      >
         <Compass />
         Discover
       </button>
-      <button className={view === 'directions' ? 'selected' : ''} onClick={() => go('directions')}>
+      <button
+        aria-current={view === 'directions' ? 'page' : undefined}
+        onClick={() => go('directions')}
+      >
         <Layers />
         Directions<span>{lib.settings.directions.length}</span>
       </button>
-      <button className={view === 'rules' ? 'selected' : ''} onClick={() => go('rules')}>
+      <button aria-current={view === 'rules' ? 'page' : undefined} onClick={() => go('rules')}>
         <BookOpen />
         Design rules
       </button>
@@ -312,7 +329,8 @@ function Workspace({ user }: { user: string }) {
       {projects.map((p, i) => (
         <button
           key={p}
-          className={project === p ? 'selected' : ''}
+          aria-current={project === p ? 'page' : undefined}
+          title={p}
           onClick={() => go('project', p)}
         >
           <ProjectDot i={i} />
@@ -342,12 +360,7 @@ function Workspace({ user }: { user: string }) {
         className="account"
         onClick={() => open('settings')}
       >
-        <span className="avatar">
-          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="2.6">
-            <circle cx="20" cy="20" r="12" strokeDasharray="2.1 3.7" strokeWidth="11" />
-            <circle cx="20" cy="20" r="4" fill="currentColor" />
-          </svg>
-        </span>
+        <span className="avatar">{cloud ? <UserRound /> : <Monitor />}</span>
         <b>
           Workspace
           <em>{cloud ? user : 'On this device'}</em>
@@ -532,7 +545,7 @@ function Workspace({ user }: { user: string }) {
                   <option>Name A–Z</option>
                 </select>
               </label>
-              <div className="toggle">
+              <div className="toggle" role="group" aria-label="Reference layout">
                 <button
                   className="icon"
                   title="Grid view"
@@ -553,11 +566,12 @@ function Workspace({ user }: { user: string }) {
                 </button>
               </div>
             </div>
-            <div className={list ? 'collection list' : 'collection gallery'}>
+            <div className={list ? 'collection list' : 'collection gallery library-grid'}>
               {visible.map((r) => (
-                <article key={r.id}>
+                <article key={r.id} style={list ? undefined : previewSize(r)}>
                   <button
                     className="ref"
+                    title={r.title}
                     aria-label={'Open ' + r.title}
                     onClick={() => {
                       select(r)
@@ -595,6 +609,7 @@ function Workspace({ user }: { user: string }) {
             </div>
             {!visible.length && (
               <div className="empty">
+                {query ? <SearchX /> : view === 'starred' ? <Star /> : <Images />}
                 <h2>
                   {query
                     ? 'No matches'

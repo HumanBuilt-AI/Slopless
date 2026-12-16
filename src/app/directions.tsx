@@ -584,9 +584,12 @@ export function DirectionFlow({
                   />
                 </label>
                 <label>
-                  What do you like?
+                  <span className="field-title">
+                    What do you like?
+                    <small aria-hidden="true">{draft.prefer.length} / 800</small>
+                  </span>
                   <textarea
-                    rows={3}
+                    rows={5}
                     maxLength={800}
                     value={draft.prefer}
                     onChange={(e) => patch({ prefer: e.target.value })}
@@ -594,9 +597,12 @@ export function DirectionFlow({
                   />
                 </label>
                 <label>
-                  What should your agent avoid?
+                  <span className="field-title">
+                    What should your agent avoid?
+                    <small aria-hidden="true">{draft.avoid.length} / 500</small>
+                  </span>
                   <textarea
-                    rows={2}
+                    rows={4}
                     maxLength={500}
                     value={draft.avoid}
                     onChange={(e) => patch({ avoid: e.target.value })}

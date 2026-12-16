@@ -64,7 +64,7 @@ export function ProjectDot({ i }: { i: number }) {
     <i
       aria-hidden="true"
       style={{
-        backgroundColor: ['#df8568', '#8c9f7a', '#9a8dca', '#dda744', '#789bbf', '#ba83a2'][i % 6],
+        backgroundColor: ['#ff9b69', '#62e0ff', '#a6ee93', '#ffcd53', '#cfb2ff', '#ff9fbc'][i % 6],
       }}
       className="dot"
     />
