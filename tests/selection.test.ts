@@ -1,0 +1,261 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
+import sharp from 'sharp'
+import { makeBrief } from '../src/lib/brief'
+import { initialSettings } from '../src/lib/directions'
+import type { Reference } from '../src/lib/model'
+import type { Store } from '../src/lib/store'
+import { createSloplessServer } from '../src/mcp/server'
+
+const project = 'Teenage Engineering'
+const task = 'An instaagram ad for an AI voice recorder. $420, January 2027.'
+function samples(count = 4): Reference[] {
+  return Array.from({ length: count }, (_, i) => ({
+    id: 'ref-' + i,
+    title: 'csms-0' + (50 + i),
+    project,
+    created: '2026-01-01',
+    note: i === 0 ? 'Keep the bright colors.' : 'Use tight typography.',
+    description: 'Small details',
+    source: '',
+    tags: [],
+    colors: ['#000000'],
+    width: 1450,
+    height: 900,
+    starred: false,
+    method: 'local',
+  }))
+}
+const ids = (rows: { id: string }[]) => rows.map((r) => r.id)
+
+test('exact requests preserve order, scope and exclusions, including across a small page limit', () => {
+  const refs = samples()
+  refs.push({ ...refs[0], project: 'Other', id: 'outside' })
+  const settings = initialSettings()
+  const ordered = ['ref-2', 'ref-0', 'ref-3', 'ref-1']
+  const only = makeBrief(refs, project, task, settings, undefined, true, {
+    reference_ids: ordered,
+    limit: 1,
+  })
+  assert.deepEqual(ids(only.matches), ordered)
+  assert.deepEqual(only.project_candidates, [])
+  assert.deepEqual(ids(makeBrief(refs, project, 'Use only csms-050').matches), ['ref-0'])
+  assert.throws(() => makeBrief(refs, project, 'Use only csms-999'), /unavailable/)
+  assert.throws(
+    () =>
+      makeBrief(refs, project, 'Use only csms-050', settings, undefined, true, {
+        exclude_reference_ids: ['ref-0'],
+      }),
+    /also excluded/,
+  )
+  assert.throws(
+    () =>
+      makeBrief([refs[0], refs[0]], project, task, settings, undefined, true, {
+        reference_ids: ['ref-0'],
+      }),
+    /Ambiguous reference ID/,
+  )
+  const prefer = makeBrief(refs, project, 'typography', settings, undefined, true, {
+    reference_titles: ['CSMS-050'],
+    reference_mode: 'prefer',
+    exclude_reference_titles: ['csms-052'],
+  })
+  assert.deepEqual(ids(prefer.matches), ['ref-0', 'ref-1', 'ref-3'])
+  assert.equal(prefer.candidate_count, 0)
+  assert.throws(
+    () => makeBrief(refs, project, task, settings, undefined, true, { reference_ids: ['outside'] }),
+    /unavailable/,
+  )
+  settings.directions[0].picks = [{ id: 'outside', focus: ['Spacing'] }]
+  assert.deepEqual(ids(makeBrief(refs, '', task, settings).matches), ['outside'])
+  assert.throws(
+    () => makeBrief(refs, project, 'Use only csms-050', settings),
+    /Ambiguous.*ref-0.*outside/,
+  )
+  assert.deepEqual(
+    ids(
+      makeBrief(refs, project, task, settings, undefined, true, { reference_ids: ['outside'] })
+        .matches,
+    ),
+    ['outside'],
+  )
+  assert.throws(
+    () =>
+      makeBrief(refs, project, task, settings, undefined, true, {
+        reference_ids: ['ref-1'],
+        exclude_reference_titles: ['csms-051'],
+      }),
+    /also excluded/,
+  )
+  assert.throws(
+    () =>
+      makeBrief(refs, project, task, settings, undefined, true, {
+        reference_ids: ['ref-1', 'ref-1'],
+      }),
+    /duplicate/,
+  )
+})
+
+test('negative terms never count as positive evidence and the project stays browsable', () => {
+  const refs = samples()
+  assert.deepEqual(
+    ids(makeBrief(refs, project, 'Use bright colors for an AI voice recorder').matches),
+    ['ref-0'],
+  )
+  const brief = makeBrief(refs, project, 'Avoid bright colors for an AI voice recorder')
+  assert.deepEqual(brief.matches, [])
+  assert.deepEqual(brief.exclusions, ['bright colors'])
+  assert.equal(brief.project_candidates.length, 4)
+  assert.equal(makeBrief(refs, '', task).project_candidates.length, 0)
+  assert.equal(makeBrief([], project, task).candidate_count, 0)
+})
+
+test('paging keeps chosen items, covers different aspects and offers each remaining item once', () => {
+  const refs = samples(14)
+  refs[0].note = 'Color'
+  refs[13].note = 'Layout'
+  const page = (offset: number) =>
+    makeBrief(refs, project, 'Typography and layout', undefined, undefined, true, {
+      reference_ids: ['ref-0'],
+      reference_mode: 'prefer',
+      exclude_reference_ids: ['ref-5'],
+      offset,
+    })
+  const first = page(0)
+  assert.equal(first.matches[0].id, 'ref-0')
+  assert.ok(first.matches.some((r) => r.note === 'Layout'))
+  assert.equal(first.next_offset, 6)
+  const second = page(first.next_offset)
+  assert.deepEqual(ids(first.matches), ids(second.matches))
+  assert.equal(second.next_offset, null)
+  assert.equal(second.candidate_count, 10)
+  assert.deepEqual(
+    ids([...first.matches, ...first.project_candidates, ...second.project_candidates]).sort(),
+    ids(refs)
+      .filter((id) => id !== 'ref-5')
+      .sort(),
+  )
+  assert.throws(() => page(10), /offset/)
+})
+
+test('MCP preserves handoff, attachment numbering, full detail and attribution across previews', async (t) => {
+  const refs = samples()
+  const settings = initialSettings()
+  const bytes = await sharp({
+    create: { width: 1450, height: 900, channels: 3, background: 'red' },
+  })
+    .jpeg()
+    .toBuffer()
+  let reads = 0
+  const store = {
+    list: async () => ({ projects: [project], references: refs }),
+    settings: async () => settings,
+    image: async (r: Reference) => {
+      reads++
+      if (r.id === 'ref-1') throw Error('Unavailable')
+      return bytes
+    },
+  } as Store
+  const server = createSloplessServer(store, 'http://127.0.0.1')
+  const client = new Client({ name: 'selection', version: '1' })
+  const [left, right] = InMemoryTransport.createLinkedPair()
+  await server.connect(left)
+  await client.connect(right)
+  t.after(async () => {
+    await client.close()
+    await server.close()
+  })
+  const call = async (args: Record<string, unknown>, name = 'get_design_brief') =>
+    CallToolResultSchema.parse(await client.callTool({ name, arguments: args }))
+  const copied = (brief: ReturnType<typeof makeBrief>) =>
+    JSON.parse(brief.prompt.slice(brief.prompt.indexOf('{'), brief.prompt.lastIndexOf('}') + 1))
+  refs[0].purpose = {
+    focus: ['Color'],
+    borrow: 'Orange accent',
+    avoid: 'Red background',
+    inspirationOnly: true,
+  }
+  const args = copied(makeBrief(refs, project, task, settings))
+  assert.equal(args.task, task)
+  assert.equal(args.direction, undefined)
+  const plain = await call({ ...args, include_images: false })
+  assert.equal(reads, 0)
+  assert.equal(plain.content.length, 1)
+  const result = await call(args)
+  assert.equal(reads, 4)
+  assert.equal(result.content.length, 4)
+  const data = result.structuredContent!
+  assert.equal(data.brief_id, plain.structuredContent?.brief_id)
+  assert.equal(data.direction_origin, 'Workspace default')
+  assert.equal(data.medium, 'Instagram ad')
+  assert.deepEqual(data.required_facts, ['$420', 'January 2027'])
+  assert.deepEqual(data.matches, [])
+  assert.equal(data.project_count, 4)
+  assert.equal(data.candidate_count, 4)
+  const entries = data.project_candidates as Record<string, unknown>[]
+  assert.deepEqual(
+    entries.map((r) => r.image_index),
+    [1, null, 2, 3],
+  )
+  assert.equal(entries[1].image_status, 'missing')
+  assert.deepEqual(entries[0].purpose, refs[0].purpose)
+  assert.equal(entries[0].note, refs[0].note)
+  assert.equal(entries[0].observation, refs[0].description)
+  assert.match(
+    (result.content[0] as { text: string }).text,
+    /ref-1 · image missing[\s\S]*ref-2 · image 2/,
+  )
+  const width = async (image: (typeof result.content)[number]) => {
+    assert.equal(image.type, 'image')
+    return (await sharp(Buffer.from(image.data, 'base64')).metadata()).width
+  }
+  assert.equal(await width(result.content[1]), 360)
+  const exact = copied(
+    makeBrief(refs, project, task, settings, 'Master', false, { reference_titles: ['csms-050'] }),
+  )
+  const full = await call({ ...exact, image_detail: 'full' })
+  assert.match(
+    (full.content[0] as { text: string }).text,
+    /Inspiration only[\s\S]*Borrow — Orange accent[\s\S]*Avoid — Red background/,
+  )
+  assert.equal(full.structuredContent?.direction_origin, 'One-time choice')
+  assert.equal(await width(full.content[1]), 1450)
+  assert.ok(!JSON.stringify(full.structuredContent?.matches).includes('observation'))
+  const report = {
+    ...args,
+    brief_id: data.brief_id,
+    used: refs.map((r) => ({ id: r.id, influence: 'Used the alignment described in the note.' })),
+  }
+  assert.deepEqual((await call(report, 'report_reference_usage')).structuredContent?.unused, [])
+  const invalid = await call({ project, task, reference_ids: ['ghost'] })
+  assert.equal(invalid.isError, true)
+  assert.equal(invalid.content.length, 1)
+  refs[2].note = 'A new note'
+  assert.equal((await call(report, 'report_reference_usage')).isError, true)
+  settings.assignments.push({ project, directionId: 'master' })
+  assert.equal((await call(args)).isError, true)
+  assert.ok(!(await call(exact)).isError)
+  settings.assignments = []
+  refs.pop()
+  assert.equal((await call(args)).isError, true)
+})
+
+test('purpose is separate from observations and avoided traits cannot promote a reference', () => {
+  const refs = samples(2)
+  refs[0].purpose = {
+    focus: ['Layout'],
+    borrow: 'Asymmetric grid',
+    avoid: 'Neon',
+    inspirationOnly: false,
+  }
+  refs[0].description = 'neon'
+  refs[0].tags = ['neon']
+  const brief = makeBrief(refs, project, 'Asymmetric layout', undefined, undefined, false)
+  assert.deepEqual(ids(brief.matches), ['ref-0'])
+  assert.match(brief.text, /Focus — Layout/)
+  assert.deepEqual(makeBrief(refs, project, 'Neon').matches, [])
+  assert.match(makeBrief(refs, project, 'Neon').text, /Avoid — Neon/)
+})

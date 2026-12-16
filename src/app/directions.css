@@ -542,6 +542,9 @@
 .ready-page > .stack > p {
   margin: 0;
 }
+.ready-page .actions {
+  flex-wrap: wrap;
+}
 .ready-page small svg {
   color: #80ffbc;
 }
@@ -739,9 +742,6 @@ details pre {
   }
   .direction-list .summary {
     min-width: 200px;
-  }
-  .ready-page .actions {
-    flex-wrap: wrap;
   }
   .refine-body {
     gap: 4%;

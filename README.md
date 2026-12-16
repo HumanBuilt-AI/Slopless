@@ -1,6 +1,6 @@
 # Slopless
 
-A project-based screenshot library and MCP server for designers working with coding agents. Start with a task and get up to three relevant references, the designer's notes and three concrete design checks.
+A project-based screenshot library and MCP server for designers working with coding agents. Start with a task and choose references in order, or let Slopless suggest up to three. Named projects also show other images as separate previews.
 
 ## Run on one Mac
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev -- --port 3217
 ```
 
-Open [Slopless](http://127.0.0.1:3217). **Quick start** is skippable and available from the sidebar. Choose an example or upload a screenshot, identify the details you want to borrow, and try a task. The preview uses the same brief generator as the MCP server. Copying a brief copies text only.
+Open [Slopless](http://127.0.0.1:3217). **Quick start** is skippable and available from the sidebar. Choose an example or upload a screenshot, identify the details you want to borrow, and try a task. The preview uses the same brief generator as the MCP server. **Copy prompt** prepares a request for your connected agent. **Copy brief** exports the written brief for use anywhere.
 
 ## Directions and projects
 
@@ -80,10 +80,40 @@ Try “Use Slopless with my Master direction to design a portfolio homepage.” 
 | `list_library` | No arguments. Returns project names, reference counts, direction names, the default and project assignments without notes or images. |
 | `get_design_brief` | Supply `task` and optional `project` and `direction`. Omit `project` for available names and a direction-only brief. Set `include_images` to false for text only. Set `include_analysis` to false to omit observations and colors. |
 | `review_design` | Supply the same `task`, a render `revision` and `evidence` using the brief’s `review_plan` IDs. Optionally include intentional choices to `preserve` and a `previous` snapshot for a recheck. |
-| `report_reference_usage` | Repeat the task, project, direction and analysis setting from the brief. Pass its `brief_id` and a `used` array of reference IDs and influences. Returns the agent’s account of what shaped the design. |
+| `report_reference_usage` | Repeat the task, project, direction, selection, page and analysis settings from the brief. Pass its `brief_id` and a `used` array of reference IDs and influences. Returns the agent’s account of what shaped the design. |
 | `add_reference` | Supply `project` and optional `note` and `source_url`. The designer completes the upload using a 15-minute single-use link. |
 
-A direction can contribute up to three selections, ranked by focus and text overlap. A matching project reference reserves one of those three places. The project search weights notes, tags, titles and observations in that order, using stars to break ties. A brief with no matches still includes written preferences and task-specific checks. Only explicitly selected references cross project boundaries.
+### Reference purpose
+
+Open a reference or add an image and expand **Reference purpose**. Choose the aspects it should guide, then describe what to **Borrow** and **Avoid**. Mention a specific region if helpful, such as “the short labels along the left edge.” **Inspiration only** tells the agent to use the idea without recreating the image. Clear the fields and deselect the choices to remove the purpose.
+
+These choices stay with the saved image, including when it is explicitly shared through a direction. They are separate from the general designer note. Briefs include them for both matches and previews, even with analysis disabled. Each MCP entry can carry a `purpose` object with `focus`, `borrow`, `avoid` and `inspirationOnly`. Focus and Borrow inform ranking. Words from Avoid do not contribute positive keyword scores for that image. To leave out an image entirely, exclude it when building the brief.
+
+### Choosing references
+
+In **Build brief → Choose references**, click images in the order you want them used. **Use only my selections** is on by default. Turn it off to let Slopless fill any remaining places and include other project previews. You can also exclude individual images. Changing project or direction clears the choices.
+
+**Copy prompt** keeps the original task separate from the rendered brief. It includes the chosen IDs and an `expected_selection` check for the direction ID, how it was chosen, and the ordered match and preview IDs. A changed selection requires a fresh prompt. An inherited direction stays inherited. Edits to notes with the same IDs appear on the next lookup.
+
+For example, an MCP client can call `get_design_brief` with these arguments in the starter library.
+
+```json
+{
+  "project": "Studio site",
+  "task": "Design a festival poster",
+  "reference_ids": ["example-offset", "example-forma"],
+  "reference_mode": "prefer",
+  "exclude_reference_ids": ["example-north"]
+}
+```
+
+- A named project and the resolved direction’s deliberate picks define the available set. Omitting the project limits the search to direction picks. A missing or ambiguous selection fails with an explanation.
+- Pass up to 12 ordered `reference_ids`, or use `reference_titles` for exact, case-insensitive names. Titles follow IDs when combined. `only` is the default for explicit choices. `prefer` keeps them first, then fills open places. Up to 12 exclusions can be supplied by `exclude_reference_ids` and `exclude_reference_titles`. Explicit choices never count against the preview limit.
+- Automatic selection ranks direction picks by focus and text overlap. Project matches use notes, tags, titles and observations in descending priority, with stars breaking ties. The selector reserves an open place for a relevant project match and tries to cover different requested aspects. Simple negative phrases such as “avoid bright colors” are removed from positive scoring. Use exact exclusions to keep an image out of all results.
+- `matches` holds the focused references. `project_candidates` holds additional previews, including when there is no direct match. `project_count` counts all saves in the project. `candidate_count` counts remaining eligible previews across pages. Pass `next_offset` as `offset` until it is null. Keep the same selection arguments, omit the previous page’s `expected_selection` and optionally set `limit` from 1 to 6.
+- `image_index` starts at one and counts only attached images. Missing files and deliberately omitted images have a null index and distinct `image_status` values. `include_images: false` skips image reads. To inspect a preview at up to 2400 px, pass its ID alone in `reference_ids` with `image_detail: "full"` and `reference_mode: "only"`.
+- The original task is authoritative. `medium`, `required_facts` and `exclusions` are hints extracted from recognizable phrases, prices, dates and dimensions. `include_analysis: false` hides observations and palettes while preserving the same ranking.
+- To credit references from different pages, request one final brief using their ordered IDs and `only` before reporting usage.
 
 ### Explain what influenced the result
 

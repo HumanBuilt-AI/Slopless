@@ -3,12 +3,54 @@ import { z } from 'zod'
 import sharp from 'sharp'
 import { currentSettings, resolveDirection } from '../lib/directions'
 import { digest, invite, demoImage, type Store } from '../lib/store'
-import { projectName, noteText, sourceUrl, same } from '../lib/model'
+import { projectName, noteText, sourceUrl, same, type Reference } from '../lib/model'
 import { makeBrief } from '../lib/brief'
+import { previewLimit, selectionLimit } from '../lib/selection'
 import { reviewDesign, reviewInput, reviewInstructions, reviewPlan } from './review'
 
 const text = (value: string) => ({ type: 'text' as const, text: value })
+const refId = z.string().trim().min(1).max(128)
+const ids = z.array(refId).max(selectionLimit)
+const titles = z.array(z.string().trim().min(1).max(100)).max(selectionLimit)
 const briefInput = {
+  reference_ids: ids
+    .optional()
+    .describe('Ordered IDs from this project or this direction’s picks. Defaults to only.'),
+  reference_titles: titles
+    .optional()
+    .describe('Exact unique titles, in order after IDs. Ask for an ID if ambiguous.'),
+  reference_mode: z
+    .enum(['only', 'prefer'])
+    .optional()
+    .describe(
+      'Only returns the chosen references. Prefer fills remaining focus slots and includes project previews.',
+    ),
+  exclude_reference_ids: ids.optional().describe('Remove these IDs before ranking and previewing.'),
+  exclude_reference_titles: titles.optional(),
+  offset: z
+    .number()
+    .int()
+    .nonnegative()
+    .optional()
+    .describe('Start of the project preview page. Focused and selected items stay visible.'),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(previewLimit)
+    .optional()
+    .describe('Project previews per page, default six.'),
+  expected_selection: z
+    .strictObject({
+      direction_id: refId,
+      origin: z.string().max(48),
+      match_ids: ids,
+      candidate_ids: ids,
+    })
+    .optional()
+    .describe(
+      'Pass the app’s copied selection unchanged to detect changed references or direction.',
+    ),
   project: projectName.optional(),
   direction: projectName.optional().describe('Optional reusable direction name, e.g. Master'),
   task: z.string().trim().min(1).max(1500),
@@ -20,12 +62,19 @@ const briefInput = {
     ),
 }
 const reportInstructions =
-  'After design work, call report_reference_usage once with the same brief inputs, brief_id and only the reference IDs that influenced a decision. Explain each influence to the designer. Use an empty list if none contributed.'
+  'Inspect relevant project previews as options, not confirmed matches. To combine references across pages, request a final brief with their ordered reference_ids and reference_mode "only". After design work, call report_reference_usage once with the final brief inputs, brief_id and only the IDs that influenced a decision. Use an empty list if none contributed.'
 
 // Recompute the visible selection for each request. HTTP sessions do not share process state.
 async function loadBrief(
   store: Store,
-  { project, task, direction, include_analysis }: z.infer<z.ZodObject<typeof briefInput>>,
+  {
+    project,
+    task,
+    direction,
+    include_analysis,
+    expected_selection,
+    ...selection
+  }: z.infer<z.ZodObject<typeof briefInput>>,
 ) {
   const library = await store.list()
   const { projects, references } = library
@@ -36,15 +85,122 @@ async function loadBrief(
   const available = JSON.stringify(settings.directions.map((d) => d.name))
   if (direction && !settings.directions.some((d) => same(d.name, direction)))
     throw Error('Select a direction by name. Available directions: ' + available)
-  const brief = makeBrief(references, name, task, settings, direction, include_analysis)
-  const offered = brief.matches.map(({ id, title }) => ({ id, title }))
+  const brief = makeBrief(references, name, task, settings, direction, include_analysis, selection)
+  if (
+    expected_selection &&
+    JSON.stringify(brief.expected_selection) !== JSON.stringify(expected_selection)
+  )
+    throw Error(
+      'The direction or reference selection changed. Review the current project and copy a fresh prompt.',
+    )
+  const rows = [...brief.matches, ...brief.project_candidates]
+  const offered = rows.map(({ id, title }) => ({ id, title }))
   const briefId = digest(
-    JSON.stringify([task, name, brief.direction.id, include_analysis ?? true, brief.text, offered]),
+    JSON.stringify([
+      task,
+      name,
+      brief.direction.id,
+      include_analysis ?? true,
+      brief.text,
+      brief.expected_selection,
+      brief.reference_mode,
+      brief.reference_ids,
+      brief.exclude_reference_ids,
+      brief.offset,
+      brief.limit,
+      rows.map(({ id, title, note, reason, description, colors, source }) => [
+        id,
+        title,
+        note,
+        reason,
+        description,
+        colors,
+        source,
+      ]),
+    ]),
   )
   const overview = name
     ? ''
     : 'Projects: ' + JSON.stringify(projects) + '\nDirections: ' + available + '\n\n'
-  return { brief, briefId, offered, overview }
+  return { brief, briefId, offered, overview, rows }
+}
+
+async function readImage(store: Store, r: Reference, size: number) {
+  try {
+    const bytes = r.example ? await demoImage(r.example) : await store.image(r)
+    const data = await sharp(bytes)
+      .resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true })
+      .jpeg({ quality: size > 880 ? 91 : 82 })
+      .toBuffer()
+    return {
+      type: 'image' as const,
+      mimeType: 'image/jpeg' as const,
+      data: data.toString('base64'),
+    }
+  } catch {
+    // A missing object must not change the IDs or captions of the remaining images.
+    return null
+  }
+}
+
+async function deliver(
+  store: Store,
+  loaded: Awaited<ReturnType<typeof loadBrief>>,
+  include: boolean,
+  full: boolean,
+) {
+  const { brief, rows } = loaded
+  if (full && !(brief.reference_ids.length === 1 && brief.reference_mode === 'only'))
+    throw Error('For full detail, select a single reference ID or title in only mode.')
+  // Limit concurrent downloads and decoded originals on larger, hand-picked briefs.
+  const media: Awaited<ReturnType<typeof readImage>>[] = []
+  if (include) {
+    for (let start = 0; start < rows.length; start += 3) {
+      const batch = rows.slice(start, start + 3)
+      media.push(
+        ...(await Promise.all(
+          batch.map((r, i) =>
+            readImage(store, r, full ? 2400 : start + i < brief.matches.length ? 880 : 360),
+          ),
+        )),
+      )
+    }
+  }
+  const images = media.filter((image) => image !== null)
+  let index = 0
+  const entries = rows.map((row, i) => {
+    const image_index = media[i] ? ++index : null
+    return {
+      id: row.id,
+      title: row.title,
+      reason: row.reason,
+      focus: row.focus,
+      note: row.note,
+      ...(row.purpose ? { purpose: row.purpose } : {}),
+      source: row.source,
+      ...(row.description ? { observation: row.description } : {}),
+      ...(row.colors.length ? { palette: row.colors } : {}),
+      image_index,
+      image_status: !include ? 'omitted' : image_index ? 'included' : 'missing',
+    }
+  })
+  const captions = entries.map(
+    (r, i) =>
+      i +
+      1 +
+      '. ' +
+      JSON.stringify(r.title) +
+      ' · ' +
+      r.id +
+      ' · ' +
+      (r.image_index ? 'image ' + r.image_index : 'image ' + r.image_status),
+  )
+  return {
+    images,
+    captions,
+    matches: entries.slice(0, brief.matches.length),
+    project_candidates: entries.slice(brief.matches.length),
+  }
 }
 
 // New server per authenticated HTTP request, or one for the lifetime of a local stdio connection.
@@ -123,54 +279,64 @@ export function createSloplessServer(store: Store, origin: string) {
     {
       title: 'Get design brief',
       description:
-        'Return design preferences, checks and up to three references. An explicit direction overrides the project setting or workspace default once. Omit project to list projects and directions and use only the chosen direction’s selections.',
+        'Get up to three automatic matches plus separate project previews. For specific choices or exclusions pass reference_ids, reference_titles, exclude_reference_ids or exclude_reference_titles. Never substitute for a missing or ambiguous choice. Omit project for direction picks only. For more previews use next_offset as offset without expected_selection.',
       inputSchema: {
         ...briefInput,
         include_images: z.boolean().optional(),
+        image_detail: z
+          .enum(['standard', 'full'])
+          .optional()
+          .describe('Use full with one exact reference to inspect its stored size, up to 2400px.'),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ include_images, ...args }) => {
-      const { brief, briefId, offered, overview } = await loadBrief(store, args)
-      const { matches, direction: selected } = brief
-      const images =
-        include_images === false
-          ? []
-          : await Promise.all(
-              matches.map(async (r) => {
-                const data = await sharp(
-                  r.example ? await demoImage(r.example) : await store.image(r),
-                )
-                  .resize({ width: 880, height: 880, fit: 'inside', withoutEnlargement: true })
-                  .jpeg({ quality: 82 })
-                  .toBuffer()
-                return {
-                  type: 'image' as const,
-                  mimeType: 'image/jpeg',
-                  data: data.toString('base64'),
-                }
-              }),
-            )
+    async ({ include_images, image_detail, ...args }) => {
+      const loaded = await loadBrief(store, args)
+      const { brief, briefId, offered, overview } = loaded
+      const { images, captions, matches, project_candidates } = await deliver(
+        store,
+        loaded,
+        include_images !== false,
+        image_detail === 'full',
+      )
       const plan = reviewPlan(args.task)
       return {
         structuredContent: {
           brief_id: briefId,
+          task: args.task,
+          project: args.project ?? null,
           references: offered,
           review_plan: plan,
-          approved_decisions: selected.decisions ?? [],
+          approved_decisions: brief.direction.decisions ?? [],
+          direction: brief.direction.name,
+          direction_origin: brief.origin,
+          medium: brief.medium,
+          required_facts: brief.required_facts,
+          exclusions: brief.exclusions,
+          reference_mode: brief.reference_mode,
+          reference_ids: brief.reference_ids,
+          exclude_reference_ids: brief.exclude_reference_ids,
+          matches,
+          project_candidates,
+          project_count: brief.project_count,
+          candidate_count: brief.candidate_count,
+          offset: brief.offset,
+          limit: brief.limit,
+          next_offset: brief.next_offset,
+          image_count: images.length,
         },
         content: [
           text(
             overview +
               [
-                brief.text,
+                brief.renderText(captions),
                 '',
                 'Rendered review',
                 reviewInstructions,
                 ...plan.map((g) => g.id + ' — ' + g.advice),
                 '',
                 reportInstructions,
-                JSON.stringify({ brief_id: briefId, references: offered }),
+                'brief_id: ' + briefId,
               ].join('\n'),
           ),
           ...images,
@@ -199,7 +365,7 @@ export function createSloplessServer(store: Store, origin: string) {
                 .describe('Name the design decision this example influenced.'),
             }),
           )
-          .max(3),
+          .max(selectionLimit + previewLimit),
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },

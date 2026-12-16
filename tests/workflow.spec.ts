@@ -109,6 +109,19 @@ test('Save, reload, search, star, edit, preview brief, delete', async ({ page })
   await page.getByLabel('Title', { exact: true }).fill('Wildflowers')
   await page.screenshot({ path: 'test-results/add.jpg', quality: 90 })
   await page.getByLabel('Designer note').fill('Botanical illustrations')
+  await page.getByText('Reference purpose', { exact: true }).click()
+  await button('Illustration').click()
+  await page
+    .getByRole('textbox', { name: 'Borrow', exact: true, includeHidden: true })
+    .fill('Fine linework')
+  await page
+    .getByRole('textbox', { name: 'Avoid', exact: true, includeHidden: true })
+    .fill('Heavy outlines')
+  await page.getByLabel('Inspiration only').check()
+  await page
+    .getByRole('textbox', { name: 'Borrow', exact: true, includeHidden: true })
+    .scrollIntoViewIfNeeded()
+  await page.getByRole('dialog').screenshot({ path: 'test-results/purpose.png' })
   await expect(page.getByLabel('Tags', { exact: true })).toBeHidden()
   await page.getByText('Tags and source link').click()
   await page.getByLabel('Tags', { exact: true }).fill('flora, flowers')
@@ -127,6 +140,14 @@ test('Save, reload, search, star, edit, preview brief, delete', async ({ page })
   await expect(page.getByLabel('Tags', { exact: true })).toHaveValue(/^flora, flowers(,|$)/)
   await expect(page.getByLabel('Source URL')).toHaveValue('https://example.com/garden')
   await expect(page.getByLabel('Design observations')).toHaveValue(/light areas/)
+  await expect(button('Illustration')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Inspiration only')).toBeChecked()
+  await expect(
+    page.getByRole('textbox', { name: 'Borrow', exact: true, includeHidden: true }),
+  ).toHaveValue('Fine linework')
+  await page
+    .getByRole('textbox', { name: 'Borrow', exact: true, includeHidden: true })
+    .fill('Fine etched linework')
   await page.getByLabel('Designer note').fill('Layered botanical photography')
   await button('Save changes').click()
   await page
@@ -136,12 +157,25 @@ test('Save, reload, search, star, edit, preview brief, delete', async ({ page })
   await button('Build brief').click()
   await page.getByLabel('What are you designing?').fill('Botanical photography portfolio')
   await button('Generate brief').click()
+  await expect(page.locator('.brief')).toContainText('Borrow — Fine etched linework')
+  await expect(page.locator('.brief')).toContainText('Avoid — Heavy outlines')
   await expect(page.locator('.brief')).toContainText('Layered botanical photography')
   await expect(page.locator('.brief')).not.toContainText('Wildland Journal')
   await expect(page.locator('.brief img')).toBeVisible()
   await page.screenshot({ path: 'test-results/brief.jpg', quality: 90 })
   await button('Close').click()
   await button('Open Wildflowers').click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect
+    .poll(() => page.getByRole('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth))
+    .toBe(true)
+  await button('Illustration').click()
+  await page.getByRole('textbox', { name: 'Borrow', exact: true, includeHidden: true }).clear()
+  await page.getByRole('textbox', { name: 'Avoid', exact: true, includeHidden: true }).clear()
+  await page.getByLabel('Inspiration only').uncheck()
+  await button('Save changes').click()
+  await button('Open Wildflowers').click()
+  await expect(page.locator('textarea[name=borrow]')).toHaveValue('')
   await button('Delete reference').click()
   await button('Delete').click()
   await expect(button('Open Wildflowers')).toHaveCount(0)
@@ -247,7 +281,12 @@ test('MCP SDK client completes a real tool and upload round trip', async ({
       text: expect.stringContaining('An unusual terracotta detail'),
     })
     expect(result.content[1]).toMatchObject({ type: 'image' })
-    expect((await get('Studio site', 'terracotta')).content).toHaveLength(1)
+    const unrelated = await get('Studio site', 'terracotta')
+    expect(unrelated.structuredContent?.matches).toEqual([])
+    expect(unrelated.structuredContent?.project_candidates).toHaveLength(5)
+    expect(JSON.stringify(unrelated.structuredContent?.project_candidates)).not.toContain(
+      'An unusual terracotta detail',
+    )
     expect(
       (
         await request.post('/api/library', {
@@ -512,4 +551,103 @@ test('Codex setup separates the project server from token-based HTTP', async ({ 
   await dialog.getByText('Connect another client over HTTP', { exact: false }).click()
   await expect(dialog.getByText('Create local token')).toBeVisible()
   await expect(dialog).toContainText('codex mcp add slopless_http --url')
+})
+
+test('project previews, deliberate selections and the MCP handoff agree', async ({
+  page,
+  context,
+}) => {
+  const library = examples()
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...library, settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Build brief').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: 'Project', exact: true }).selectOption('Studio site')
+  const task = 'An Instagram ad for an AI voice recorder. $420 in January 2027.'
+  await dialog.getByLabel('What are you designing?').fill(task)
+  await button('Generate brief').click()
+  await expect(dialog.locator('.project-previews img')).toHaveCount(5)
+  await expect(dialog.locator('.recommendation')).toHaveCount(0)
+  await expect(dialog).not.toContainText('Wildland Journal')
+  await dialog.screenshot({ path: 'test-results/project-previews.png' })
+  await button('Edit task').click()
+  await dialog.getByText('Choose references', { exact: false }).first().click()
+  await button('Select Offset Festival').click()
+  await button('Select Forma Studio').focus()
+  await page.keyboard.press('Enter')
+  await button('Exclude North Office').click()
+  await expect(dialog.getByLabel('Use only my selections')).toBeChecked()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect.poll(() => dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await button('Select Forma Studio').scrollIntoViewIfNeeded()
+  await dialog.screenshot({ path: 'test-results/reference-picker-phone.png' })
+  await button('Generate brief').click()
+  await expect(dialog.locator('.recommendation h4')).toHaveText(['Offset Festival', 'Forma Studio'])
+  await expect(dialog.locator('.project-previews')).toHaveCount(0)
+  await dialog.getByLabel('Include image observations').uncheck()
+  await button('Copy prompt').click()
+  await expect(button('Copied')).toBeVisible()
+  const prompt = await page.evaluate(() => navigator.clipboard.readText())
+  const args = JSON.parse(prompt.slice(prompt.indexOf('{'), prompt.lastIndexOf('}') + 1))
+  expect(args).toMatchObject({
+    task,
+    project: 'Studio site',
+    reference_ids: ['example-offset', 'example-forma'],
+    exclude_reference_ids: ['example-north'],
+    reference_mode: 'only',
+    include_analysis: false,
+    expected_selection: { origin: 'Workspace default', candidate_ids: [] },
+  })
+  expect(args.direction).toBeUndefined()
+  await button('Edit task').click()
+  await dialog.getByLabel('Use only my selections').uncheck()
+  await button('Generate brief').click()
+  await expect(dialog.locator('.project-previews img')).toHaveCount(2)
+  await expect(dialog).not.toContainText('North Office')
+})
+
+test('switching preview pages keeps chosen IDs and changing projects clears them', async ({
+  page,
+}) => {
+  const library = examples()
+  library.references = library.references.map((r, i) => ({
+    ...r,
+    project: 'Studio site',
+    title: i === 6 ? 'A'.repeat(100) : r.title,
+  }))
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...library, settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Build brief', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  const button = (name: string) => dialog.getByRole('button', { name, exact: true })
+  const project = dialog.getByRole('combobox', { name: 'Project', exact: true })
+  await project.selectOption('Studio site')
+  await dialog.getByLabel('What are you designing?').fill('An AI recorder')
+  await dialog.locator('.reference-picker summary').click()
+  await button('Next').click()
+  await button('Select North Office').click()
+  const filter = dialog.getByLabel('Filter available references')
+  await filter.fill('forma')
+  await button('Select Forma Studio').click()
+  await expect(dialog.locator('.reference-picker summary')).toContainText('2 selected')
+  await dialog.getByLabel('Use only my selections').uncheck()
+  await button('Generate brief').click()
+  await expect(dialog.locator('.project-previews img')).toHaveCount(6)
+  await button('Next').click()
+  await expect(dialog.locator('.project-previews img')).toHaveCount(1)
+  await expect(dialog.locator('.recommendation h4')).toHaveText(['North Office', 'Forma Studio'])
+  const args = await dialog.locator('.brief code').textContent()
+  expect(args).toContain('"offset":6')
+  await button('Previous').click()
+  await button('Edit task').click()
+  await project.selectOption('Field journal')
+  await button('Generate brief').click()
+  await expect(dialog).toContainText('No matching references')
+  await expect(dialog.locator('img')).toHaveCount(0)
 })
