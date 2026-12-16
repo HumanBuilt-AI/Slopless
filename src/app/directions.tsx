@@ -16,6 +16,7 @@ import {
   type Direction,
   type Settings,
   optionsFor,
+  approvedDecisions,
   aspects,
   resolveDirection,
 } from '@/lib/directions'
@@ -262,6 +263,11 @@ export function DirectionFlow({
     tour ? 'welcome' : editing ? 'refine' : 'choose',
   )
   const [isDefault, makeDefault] = useState(s.defaultId === draft.id)
+  const [memory, editMemory] = useState(() => draft.decisions?.join('\n') ?? '')
+  const decisions = memory
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
   const [find, search] = useState('')
   const [showStarters, setShowStarters] = useState(false)
   const [upload, setUpload] = useState(false)
@@ -292,7 +298,9 @@ export function DirectionFlow({
   }
   function submit(deleting = false) {
     run(async () => {
-      const d = { ...draft, name: draft.name.trim() }
+      if (!deleting && !approvedDecisions.safeParse(decisions).success)
+        throw Error('Use up to eight distinct decisions, each no longer than 180 characters.')
+      const d = { ...draft, name: draft.name.trim(), decisions }
       if (
         !deleting &&
         (!d.name || s.directions.some((other) => other.id !== d.id && same(other.name, d.name)))
@@ -595,6 +603,25 @@ export function DirectionFlow({
                     placeholder="Decorative gradients and rows of identical cards."
                   />
                 </label>
+                <details className="extra-fields">
+                  <summary>Design memory{decisions.length ? ' · ' + decisions.length : ''}</summary>
+                  <div className="stack">
+                    <label>
+                      Approved decisions
+                      <textarea
+                        rows={3}
+                        value={memory}
+                        onChange={(e) => editMemory(e.target.value)}
+                        placeholder="Keep product photos uncropped."
+                        aria-describedby="memory-help"
+                      />
+                    </label>
+                    <p className="helper" id="memory-help">
+                      Save up to eight decisions, one per line. Each applies to every brief using
+                      this direction. Delete a line and save to forget it.
+                    </p>
+                  </div>
+                </details>
                 {s.defaultId === draft.id ? (
                   <p className="helper">
                     This is your default direction. Use it by asking your agent to design with
@@ -688,6 +715,9 @@ export function DirectionFlow({
                   <h2>{task}</h2>
                   {draft.prefer && <p>{draft.prefer}</p>}
                   {draft.avoid && <p>Avoid — {draft.avoid}</p>}
+                  {draft.decisions?.map((decision) => (
+                    <p key={decision}>Approved — {decision}</p>
+                  ))}
                   {brief.matches.map((r) => (
                     <div className="match-row" key={r.id}>
                       <Artwork item={r} />

@@ -268,6 +268,9 @@ test('first brief, new direction, project assignment, MCP override and replay', 
   await button('Imagery').click()
   await page.getByLabel('Direction name').fill('Travel')
   await page.getByLabel('What should your agent avoid?').fill('Busy horizons')
+  await page.getByText('Design memory', { exact: true }).click()
+  const decision = 'Keep portrait photos uncropped.'
+  await page.getByLabel('Approved decisions').fill(decision)
   await button('Save direction').click()
   await expect(page.locator('.direction-list')).toContainText('Travel')
   await page.screenshot({ path: 'test-results/directions.jpg', quality: 90 })
@@ -286,6 +289,7 @@ test('first brief, new direction, project assignment, MCP override and replay', 
   await button('Generate brief').click()
   await expect(page.locator('.brief')).toContainText('Travel · Project setting')
   await expect(page.locator('.brief')).toContainText('Busy horizons')
+  await expect(page.locator('.brief')).toContainText('Approved — ' + decision)
   await page.getByLabel('Include image observations').uncheck()
   await expect(page.locator('.brief pre')).not.toContainText('Observation —')
   await button('Close').click()
@@ -312,9 +316,12 @@ test('first brief, new direction, project assignment, MCP override and replay', 
     expect(await read({})).toContain('Strong wordmarks')
     const project = 'Project overrides'
     expect(await read({ project })).toContain('Busy horizons')
+    expect((await get({ project })).structuredContent?.approved_decisions).toEqual([decision])
     const r = await get({ project, direction: 'master', include_analysis: false })
     if (r.content[0].type !== 'text') throw Error('Missing brief')
     expect(r.content[0].text).toContain('Borrow Typography')
+    expect(r.content[0].text).not.toContain(decision)
+    expect(r.structuredContent?.approved_decisions).toEqual([])
     expect(r.content[0].text).not.toContain('Observation —')
     expect(r.content[1].type).toBe('image')
     expect((await get({ direction: 'Imaginary' })).isError).toBeTruthy()
@@ -333,6 +340,9 @@ test('first brief, new direction, project assignment, MCP override and replay', 
     .getByRole('button', { name: 'Edit', exact: true })
     .click()
   await page.getByLabel('Make this my default direction').check()
+  await page.getByText('Design memory · 1').click()
+  await expect(page.getByLabel('Approved decisions')).toHaveValue(decision)
+  await page.getByLabel('Approved decisions').clear()
   await button('Save direction').click()
   await expect(page.locator('.direction-list article').filter({ hasText: 'Travel' })).toContainText(
     'Default',
@@ -342,6 +352,9 @@ test('first brief, new direction, project assignment, MCP override and replay', 
   await expect(
     page.getByRole('combobox', { name: 'Direction', exact: true }).locator('option:checked'),
   ).toHaveText('Travel · Workspace default')
+  await page.getByLabel('What are you designing?').fill('A new homepage')
+  await button('Generate brief').click()
+  await expect(page.locator('.brief pre')).not.toContainText(decision)
 })
 
 test('phone quick start accepts an upload and keeps it selected with an individual note', async ({

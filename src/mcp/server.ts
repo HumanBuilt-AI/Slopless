@@ -109,14 +109,11 @@ export function createSloplessServer(store: Store, origin: string) {
           isError: true,
           content: [text('Select a direction by name. Available directions: ' + available)],
         }
-      const { matches, text: brief } = makeBrief(
-        references,
-        name || '',
-        task,
-        settings,
-        direction,
-        include_analysis,
-      )
+      const {
+        matches,
+        direction: selected,
+        text: brief,
+      } = makeBrief(references, name || '', task, settings, direction, include_analysis)
       const images =
         include_images === false
           ? []
@@ -137,7 +134,7 @@ export function createSloplessServer(store: Store, origin: string) {
             )
       const plan = reviewPlan(task)
       return {
-        structuredContent: { review_plan: plan },
+        structuredContent: { review_plan: plan, approved_decisions: selected.decisions ?? [] },
         content: [
           text(
             (name

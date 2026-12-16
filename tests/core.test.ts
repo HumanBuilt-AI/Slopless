@@ -122,6 +122,26 @@ test('named directions resolve in order, share only pinned items, and separate o
   assert.throws(() => validateSettings(s, library))
   assert.deepEqual(currentSettings(s, { projects: [], references: [] }).directions[0].picks, [])
 })
+test('memory accepts explicit, bounded decisions and leaves older directions empty', () => {
+  const library = examples()
+  const settings = initialSettings()
+  const direction = settings.directions[0]
+  assert.equal(currentSettings(settings, library).directions[0].decisions, undefined)
+  for (const invalid of [
+    [''],
+    ['line\nbreak'],
+    ['One', ' ONE '],
+    ['x'.repeat(181)],
+    Array.from({ length: 9 }, (_, i) => String(i)),
+  ]) {
+    direction.decisions = invalid
+    assert.throws(() => validateSettings(settings, library))
+  }
+  direction.decisions = ['  Keep the original crop.  ']
+  const saved = validateSettings(settings, library)
+  assert.deepEqual(saved.directions[0].decisions, ['Keep the original crop.'])
+  assert.match(makeBrief([], '', 'Gallery', saved, undefined, false).text, /Keep the original crop/)
+})
 test('settings persist, references work without projects and stale edits cannot win', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'directions-test-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))

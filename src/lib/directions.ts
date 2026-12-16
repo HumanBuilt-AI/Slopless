@@ -12,11 +12,23 @@ export const aspects = [
   'Illustration',
 ] as const
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/)
+export const approvedDecisions = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1)
+      .max(180)
+      .regex(/^[^\r\n]+$/),
+  )
+  .max(8)
+  .refine((lines) => new Set(lines.map((line) => line.toLowerCase())).size === lines.length)
 const direction = z.object({
   id,
   name: projectName,
   prefer: z.string().trim().max(800),
   avoid: z.string().trim().max(500),
+  decisions: approvedDecisions.optional(),
   picks: z.array(z.object({ id, focus: z.array(z.enum(aspects)).max(aspects.length) })).max(12),
 })
 export const settingsSchema = z.object({

@@ -22,6 +22,12 @@ A **direction** is a reusable set of preferences, avoidances and up to 12 select
 3. In **Build brief**, a named direction applies once. The brief shows which setting won, what was selected and why. The optional project expands the search beyond your chosen examples.
 4. **Discover** searches nine local examples or [Art Institute of Chicago](https://api.artic.edu/docs/) public-domain artwork. A museum search sends your query to the museum and requests previews. Saving creates a library copy with the source URL. For other sources such as Cosmos, add a screenshot you can use and paste the source link.
 
+### Design memory
+
+In **Directions → Edit → Design memory**, enter only decisions you want to approve for future work. Save the direction to remember them. A direction accepts eight distinct lines of up to 180 characters each. Remove a line and save again to forget it in future briefs.
+
+These decisions apply to every project that uses this direction. Give a project its own direction to keep its decisions separate. A one-time override uses only the selected direction’s memory. Decisions are visible in previews, exported settings and MCP briefs, including when automatic image analysis is off. The MCP server cannot add decisions. Reviews, stars and reference selections never become memory automatically.
+
 ## Your library
 
 - Create a project with **+** beside **Projects**. Drop, paste, or choose a PNG or JPEG up to 4 MiB and 24 megapixels. Source URLs are attribution only.

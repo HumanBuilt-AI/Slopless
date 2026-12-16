@@ -167,6 +167,12 @@ export function makeBrief(
       'Direction — ' + direction.name + ' (' + origin + ')',
       ...(direction.prefer ? ['Favor — ' + direction.prefer] : []),
       ...(direction.avoid ? ['Avoid — ' + direction.avoid] : []),
+      ...(direction.decisions?.length
+        ? [
+            'Approved decisions for this direction. Follow the current request if it differs.',
+            ...direction.decisions.map((line) => '• ' + JSON.stringify(line)),
+          ]
+        : []),
       ...(matches.length
         ? [
             'Where a reference names specific aspects, borrow only those. Give designer intent priority over automatic observations.',

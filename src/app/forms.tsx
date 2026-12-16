@@ -376,6 +376,9 @@ export function Brief({
         </div>
         {brief.direction.prefer && <p>{brief.direction.prefer}</p>}
         {brief.direction.avoid && <p>Avoid — {brief.direction.avoid}</p>}
+        {brief.direction.decisions?.map((decision) => (
+          <p key={decision}>Approved — {decision}</p>
+        ))}
         <h3>References</h3>
         {brief.matches.length > 0 && (
           <label className="opt">
