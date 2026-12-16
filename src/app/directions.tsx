@@ -23,7 +23,7 @@ import {
 import { same, type Reference } from '@/lib/model'
 import { makeBrief } from '@/lib/brief'
 import { Editor, NewProject } from './forms'
-import { Artwork, Brand, CopyButton, Modal, useAction } from './shared'
+import { ActionButton, Artwork, Brand, CopyButton, Modal, useAction } from './shared'
 import { api, type State } from './client'
 
 export type SaveSettings = (settings: Settings) => void
@@ -229,10 +229,10 @@ function Walkthrough({ start }: { start: () => void }) {
               Back
             </button>
           )}
-          <button className="btn primary" onClick={() => (i === 2 ? start() : change(i + 1))}>
+          <ActionButton onClick={() => (i === 2 ? start() : change(i + 1))}>
             {i === 2 ? 'Get started' : 'Next'}
             <ArrowRight />
-          </button>
+          </ActionButton>
         </div>
       </div>
     </div>
@@ -355,9 +355,9 @@ export function DirectionFlow({
             <h1>Show AI what you like.</h1>
             <p>Choose designs you like and tell Slopless why. Preview the brief Codex will use.</p>
             <div className="actions">
-              <button className="btn primary" onClick={start}>
+              <ActionButton onClick={start}>
                 Get started <ArrowRight />
-              </button>
+              </ActionButton>
               <button className="text-link" onClick={() => show('demo')}>
                 <CirclePlay />
                 How it works
@@ -387,14 +387,14 @@ export function DirectionFlow({
                   />
                 </div>
               )}
-              <button
-                className={choices.length ? 'btn' : 'btn primary'}
+              <ActionButton
+                primary={!choices.length}
                 disabled={picks.length >= 12}
                 onClick={() => setUpload(true)}
               >
                 <Plus />
                 Add your own
-              </button>
+              </ActionButton>
               {items.length > library.references.length && (
                 <button
                   className="text-link"
@@ -489,10 +489,10 @@ export function DirectionFlow({
                 })}
               </div>
             )}
-            <button className="btn primary" onClick={() => show('refine')}>
+            <ActionButton onClick={() => show('refine')}>
               {picks.length ? 'Continue' : 'Start with words'}
               <ArrowRight />
-            </button>
+            </ActionButton>
           </div>
         )}
         {step === 'refine' && (
@@ -644,10 +644,10 @@ export function DirectionFlow({
                   </label>
                 )}
                 {error && <p role="alert">{error}</p>}
-                <button className="btn primary" disabled={pending || !draft.name.trim()}>
+                <ActionButton disabled={pending || !draft.name.trim()}>
                   {pending ? 'Saving…' : tour ? 'Save and preview brief' : 'Save direction'}
                   <ArrowRight />
-                </button>
+                </ActionButton>
                 {editing &&
                   s.defaultId !== draft.id &&
                   !isDefault &&
@@ -697,10 +697,10 @@ export function DirectionFlow({
                 <input value={task} maxLength={1500} onChange={(e) => change(e.target.value)} />
               </label>
               <div className="actions">
-                <button className="btn primary" onClick={connect}>
+                <ActionButton onClick={connect}>
                   <Unplug />
                   Connect Codex
-                </button>
+                </ActionButton>
                 {task.trim() && <CopyButton value={brief.text} label="Copy brief" />}
               </div>
               <div className="try-prompt">

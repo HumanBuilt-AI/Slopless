@@ -1,0 +1,31 @@
+# Motion review for Slopless
+
+I reviewed the library, reference details, upload, brief, direction editor, picker and Quick start in Chrome before exploring the [React Bits catalog](https://reactbits.dev/). I checked the library at 1440 and 390 pixels wide and exercised the main layouts from 320 to 1792 pixels.
+
+The reference images already carry most of the visual weight. Their colors and framing matter when designers compare them. The slow background shift and the opening fan of artwork give the app movement before anyone interacts. The best opportunities are small cues that identify a control or explain a change of state.
+
+## Included in this draft
+
+| In Slopless | React Bits reference | Adaptation |
+| --- | --- | --- |
+| Primary actions such as Add reference and Save direction | [Specular Button](https://reactbits.dev/components/specular-button) | A two-pixel highlight follows the mouse on the rim of the frosted button. The label and button position stay fixed. The highlight fades during a press and is absent from destructive, disabled and touch controls. |
+| Grid and list switch | [Rubber Segment](https://reactbits.dev/micro/rubber-segment) | One indicator travels to the newly selected icon in 200 ms. Selection changes immediately. The short glide preserves the connection between the two views without adding a bounce to the gallery reflow. |
+
+Both behaviors use local CSS and the existing React buttons. No third-party code, animation package or continuous JavaScript loop was added. With reduced motion, the backdrop stays still, the rim stays static and the layout switch changes immediately. With reduced transparency, solid surfaces replace the glass primary fill.
+
+## Other candidates
+
+| Candidate | Decision |
+| --- | --- |
+| [Source Stack](https://reactbits.dev/micro/source-stack) | Revisit for a compact view of reference reports if they become visible in the app. The current brief has at most three references. Keeping all three reasons visible makes comparison easy. |
+| [Blur Text](https://reactbits.dev/text-animations/blur-text) | The Quick start fan already introduces the page. Keep its heading sharp from the first frame. Avoid replaying reveals on project names as people navigate. |
+| [Glare Hover](https://reactbits.dev/animations/glare-hover) | A sweep across an entire screenshot would alter the colors a designer is inspecting. Keep reflected light on controls. |
+| [Glass Surface](https://reactbits.dev/components/glass-surface) | Reserve refraction for a future experiment on an isolated surface. Bending the imagery below the picker would interfere with reading and judging crops. |
+| [Fade Content](https://reactbits.dev/animations/fade-content) | Keep search results and feedback visible immediately, even during fast filtering. |
+
+## How to review
+
+1. Move the mouse across Add reference. Check the rim, then activate the same button with the keyboard and dismiss the dialog with Escape.
+2. Switch between grid and list by mouse and keyboard. The selected icon, focus and layout should agree. Inspect a portrait alongside a landscape image.
+3. Turn on reduced motion and repeat. Turn on reduced transparency and check the buttons over both light and dark areas of the background.
+4. At phone width, confirm the primary action remains visible, a selected reference can be removed from the tray and the gallery can scroll without hover effects.

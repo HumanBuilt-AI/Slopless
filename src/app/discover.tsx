@@ -3,7 +3,7 @@ import { ArrowUpRight, Plus, Search, LoaderCircle } from 'lucide-react'
 import type { Result } from '@/lib/discovery'
 import { api, request } from './client'
 import { starters } from '@/lib/directions'
-import { useAction } from './shared'
+import { ActionButton, useAction } from './shared'
 
 const designs = starters.map((r) => ({
   title: r.title,
@@ -75,9 +75,9 @@ export function Discover({ add }: { add: (file?: File, source?: string) => void 
           />
         </div>
         {museum && (
-          <button className="btn primary" disabled={!query.trim() || pending}>
+          <ActionButton disabled={!query.trim() || pending}>
             {pending ? 'Searching…' : 'Search'}
-          </button>
+          </ActionButton>
         )}
       </form>
       {error && <p role="alert">{error}</p>}

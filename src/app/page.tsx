@@ -34,7 +34,7 @@ import { DirectionFlow, Directions, ProjectDirection } from './directions'
 import { Discover } from './discover'
 import { currentSettings, resolveDirection, type Direction, type Settings } from '@/lib/directions'
 import { guidelines } from '@/lib/brief'
-import { Brand, Modal, Artwork, ProjectDot, Login } from './shared'
+import { ActionButton, Brand, Modal, Artwork, ProjectDot, Login } from './shared'
 import { api, cloud, message, type State } from './client'
 import { Brief, Editor, NewProject } from './forms'
 import { Connection, Consent } from './connection'
@@ -436,19 +436,18 @@ function Workspace({ user }: { user: string }) {
               Build brief
             </button>
             {view === 'directions' ? (
-              <button
-                className="btn primary"
+              <ActionButton
                 disabled={lib.settings.directions.length >= 32}
                 onClick={() => begin(false)}
               >
                 <Plus />
                 New direction
-              </button>
+              </ActionButton>
             ) : (
-              <button className="btn primary" onClick={() => add()}>
+              <ActionButton onClick={() => add()}>
                 <Plus />
                 Add reference
-              </button>
+              </ActionButton>
             )}
           </div>
         </header>

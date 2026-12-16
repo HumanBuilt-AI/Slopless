@@ -2,6 +2,27 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, LoaderCircle, X, ImageOff } from 'lucide-react'
 import type { Reference } from '@/lib/model'
 import { request, cloud, message } from './client'
+
+function lightEdge(event: React.PointerEvent<HTMLButtonElement>) {
+  if (event.pointerType !== 'mouse') return
+  const button = event.currentTarget
+  const { left, top } = button.getBoundingClientRect()
+  button.style.setProperty('--light-at', `${event.clientX - left}px ${event.clientY - top}px`)
+}
+
+export function ActionButton({
+  primary = true,
+  ...props
+}: Omit<React.ComponentProps<'button'>, 'className' | 'onPointerMove'> & { primary?: boolean }) {
+  return (
+    <button
+      {...props}
+      className={primary ? 'btn primary' : 'btn'}
+      onPointerMove={primary && !props.disabled ? lightEdge : undefined}
+    />
+  )
+}
+
 export function Brand() {
   return (
     <div className="brand">
@@ -194,9 +215,7 @@ export function Login({ authorizationId }: { authorizationId: string }) {
           <input type="password" autoComplete="current-password" name="password" required />
         </label>
         {error && <p role="alert">{error}</p>}
-        <button className="btn primary" disabled={pending}>
-          Sign in
-        </button>
+        <ActionButton disabled={pending}>Sign in</ActionButton>
         <p className="helper">Access is limited to invited accounts.</p>
       </form>
     </div>

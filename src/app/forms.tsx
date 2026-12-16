@@ -4,7 +4,7 @@ import { type Invite, type Reference, cleanTags } from '@/lib/model'
 import { resolveDirection } from '@/lib/directions'
 import { makeBrief } from '@/lib/brief'
 import { api, type State } from './client'
-import { Artwork, ProjectSelect, useAction, CopyButton } from './shared'
+import { ActionButton, Artwork, ProjectSelect, useAction, CopyButton } from './shared'
 
 type Draft = Invite & { token?: string; file?: File }
 export function Editor({
@@ -278,9 +278,9 @@ export function Editor({
             <button className="btn" type="button" onClick={close}>
               Cancel
             </button>
-            <button className="btn primary" type="submit" disabled={pending || (!item && !file)}>
+            <ActionButton type="submit" disabled={pending || (!item && !file)}>
               {pending ? 'Saving…' : item ? 'Save changes' : 'Save reference'}
-            </button>
+            </ActionButton>
           </>
         )}
       </footer>
@@ -316,10 +316,10 @@ export function NewProject({ done }: { done: (name: string) => void }) {
         Briefs combine matching project references with your chosen direction.
       </p>
       {error && <p role="alert">{error}</p>}
-      <button disabled={pending} className="btn primary">
+      <ActionButton disabled={pending}>
         <Plus />
         Create project
-      </button>
+      </ActionButton>
     </form>
   )
 }
@@ -470,9 +470,9 @@ export function Brief({
           onChange={(e) => change(e.target.value)}
         />
       </label>
-      <button disabled={!task.trim()} className="btn primary">
+      <ActionButton disabled={!task.trim()}>
         Generate brief <ArrowRight />
-      </button>
+      </ActionButton>
     </form>
   )
 }

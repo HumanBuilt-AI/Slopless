@@ -402,10 +402,34 @@ footer,
   background-color: var(--hover);
 }
 .btn.primary:not(.danger-bg) {
+  position: relative;
   color: var(--on-accent);
   background: var(--glass-highlight), var(--accent);
   backdrop-filter: var(--glass-filter);
   box-shadow: var(--glass-rim);
+}
+/* Confine the reflection to the edge. Text and icons stay at full contrast. */
+@supports (mask-composite: exclude) {
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
+    .btn.primary:not(.danger-bg, :disabled)::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      padding: 2px;
+      border-radius: inherit;
+      pointer-events: none;
+      background: radial-gradient(74px 45px at var(--light-at, 50% 0%), white 15%, transparent);
+      mask:
+        linear-gradient(white 0 0) content-box,
+        linear-gradient(white 0 0);
+      mask-composite: exclude;
+      opacity: 0;
+      transition: opacity 180ms ease-out;
+    }
+    .btn.primary:not(.danger-bg, :disabled, :active):hover::before {
+      opacity: 1;
+    }
+  }
 }
 .btn.primary:not(.danger-bg):hover:not(:disabled) {
   background-color: rgb(248 251 255 / 81%);
@@ -502,17 +526,38 @@ textarea::placeholder {
   width: 100%;
 }
 .toggle {
+  position: relative;
+  isolation: isolate;
   padding: 4px;
   gap: 1px;
 }
+.toggle::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 9px) / 2);
+  background: #f7f8ff;
+  border-radius: inherit;
+  transition: transform 200ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+.toggle:has(:last-child.icon[aria-pressed='true'])::before {
+  transform: translateX(calc(100% + 1px));
+}
 .toggle .icon {
+  position: relative;
   height: 34px;
   width: 43px;
   border-radius: 50px;
 }
 .toggle .icon[aria-pressed='true'] {
-  background: #f7f8ff;
+  background: transparent;
   color: #182048;
+}
+@media (forced-colors: active) {
+  .toggle .icon[aria-pressed='true'] {
+    border: 2px solid Highlight;
+  }
 }
 .toggle svg.lucide {
   width: 17px;
@@ -1173,9 +1218,6 @@ dialog header {
     margin: 22px 0 18px;
     gap: 10px;
   }
-  .toggle .icon {
-    width: 36px;
-  }
   .sort span,
   .sort svg:last-of-type,
   .search kbd,
@@ -1288,6 +1330,11 @@ dialog header {
     --glass-highlight: none;
     --glass-filter: none;
     --glass-rim: none;
+  }
+  .btn.primary,
+  nav button[aria-current],
+  .aspects button[aria-pressed='true'] {
+    transition: none;
   }
   .btn.primary:not(.danger-bg):is(:hover, :active):not(:disabled) {
     background-color: white;

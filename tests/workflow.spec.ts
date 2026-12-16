@@ -5,6 +5,47 @@ import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { examples } from '../src/lib/examples'
 import { initialSettings } from '../src/lib/directions'
 
+test('glass actions and layout controls respect accessibility settings', async ({ page }) => {
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.goto('/')
+  const add = page.getByRole('button', { name: 'Add reference', exact: true })
+  const edge = () => add.evaluate((el) => getComputedStyle(el, '::before').content)
+  await add.hover({ position: { x: 10, y: 12 } })
+  await expect(add).toHaveCSS('backdrop-filter', /blur/)
+  const first = await add.evaluate((el) => el.style.getPropertyValue('--light-at'))
+  expect(first).toContain('px')
+  await add.hover({ position: { x: 80, y: 12 } })
+  expect(await add.evaluate((el) => el.style.getPropertyValue('--light-at'))).not.toBe(first)
+  await page.mouse.move(0, 0)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  expect(await edge()).toBe('none')
+  const list = page.getByRole('button', { name: 'List view' })
+  await list.focus()
+  await page.keyboard.press('Enter')
+  await expect(list).toHaveAttribute('aria-pressed', 'true')
+  await expect(list).toBeFocused()
+  const segment = page.getByRole('group', { name: 'Reference layout' })
+  expect(await segment.evaluate((el) => getComputedStyle(el, '::before').transitionDuration)).toBe(
+    '0s',
+  )
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setEmulatedMedia', {
+    features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
+  })
+  expect(
+    await add.evaluate((el) => {
+      const style = getComputedStyle(el)
+      return [style.backdropFilter, style.backgroundColor, style.transitionDuration]
+    }),
+  ).toEqual(['none', 'rgb(237, 243, 255)', '0s'])
+  await add.hover()
+  await expect(add).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  expect(await edge()).toBe('none')
+})
+
 test('portrait references keep their framing and align with adjacent previews', async ({
   page,
 }) => {
