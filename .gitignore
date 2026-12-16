@@ -1,0 +1,25 @@
+node_modules/
+.next/
+.env*
+!.env.example
+.vercel/
+.local/
+*.tsbuildinfo
+.DS_Store
+test-results/
+playwright-report/
+supabase/.temp/
+supabase/.branches/
+
+.playwright-mcp/
+next-env.d.ts
+
+# Generated Codex workspace connection contains machine-specific paths
+/.codex/config.toml
+
+# Local creative exports, customer libraries and database sidecars
+/outputs/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*

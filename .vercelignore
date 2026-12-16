@@ -1,0 +1,14 @@
+.local
+.env*
+test-results
+playwright-report
+.playwright-mcp
+tests
+supabase
+
+.codex
+
+outputs
+*.sqlite*
+*.db
+*.db-*

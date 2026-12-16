@@ -1,0 +1,131 @@
+import { searchArt, artwork } from '@/lib/discovery'
+import { currentSettings, validateSettings } from '@/lib/directions'
+import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
+import { access, failure } from '@/lib/server'
+import { ticket } from '@/lib/store'
+import { describe } from '@/lib/images'
+import { fields, projectName, requireProject, same, Problem, type Reference } from '@/lib/model'
+
+export const runtime = 'nodejs'
+export const maxDuration = 60
+const json = (value: unknown) => Response.json(value, { headers: { 'Cache-Control': 'no-store' } })
+function find(refs: Reference[], id: string) {
+  const ref = refs.find((r) => r.id === id)
+  if (!ref) throw new Problem(404, 'No such reference.')
+  return ref
+}
+export async function GET(req: Request) {
+  try {
+    const store = await access(req)
+    const query = new URL(req.url).searchParams
+    if (query.has('artwork'))
+      return await artwork(
+        z
+          .string()
+          .regex(/^[1-9][0-9]{0,9}$/)
+          .parse(query.get('artwork')),
+      )
+    const library = await store.list()
+    const image = query.get('image')
+    if (image) {
+      const bytes = await store.image(find(library.references, image))
+      return new Response(new Uint8Array(bytes), {
+        headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' },
+      })
+    }
+    return json({
+      ...library,
+      settings: currentSettings(await store.settings(), library),
+      vision: Boolean(process.env.OPENAI_API_KEY),
+      keyActive: store.key?.('state') ?? false,
+    })
+  } catch (e) {
+    return failure(e)
+  }
+}
+export async function POST(req: Request) {
+  try {
+    const store = await access(req)
+    const size = Number(req.headers.get('content-length'))
+    if (size > 4_400_000) throw new Problem(413, 'Choose a screenshot up to 4 MB.')
+    const { projects, references } = await store.list()
+    if (req.headers.get('content-type')?.startsWith('multipart/form-data')) {
+      const data = await req.formData()
+      const file = data.get('image')
+      if (!(file instanceof File) || !file.size || file.size > 4_194_304)
+        throw new Problem(422, 'Choose a PNG or JPEG up to 4 MB.')
+      const upload = String(data.get('upload') || '')
+      const lock = upload ? await ticket(store, upload) : null
+      const form = fields
+        .pick({ title: true, project: true, note: true, source: true, tags: true })
+        .parse({
+          title: data.get('title'),
+          project: lock?.project ?? data.get('project'),
+          note: data.get('note') || '',
+          source: data.get('source') || '',
+          tags: JSON.parse(String(data.get('tags') || '[]')),
+        })
+      const project = requireProject(projects, form.project)
+      const { info, data: bytes } = await describe(
+        Buffer.from(await file.arrayBuffer()),
+        data.get('vision') === 'true',
+      )
+      const ref: Reference = {
+        ...form,
+        project,
+        ...info,
+        tags: [...new Set([...form.tags, ...info.tags])].slice(0, 12),
+        id: randomUUID(),
+        starred: false,
+        created: new Date().toISOString(),
+      }
+      if (lock) await ticket(store, upload, true)
+      await store.create(ref, bytes)
+      return json(ref)
+    }
+    const body = await req.json()
+    if (body.action === 'discover')
+      return json(await searchArt(z.string().trim().min(1).max(100).parse(body.query)))
+    if (body.action === 'directions') {
+      const settings = validateSettings(body.settings, { projects, references })
+      settings.revision++
+      await store.saveSettings(settings)
+      return json(settings)
+    }
+    if (body.action === 'upload-info')
+      return json(await ticket(store, z.string().length(43).parse(body.token)))
+    if (body.action === 'project') {
+      const name = projectName.parse(body.name)
+      if (projects.some((p) => same(name, p)))
+        throw new Problem(409, 'That project already exists.')
+      await store.addProject(name)
+      return json({ name })
+    }
+    if (body.action === 'clear-examples' && store.clearExamples) {
+      store.clearExamples()
+      const library = await store.list()
+      return json({ ...library, settings: currentSettings(await store.settings(), library) })
+    }
+    if (body.action === 'key' && store.key)
+      return json({ key: store.key(z.enum(['create', 'revoke']).parse(body.mode)) })
+    const ref = find(references, body.id)
+    if (body.action === 'delete') {
+      await store.remove(ref)
+      return json({ ok: true })
+    }
+    if (body.action === 'edit') {
+      const input = fields.partial().parse(body.changes)
+      const next = {
+        ...ref,
+        ...input,
+        project: requireProject(projects, input.project ?? ref.project),
+      }
+      await store.update(next)
+      return json(next)
+    }
+    throw new Problem(400, 'Unknown operation.')
+  } catch (e) {
+    return failure(e)
+  }
+}

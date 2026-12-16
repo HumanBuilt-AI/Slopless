@@ -1,0 +1,97 @@
+import { type Library } from './model'
+const projects = ['Studio site', 'Field journal', 'Product UI']
+const items: [string, string, number, string, string, string][] = [
+  [
+    'forma',
+    'Forma Studio',
+    0,
+    'Architecture, Portfolio, Typography',
+    'Lead with the studio name and give one project the full width. Keep our current typeface.',
+    'Oversized black type is offset by a short introduction. A single architectural photograph fills the lower half.',
+  ],
+  [
+    'wilder',
+    'Wildland Journal',
+    1,
+    'Travel, Editorial, Photography',
+    'Keep the title legible without losing the hillside texture.',
+    'A landscape fills the viewport. A central serif headline and small tracked labels establish the reading order.',
+  ],
+  [
+    'offset',
+    'Offset Festival',
+    0,
+    'Branding, Poster, Landing',
+    'Use a single graphic gesture to balance the headline.',
+    'Compressed lines of type share a saturated orange canvas with a radial ink pattern. The ticket action sits in the top right.',
+  ],
+  [
+    'archive',
+    'Still Life',
+    0,
+    'Furniture, E-commerce, Photography',
+    'Let the light do the work. I like the quiet product presentation.',
+    'An isolated chair and an italic serif title sit in opposing columns against a full-bleed photograph.',
+  ],
+  [
+    'ledger',
+    'Ledger Overview',
+    2,
+    'Dashboard, Analytics, Charts',
+    'Make it easy to compare the totals and identify the reporting period.',
+    'A muted bar chart and a dark expense breakdown present two views of the same period with consistent alignment.',
+  ],
+  [
+    'goodside',
+    'Goodside Studio',
+    0,
+    'Illustration, Portfolio, Branding',
+    'Try a hand-drawn character next to a simple typographic statement.',
+    'A smiling flower balances a short, tightly spaced headline on a flat lilac background.',
+  ],
+  [
+    'tidal',
+    'Tidal Research',
+    1,
+    'Ocean, Landing, Photography',
+    'Anchor the headline low so the horizon stays clear.',
+    'A pale headline sits over a dark ocean surface. A thin rule separates the mission link.',
+  ],
+  [
+    'terrain',
+    'Terrain Magazine',
+    1,
+    'Editorial, Travel, Typography',
+    'Keep the article title and landscape on the same left edge.',
+    'A warm page pairs a large serif headline with a wide desert photograph.',
+  ],
+  [
+    'north',
+    'North Office',
+    0,
+    'Interiors, Architecture, Portfolio',
+    'Use the wordmark as part of the image composition.',
+    'A wide, monochrome interior frames a centered white wordmark on a charcoal canvas.',
+  ],
+]
+export function examples(): Library {
+  return {
+    projects,
+    references: items.map(([key, title, p, tags, note, description], i) => ({
+      id: 'example-' + key,
+      title,
+      project: projects[p],
+      tags: tags.split(', '),
+      note,
+      description,
+      colors: [],
+      source: '',
+      starred: i === 1 || i === 3 || i === 5,
+      example: key,
+      width: 1200,
+      height: 840,
+      method: 'example',
+      created: new Date(Date.now() - i * 10000).toISOString(),
+    })),
+  }
+}

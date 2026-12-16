@@ -1,0 +1,119 @@
+# Slopless
+
+A project-based screenshot library and MCP server for designers working with coding agents. Start with a task and get up to three relevant references, the designer's notes and three concrete design checks.
+
+## Run on one Mac
+
+Use Node 24 or 26 and npm. The local app uses Node's built-in SQLite module. No account or API key is required.
+
+```sh
+npm ci
+npm run dev -- --port 3217
+```
+
+Open [Slopless](http://127.0.0.1:3217). **Quick start** is skippable and available from the sidebar. Choose an example or upload a screenshot, identify the details you want to borrow, and try a task. The preview uses the same brief generator as the MCP server. Copying a brief copies text only.
+
+## Directions and projects
+
+A **direction** is a reusable set of preferences, avoidances and up to 12 selected references. You decide what each reference contributes. A **project** holds a library for a particular job. Uploads stay in their own project unless you deliberately include them in a direction used elsewhere. Connected clients have access to the account's projects and directions.
+
+1. **Directions** starts with **Master**. Rename it, edit it or make a different direction your default. A quick start replay creates a separate draft after your first save.
+2. Open any project and choose **Project direction** to pin a direction. Select **Use default** to follow future changes to the workspace default.
+3. In **Build brief**, a named direction applies once. The brief shows which setting won, what was selected and why. The optional project expands the search beyond your chosen examples.
+4. **Discover** searches nine local examples or [Art Institute of Chicago](https://api.artic.edu/docs/) public-domain artwork. A museum search sends your query to the museum and requests previews. Saving creates a library copy with the source URL. For other sources such as Cosmos, add a screenshot you can use and paste the source link.
+
+## Your library
+
+- Create a project with **+** beside **Projects**. Drop, paste, or choose a PNG or JPEG up to 4 MiB and 24 megapixels. Source URLs are attribution only.
+- Add a note about exactly what to borrow or avoid. Open an image to edit the note, tags, project or analysis. Click its preview to inspect it at full size.
+- **Workspace** exports notes and metadata as JSON. **Clear starter examples** removes the sample entries and empty example projects. It preserves your own uploads and written preferences. To browse examples again, use **Discover** or **Show starter designs** in the direction picker. Browsing alone never adds a reference to a brief.
+- The app keeps a normalized JPEG, up to 2,400 pixels on the long side. Transparency is flattened onto white. Keep your originals. Back up the entire `.local/data` directory while the app is stopped to preserve the local library. Avoid committing or syncing that folder.
+
+Local mode assumes a trusted, single-user machine. Only bind it to loopback. Other programs on the Mac can access the browser API. Do not expose this mode through a tunnel or proxy.
+
+## Connect Codex
+
+### Local project
+
+From the Slopless folder after `npm ci`, run the following once.
+
+```sh
+npm run mcp:connect
+npm run mcp:check
+```
+
+The first command creates an ignored, [project-scoped Codex configuration](https://developers.openai.com/codex/mcp/) in `.codex/config.toml`. It leaves existing files alone and prints the required section if a merge is necessary. Start a new chat in the trusted Slopless project. Try **“Use Slopless to get a design brief for a festival homepage. Name the direction, references and first design check. Leave the files unchanged.”** Check the result against **Build brief** in Slopless with the same task, direction and project.
+
+The second command opens an independent MCP client and prints the actual brief to your terminal. It validates any returned JPEG images and runs a second request with images and analysis off. It can display private notes. To test a specific task and project, run `SLOPLESS_PROJECT="Studio site" npm run mcp:check -- "Design an architecture portfolio"`. Set `SLOPLESS_DIRECTION` to override the default.
+
+The **slopless** server starts on demand over standard input and output (stdio). It reads the project's SQLite library directly without a network listener or token. The browser app can be closed when reading briefs. Start it on port 3217 for uploads. A custom port needs the same `SLOPLESS_LOCAL_PORT` in the MCP process. A custom data directory needs the same absolute `SLOPLESS_DATA_DIR` in both processes. The setup command uses your Node executable, so check its path after moving the project or changing Node installations.
+
+To disconnect, remove the `[mcp_servers.slopless]` section from the project config and restart the chat. To configure another trusted workspace deliberately, `npm run --silent mcp:connect -- --print` prints the section with this project's absolute paths. Each connected workspace can request your whole library.
+
+### Local HTTP for other clients
+
+Open **Connect MCP → Connect another client over HTTP** and create a local token. Save the token privately. Only a digest is stored. One token works across the library, and revoking it also voids pending upload links.
+
+In a terminal with a current Codex CLI, set `SLOPLESS_TOKEN` from the displayed value. This example uses zsh's hidden input so the token does not enter shell history.
+
+```zsh
+read -rs 'SLOPLESS_TOKEN?Slopless token > '
+export SLOPLESS_TOKEN
+codex mcp add slopless_http --url http://127.0.0.1:3217/mcp --bearer-token-env-var SLOPLESS_TOKEN
+codex
+```
+
+Keep the Next.js server running for HTTP. Token revocation leaves the separate stdio connection in place. The Codex process must inherit the variable each time it starts. A desktop app launched independently of the shell may need its own environment configuration. A CLI that cannot read current MCP configuration should be updated before setup.
+
+### Tools and prompts
+
+Try “Use Slopless with my Master direction to design a portfolio homepage.” Omit the name to use your default, or specify a project to use its assignment. Ask “Use Slopless to list my projects and directions” to find names. Clients with an MCP prompt picker can invoke the **slopless** prompt with a task and optional project and direction. Slash command syntax depends on the client.
+
+| Tool | Inputs and result |
+| --- | --- |
+| `list_library` | No arguments. Returns project names, reference counts, direction names, the default and project assignments without notes or images. |
+| `get_design_brief` | Supply `task` and optional `project` and `direction`. Omit `project` for available names and a direction-only brief. Set `include_images` to false for text only. Set `include_analysis` to false to omit observations and colors. |
+| `add_reference` | Supply `project` and optional `note` and `source_url`. The designer completes the upload using a 15-minute single-use link. |
+
+A direction can contribute up to three selections, ranked by focus and text overlap. A matching project reference reserves one of those three places. The project search weights notes, tags, titles and observations in that order, using stars to break ties. A brief with no matches still includes written preferences and task-specific checks. Only explicitly selected references cross project boundaries.
+
+## Image analysis
+
+To compare the effect of including analysis, build a brief and toggle **Include image observations and colors**. Ranking stays the same so the references, notes and task stay fixed. Compare results in fresh sessions with identical inputs. This tests the effect of showing the observations. It does not test whether analysis improves retrieval.
+
+By default, Sharp computes dominant colors, light and dark area estimates, aspect ratio and palette tags locally. For optional layout, hierarchy and type observations, set `OPENAI_API_KEY` in `.env.local` and restart. `OPENAI_MODEL` defaults to `gpt-4.1-mini`. The upload form then offers an unchecked opt-in. Only the image is sent with the analysis prompt, using structured output and `store: false`. This does not establish a zero-retention policy. Calling MCP separately shares selected notes and images with the requesting client.
+
+## Hosted pilot
+
+For a hosted pilot, use a separate Supabase project and a stable Vercel production domain. The local library remains on the Mac. Local directions and uploads do not automatically migrate. For commercial use choose an eligible paid plan per [Vercel's Hobby terms](https://vercel.com/legal/terms).
+
+1. After the source is on GitHub, authorize Vercel to access the repository. [Import the repository](https://vercel.com/new/import) using the Next.js preset and repository root. Confirm the production branch and the exact HTTPS domain. A production `.vercel.app` alias works.
+2. Apply the [library migration](supabase/migrations/20261216142039_slopless_library.sql) followed by the [directions migration](supabase/migrations/20261216161841_slopless_directions.sql) to an empty Supabase project. Turn off open registration and create a confirmed email/password test account.
+3. Set the following [Vercel production variables](https://vercel.com/docs/environment-variables) before building, or redeploy after setting them. Keep the local database and all tokens out of Git. Never expose service-role keys.
+
+| Name | Value |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL, without a trailing slash |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key for that same project |
+| `SLOPLESS_ORIGIN` | Exact production origin such as `https://your-project.vercel.app`, without a path or trailing slash |
+| `OPENAI_API_KEY` | Optional server-only secret for opt-in visual analysis |
+
+4. Set the [Supabase Site URL](https://supabase.com/docs/guides/auth/oauth-server/getting-started) to the same origin. Enable the OAuth server with authorization path `/`. Slopless handles `authorization_id` there. Use asymmetric JWT signing for `openid`. Enable [dynamic registration for MCP](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication) or pre-register the client.
+5. Sign in, create a project and upload one image. In **Connect MCP**, use the setup commands with a current Codex CLI. The hosted entry is **slopless_cloud** and connects at the production origin plus `/mcp`. Confirm that the OAuth discovery endpoint `/.well-known/oauth-protected-resource/mcp` is reachable from your client. Test the grant and revocation against that same domain. Preview domains need separate origins and matching OAuth settings.
+
+Before inviting users, verify hosted authorization, storage isolation and deletion with two accounts. Confirm token audience binding and revocation behavior on the chosen provider, enforce upload and analysis quotas, verify provider data terms, and test retries and failed uploads. The pilot assumes small libraries within the configured Supabase query limit. Local checks alone do not establish production readiness.
+
+## Verification
+
+```sh
+npm run typecheck
+npm test
+npm run build
+npm run test:e2e
+```
+
+Run the browser suite against a local-mode build without Supabase environment variables. It starts a separate server on port 3218 with its own test database and uses Chrome. Set `TEST_BROWSER=chromium` to use an installed Playwright Chromium instead. The suite exercises browser flows and a real MCP client round trip. [Database checks](tests/policies.sql) are for a disposable PostgreSQL database only. They simulate Supabase roles and storage functions.
+
+## Starter material
+
+The nine fictional site designs are examples for local evaluation. The project includes no private Taste screenshots, notes or profile data. The photographs used in the examples come from Unsplash. See the original images for [Forma](https://images.unsplash.com/photo-1487958449943-2429e8be8625), [Wildland](https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05), [Still Life](https://images.unsplash.com/photo-1549497538-303791108f95), [Tidal](https://images.unsplash.com/photo-1518837695005-2083093ee35b), [Terrain](https://images.unsplash.com/photo-1500530855697-b586d89ba3ee) and [North](https://images.unsplash.com/photo-1497366754035-f200968a6e72).

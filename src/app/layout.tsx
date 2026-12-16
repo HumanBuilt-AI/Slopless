@@ -1,0 +1,17 @@
+import '@fontsource-variable/dm-sans/wght.css'
+import '@fontsource/ibm-plex-mono/latin-500.css'
+import './globals.css'
+import './directions.css'
+export const metadata = {
+  title: 'Slopless — Reference library',
+  description:
+    'Collect design references and turn them into project-specific briefs for your coding tools.',
+  robots: { index: false, follow: false },
+}
+export default function Root({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  )
+}

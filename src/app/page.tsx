@@ -1,0 +1,701 @@
+'use client'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  LibraryBig,
+  Compass,
+  Layers,
+  CirclePlay,
+  Star,
+  Plus,
+  Search,
+  ArrowUpDown,
+  LayoutGrid,
+  Rows3,
+  FileText,
+  Unplug,
+  Menu,
+  X,
+  Check,
+  ChevronDown,
+  FolderPlus,
+  ArrowDownToLine,
+  LoaderCircle,
+  Settings2,
+  BookOpen,
+  LogOut,
+} from 'lucide-react'
+import { type Invite, type Reference } from '@/lib/model'
+import { DirectionFlow, Directions, ProjectDirection } from './directions'
+import { Discover } from './discover'
+import { currentSettings, resolveDirection, type Direction, type Settings } from '@/lib/directions'
+import { guidelines } from '@/lib/brief'
+import { Brand, Modal, Artwork, ProjectDot, Login } from './shared'
+import { api, cloud, message, type State } from './client'
+import { Brief, Editor, NewProject } from './forms'
+import { Connection, Consent } from './connection'
+
+type Panel = 'upload' | 'edit' | 'project' | 'brief' | 'connect' | 'settings' | 'menu'
+const titles = {
+  upload: 'Add reference',
+  edit: 'Reference details',
+  project: 'New project',
+  brief: 'Build a brief',
+  connect: 'Connect MCP',
+  settings: 'Workspace',
+  menu: 'Navigation',
+}
+type View = 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
+
+export default function Page() {
+  const [session, login] = useState<string | null>(cloud ? null : 'local')
+  const [authorization, auth] = useState('')
+  useEffect(() => {
+    auth(new URLSearchParams(window.location.search).get('authorization_id') || '')
+    if (!cloud) return
+    const { data } = cloud.auth.onAuthStateChange((_, session) => login(session?.user.email || ''))
+    return () => data.subscription.unsubscribe()
+  }, [])
+  if (session === null)
+    return (
+      <div className="center">
+        <LoaderCircle className="spin" />
+      </div>
+    )
+  if (!session) return <Login authorizationId={authorization} />
+  if (authorization && cloud) return <Consent id={authorization} />
+  return <Workspace key={session} user={session} />
+}
+
+function Workspace({ user }: { user: string }) {
+  const [flow, setFlow] = useState<{ tour: boolean; editing?: Direction }>()
+  const [override, prefer] = useState('')
+  const seen = 'slopless-guide-v1-' + user
+  const [lib, save] = useState<State>(),
+    [error, fail] = useState(''),
+    [notice, say] = useState('')
+  const [view, show] = useState<View>('all'),
+    [project, choose] = useState(''),
+    [query, search] = useState(''),
+    [sort, order] = useState('Newest first'),
+    [list, rows] = useState(false)
+  const [panel, open] = useState<Panel>(),
+    [selected, select] = useState<Reference>()
+  const [draft, prepare] = useState<Invite & { token?: string; file?: File }>({
+    note: '',
+    source: '',
+    project: '',
+  })
+  const [drag, over] = useState(false),
+    [confirmClear, askClear] = useState(false)
+  const input = useRef<HTMLInputElement>(null)
+  const load = useCallback(async () => {
+    try {
+      const library: State = await api()
+      save(library)
+      fail('')
+      const token = new URLSearchParams(location.hash.slice(1)).get('upload')
+      if (!token && !library.settings.revision && !localStorage.getItem(seen))
+        setFlow({ tour: true })
+      if (token) {
+        setFlow(undefined)
+        const invite = await api({ action: 'upload-info', token })
+        prepare({ ...invite, token })
+        open('upload')
+      }
+    } catch (e) {
+      fail(message(e))
+    }
+  }, [seen])
+  useEffect(() => {
+    load()
+    function refreshUpload() {
+      if (location.hash.startsWith('#upload=')) load()
+    }
+    window.addEventListener('hashchange', refreshUpload)
+    return () => window.removeEventListener('hashchange', refreshUpload)
+  }, [load])
+  useEffect(() => {
+    if (!notice) return
+    const timeout = setTimeout(() => say(''), 2700)
+    return () => clearTimeout(timeout)
+  }, [notice])
+  const current = project || lib?.projects[0] || ''
+  function close() {
+    prefer('')
+    askClear(false)
+    if (draft.token) history.replaceState(null, '', location.pathname)
+    open(undefined)
+    select(undefined)
+    prepare({ project: '', note: '', source: '' })
+  }
+  function go(v: View, p = '') {
+    show(v)
+    choose(p)
+    search('')
+    close()
+    window.scrollTo(0, 0)
+  }
+  function add(file?: File) {
+    prepare({ project: current, note: '', source: '', file })
+    open(current ? 'upload' : 'project')
+  }
+  useEffect(() => {
+    if (flow) return
+    function key(e: KeyboardEvent) {
+      if (
+        !panel &&
+        ((e.key === '/' &&
+          !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName || '')) ||
+          ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k'))
+      ) {
+        e.preventDefault()
+        input.current?.focus()
+      }
+    }
+    function paste(e: ClipboardEvent) {
+      if (!panel && e.clipboardData?.files[0]) add(e.clipboardData.files[0])
+    }
+    window.addEventListener('keydown', key)
+    window.addEventListener('paste', paste)
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('paste', paste)
+    }
+  })
+  if (!lib)
+    return (
+      <div className="center">
+        {error ? (
+          <div className="stack">
+            <p role="alert">{error}</p>
+            <button className="btn" onClick={load}>
+              Retry
+            </button>
+          </div>
+        ) : (
+          <LoaderCircle className="spin" />
+        )}
+      </div>
+    )
+  const { references, projects } = lib
+  function updateSettings(settings: Settings) {
+    save((prev) => (prev ? { ...prev, settings } : prev))
+  }
+  function begin(tour: boolean, editing?: Direction) {
+    close()
+    setFlow({ tour, editing })
+    window.scrollTo(0, 0)
+  }
+  function exitFlow() {
+    localStorage.setItem(seen, 'yes')
+    setFlow(undefined)
+    window.scrollTo(0, 0)
+  }
+  if (flow)
+    return (
+      <DirectionFlow
+        library={lib}
+        tour={flow.tour}
+        updateLibrary={save}
+        editing={flow.editing}
+        save={(settings) => {
+          updateSettings(settings)
+          if (!flow.tour) say('Directions saved')
+        }}
+        exit={exitFlow}
+        connect={() => {
+          exitFlow()
+          open('connect')
+        }}
+      />
+    )
+  const title =
+    view === 'directions'
+      ? 'Directions'
+      : view === 'discover'
+        ? 'Discover'
+        : view === 'project'
+          ? project
+          : view === 'starred'
+            ? 'Starred'
+            : view === 'rules'
+              ? 'Design rules'
+              : 'All references'
+  const refs = references.filter((r) =>
+    view === 'starred' ? r.starred : view === 'project' ? r.project === project : true,
+  )
+  const visible = refs
+    .filter((r) =>
+      query
+        .toLowerCase()
+        .trim()
+        .split(/\s+/)
+        .every((t) =>
+          [r.title, r.note, r.project, r.source, r.description, ...r.tags]
+            .join(' ')
+            .toLowerCase()
+            .includes(t),
+        ),
+    )
+    .sort((a, b) =>
+      sort === 'Name A–Z'
+        ? a.title.localeCompare(b.title)
+        : sort === 'Oldest first'
+          ? a.created.localeCompare(b.created)
+          : b.created.localeCompare(a.created),
+    )
+  function done(r: Reference, deleted = false) {
+    save((prev) => {
+      if (!prev) return prev
+      const rest = prev.references.filter((x) => x.id !== r.id)
+      const next = { ...prev, references: deleted ? rest : [r, ...rest] }
+      return { ...next, settings: currentSettings(prev.settings, next) }
+    })
+    if (panel === 'upload') {
+      go('project', r.project)
+    } else close()
+    say(deleted ? 'Reference deleted' : panel === 'edit' ? 'Changes saved' : 'Reference saved')
+  }
+  async function star(r: Reference) {
+    try {
+      const updated = await api({ action: 'edit', id: r.id, changes: { starred: !r.starred } })
+      save((prev) =>
+        prev
+          ? { ...prev, references: prev.references.map((x) => (x.id === updated.id ? updated : x)) }
+          : prev,
+      )
+    } catch (e) {
+      fail(message(e))
+    }
+  }
+  const navigation = (
+    <nav aria-label="Library">
+      <button className={view === 'all' ? 'selected' : ''} onClick={() => go('all')}>
+        <LibraryBig />
+        All references<span>{references.length}</span>
+      </button>
+      <button className={view === 'starred' ? 'selected' : ''} onClick={() => go('starred')}>
+        <Star />
+        Starred<span>{references.filter((x) => x.starred).length}</span>
+      </button>
+      <button className={view === 'discover' ? 'selected' : ''} onClick={() => go('discover')}>
+        <Compass />
+        Discover
+      </button>
+      <button className={view === 'directions' ? 'selected' : ''} onClick={() => go('directions')}>
+        <Layers />
+        Directions<span>{lib.settings.directions.length}</span>
+      </button>
+      <button className={view === 'rules' ? 'selected' : ''} onClick={() => go('rules')}>
+        <BookOpen />
+        Design rules
+      </button>
+      <div className="group-title">
+        Projects
+        <button aria-label="New project" className="icon" onClick={() => open('project')}>
+          <Plus />
+        </button>
+      </div>
+      {projects.map((p, i) => (
+        <button
+          key={p}
+          className={project === p ? 'selected' : ''}
+          onClick={() => go('project', p)}
+        >
+          <ProjectDot i={i} />
+          <b>{p}</b>
+          <span>{references.filter((x) => x.project === p).length}</span>
+        </button>
+      ))}
+      {!projects.length && (
+        <button onClick={() => open('project')}>
+          <FolderPlus />
+          Create a project
+        </button>
+      )}
+      <div className="lower">
+        <button onClick={() => begin(true)}>
+          <CirclePlay />
+          Quick start
+        </button>
+        <button onClick={() => open('connect')}>
+          <Unplug />
+          Connect MCP{lib.keyActive && <i className="active-key" />}
+        </button>
+        <button onClick={() => open('settings')}>
+          <Settings2 />
+          Workspace
+        </button>
+      </div>
+      <button aria-label="Account settings" className="account" onClick={() => open('settings')}>
+        <span className="avatar">
+          <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="2.6">
+            <circle cx="20" cy="20" r="12" strokeDasharray="2.1 3.7" strokeWidth="11" />
+            <circle cx="20" cy="20" r="4" fill="currentColor" />
+          </svg>
+        </span>
+        <b>
+          {cloud ? user : 'Local library'}
+          <em>{cloud ? 'Signed in' : 'On this device'}</em>
+        </b>
+        <ChevronDown size={15} />
+      </button>
+    </nav>
+  )
+  return (
+    <div
+      className="shell"
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes('Files')) {
+          e.preventDefault()
+          if (!panel) over(true)
+        }
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        over(false)
+        if (!panel && e.dataTransfer.files[0]) add(e.dataTransfer.files[0])
+      }}
+    >
+      {drag && (
+        <div className="overlay" onDragLeave={() => over(false)}>
+          Drop a screenshot to add it
+        </div>
+      )}
+      <aside>
+        <Brand />
+        {navigation}
+      </aside>
+      <div className="mobile">
+        <Brand />
+        <button className="icon" aria-label="Open navigation" onClick={() => open('menu')}>
+          <Menu />
+        </button>
+      </div>
+      <main>
+        <header className="heading">
+          <h1>{title}</h1>
+          <div className="actions">
+            <button className="btn" onClick={() => open('brief')}>
+              <FileText />
+              Build brief
+            </button>
+            {view === 'directions' ? (
+              <button
+                className="btn primary"
+                disabled={lib.settings.directions.length >= 32}
+                onClick={() => begin(false)}
+              >
+                <Plus />
+                New direction
+              </button>
+            ) : (
+              <button className="btn primary" onClick={() => add()}>
+                <Plus />
+                Add reference
+              </button>
+            )}
+          </div>
+        </header>
+        {error && (
+          <div className="line">
+            <p role="alert">{error}</p>
+            <button
+              className="icon"
+              aria-label="Dismiss error"
+              onClick={() => {
+                fail('')
+                if (location.hash.startsWith('#upload='))
+                  history.replaceState(null, '', location.pathname)
+              }}
+            >
+              <X />
+            </button>
+          </div>
+        )}
+        {view === 'project' && (
+          <ProjectDirection
+            library={lib}
+            project={project}
+            save={(settings) => {
+              updateSettings(settings)
+              say('Project direction saved')
+            }}
+          />
+        )}
+        {view === 'directions' ? (
+          <Directions
+            library={lib}
+            edit={(d) => begin(false, d)}
+            brief={(name) => {
+              prefer(name)
+              open('brief')
+            }}
+          />
+        ) : view === 'discover' ? (
+          <Discover
+            add={(file, source = '') => {
+              prepare({ project: current, note: '', source, file })
+              open(current ? 'upload' : 'project')
+            }}
+          />
+        ) : view === 'rules' ? (
+          <div className="rules">
+            <p>
+              Each brief includes up to three checks based on the task. Your project requirements
+              and design system take priority.
+            </p>
+            {guidelines.map((g, i) => (
+              <article key={g.name}>
+                <small>{String(i + 1).padStart(2, '0')}</small>
+                <div>
+                  <h3>{g.name}</h3>
+                  <p>{g.advice}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <>
+            <div className="controls" hidden={!refs.length && !query}>
+              <div className="search">
+                <Search />
+                <input
+                  type="search"
+                  ref={input}
+                  aria-label="Search references"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                  placeholder="Search references…"
+                />
+                {query ? (
+                  <button className="icon" aria-label="Clear search" onClick={() => search('')}>
+                    <X />
+                  </button>
+                ) : (
+                  <kbd>/</kbd>
+                )}
+              </div>
+              <label className="sort">
+                <ArrowUpDown />
+                <span>{sort}</span>
+                <ChevronDown />
+                <select
+                  aria-label="Sort references"
+                  value={sort}
+                  onChange={(e) => order(e.target.value)}
+                >
+                  <option>Newest first</option>
+                  <option>Oldest first</option>
+                  <option>Name A–Z</option>
+                </select>
+              </label>
+              <div className="toggle">
+                <button
+                  className="icon"
+                  aria-label="Grid view"
+                  aria-pressed={!list}
+                  onClick={() => rows(false)}
+                >
+                  <LayoutGrid />
+                </button>
+                <button
+                  className="icon"
+                  aria-label="List view"
+                  aria-pressed={list}
+                  onClick={() => rows(true)}
+                >
+                  <Rows3 />
+                </button>
+              </div>
+            </div>
+            <div className={list ? 'collection list' : 'collection gallery'}>
+              {visible.map((r) => (
+                <article key={r.id}>
+                  <button
+                    className="ref"
+                    aria-label={'Open ' + r.title}
+                    onClick={() => {
+                      select(r)
+                      open('edit')
+                    }}
+                  >
+                    <div className="thumb">
+                      <Artwork item={r} />
+                    </div>
+                    <div className="caption">
+                      <h3>{r.title}</h3>
+                      <div className="metadata">
+                        <ProjectDot i={projects.indexOf(r.project)} />
+                        {r.project}
+                      </div>
+                    </div>
+                    {list && <span className="tags">{r.tags.slice(0, 2).join(' · ')}</span>}
+                  </button>
+                  <button
+                    aria-label={(r.starred ? 'Unstar ' : 'Star ') + r.title}
+                    aria-pressed={r.starred}
+                    className="icon favorite"
+                    onClick={() => star(r)}
+                  >
+                    <Star fill={r.starred ? 'currentColor' : 'none'} />
+                  </button>
+                </article>
+              ))}
+            </div>
+            {!visible.length && (
+              <div className="empty">
+                <h2>
+                  {query
+                    ? 'No matches'
+                    : view === 'starred'
+                      ? 'No starred references'
+                      : current
+                        ? 'Add your first reference'
+                        : 'Start your first collection'}
+                </h2>
+                <p>
+                  {query
+                    ? 'Try a title, tag or note.'
+                    : view === 'starred'
+                      ? 'Use the star beside a reference to save it here.'
+                      : current
+                        ? 'Drop a screenshot here, paste it or choose a file.'
+                        : 'Create a project to keep your screenshots and notes together.'}
+                </p>
+                <button
+                  className="btn"
+                  onClick={() => (query ? search('') : view === 'starred' ? go('all') : add())}
+                >
+                  {query
+                    ? 'Clear search'
+                    : view === 'starred'
+                      ? 'Browse all references'
+                      : current
+                        ? 'Choose a file'
+                        : 'Create a project'}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </main>
+      {notice && (
+        <div role="status" className="toast">
+          <Check />
+          {notice}
+        </div>
+      )}
+      {panel && (
+        <Modal
+          key={panel}
+          title={titles[panel]}
+          close={close}
+          wide={panel === 'upload' || panel === 'edit'}
+        >
+          {panel === 'menu' && navigation}
+          {panel === 'settings' && (
+            <div className="pad stack">
+              <h3>{cloud ? user : 'Local workspace'}</h3>
+              <p>
+                {cloud
+                  ? 'Your project library is stored in your signed-in Supabase account.'
+                  : 'Your uploads and edits are saved on this Mac. You can browse sample designs in Discover.'}
+              </p>
+              <p className="helper">
+                {lib.vision
+                  ? 'OpenAI analysis is available when you opt in during upload.'
+                  : 'Local color analysis is active. Configure OPENAI_API_KEY to enable optional visual analysis.'}
+              </p>
+              {!cloud &&
+                references.some((r) => r.example) &&
+                (confirmClear ? (
+                  <div className="stack">
+                    <p>
+                      This permanently removes the starter references, including your edits to them,
+                      and any empty starter projects. Your own uploads stay in the library.
+                    </p>
+                    <div className="line">
+                      <button className="btn" onClick={() => askClear(false)}>
+                        Cancel
+                      </button>
+                      <button
+                        className="btn primary danger-bg"
+                        onClick={async () => {
+                          try {
+                            const refreshed = await api({ action: 'clear-examples' })
+                            save({ ...lib, ...refreshed })
+                            go('all')
+                            say('Examples removed')
+                          } catch (e) {
+                            close()
+                            fail(message(e))
+                          }
+                        }}
+                      >
+                        Remove examples
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button className="btn" onClick={() => askClear(true)}>
+                    Clear starter examples
+                  </button>
+                ))}
+              <button
+                className="btn"
+                onClick={() => {
+                  const link = document.createElement('a')
+                  link.href = URL.createObjectURL(
+                    new Blob(
+                      [JSON.stringify({ projects, references, settings: lib.settings }, null, 2)],
+                      {
+                        type: 'application/json',
+                      },
+                    ),
+                  )
+                  link.download = 'slopless-notes.json'
+                  link.click()
+                  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+                }}
+              >
+                <ArrowDownToLine />
+                Export notes and metadata
+              </button>
+              {cloud && (
+                <button className="btn" onClick={() => cloud?.auth.signOut()}>
+                  <LogOut />
+                  Sign out
+                </button>
+              )}
+            </div>
+          )}
+          {panel === 'project' && (
+            <NewProject
+              done={(name) => {
+                save({ ...lib, projects: [...projects, name] })
+                if (!current || draft.file) {
+                  choose(name)
+                  show('project')
+                  prepare({ ...draft, project: name })
+                  open('upload')
+                } else go('project', name)
+              }}
+            />
+          )}
+          {panel === 'brief' && <Brief library={lib} start={project} initial={override} />}
+          {panel === 'connect' && (
+            <Connection
+              active={lib.keyActive}
+              defaultName={resolveDirection(lib.settings, '').direction.name}
+              setActive={(keyActive) => save({ ...lib, keyActive })}
+            />
+          )}
+          {(panel === 'edit' || panel === 'upload') && (
+            <Editor draft={draft} item={selected} library={lib} done={done} close={close} />
+          )}
+        </Modal>
+      )}
+    </div>
+  )
+}

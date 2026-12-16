@@ -1,0 +1,373 @@
+import { test, expect } from '@playwright/test'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
+
+test('Save, reload, search, star, edit, preview brief, delete', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Skip to library').click()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(button('Open Forma Studio')).toBeVisible()
+  await page.screenshot({ path: 'test-results/library.jpg', quality: 90 })
+  await button('New project').click()
+  await page.getByLabel('Project name').fill('Garden')
+  await button('Create project').click()
+  await expect(page.getByRole('heading', { name: 'Garden' })).toBeVisible()
+  await button('Add reference').first().click()
+  await page.getByLabel('Choose screenshot').setInputFiles('public/examples/wilder.jpg')
+  await page.getByLabel('Title', { exact: true }).fill('Wildflowers')
+  await page.screenshot({ path: 'test-results/add.jpg', quality: 90 })
+  await page.getByLabel('Designer note').fill('Botanical illustrations')
+  await button('Save reference').click()
+  await expect(button('Open Wildflowers')).toBeVisible()
+  await button('Star Wildflowers').click()
+  await expect(button('Unstar Wildflowers')).toBeVisible()
+  await page.reload()
+  await page.getByLabel('Search references').fill('botanical')
+  await expect(page.locator('.ref')).toHaveCount(1)
+  await button('List view').click()
+  await button('Open Wildflowers').click()
+  await expect(page.getByLabel('Design observations')).toHaveValue(/light areas/)
+  await page.getByLabel('Designer note').fill('Layered botanical photography')
+  await button('Save changes').click()
+  await page
+    .getByRole('navigation')
+    .getByRole('button', { name: /Garden/ })
+    .click()
+  await button('Build brief').click()
+  await page.getByLabel('What are you designing?').fill('Botanical photography portfolio')
+  await button('Generate brief').click()
+  await expect(page.locator('.brief')).toContainText('Layered botanical photography')
+  await expect(page.locator('.brief')).not.toContainText('Wildland Journal')
+  await expect(page.locator('.brief img')).toBeVisible()
+  await page.screenshot({ path: 'test-results/brief.jpg', quality: 90 })
+  await button('Close').click()
+  await button('Open Wildflowers').click()
+  await button('Delete reference').click()
+  await button('Delete').click()
+  await expect(button('Open Wildflowers')).toHaveCount(0)
+})
+test('MCP SDK client completes a real tool and upload round trip', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const headers = { 'X-Slopless': '1' }
+  expect((await request.post('/mcp')).status()).toBe(401)
+  expect((await request.get('/api/library')).status()).toBe(403)
+  expect(
+    (
+      await request.get('/api/library', {
+        headers: { ...headers, Origin: 'https://other.invalid' },
+      })
+    ).status(),
+  ).toBe(403)
+  const resp = await request.post('/api/library', {
+    headers,
+    data: { action: 'key', mode: 'create' },
+  })
+  expect(resp.ok()).toBeTruthy()
+  const { key } = await resp.json()
+  const client = new Client({ name: 'slopless-test', version: '1.0' })
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL('/mcp', baseURL), {
+      requestInit: { headers: { authorization: 'Bearer ' + key } },
+    }),
+  )
+  try {
+    expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual([
+      'add_reference',
+      'get_design_brief',
+      'list_library',
+    ])
+    const prompts = await client.listPrompts()
+    expect(prompts.prompts.map((p) => p.name)).toContain('slopless')
+    const prompt = await client.getPrompt({
+      name: 'slopless',
+      arguments: { task: 'Design a portfolio', direction: 'Master' },
+    })
+    expect(prompt.messages[0].content).toMatchObject({
+      type: 'text',
+      text: expect.stringContaining('"direction":"Master"'),
+    })
+    const get = async (project: string, task: string) =>
+      CallToolResultSchema.parse(
+        await client.callTool({ name: 'get_design_brief', arguments: { project, task } }),
+      )
+    const data = await get('Studio site', 'Architecture studio portfolio')
+    expect(data.content[0]).toMatchObject({
+      type: 'text',
+      text: expect.stringContaining('Forma Studio'),
+    })
+    expect(data.content[1]).toMatchObject({ type: 'image', mimeType: 'image/jpeg' })
+    expect((await get('Invalid', 'New website')).isError).toBeTruthy()
+    const add = CallToolResultSchema.parse(
+      await client.callTool({
+        name: 'add_reference',
+        arguments: {
+          project: 'Product UI',
+          note: 'An unusual terracotta detail',
+          source_url: 'https://example.com/details',
+        },
+      }),
+    )
+    if (add.content[0].type !== 'text') throw Error('Expected an upload link')
+    const link = String(add.content[0].text).split('\n').at(-1)!
+    await page.goto(link)
+    await expect(page.getByLabel('Designer note')).toHaveValue('An unusual terracotta detail')
+    await expect(page.locator('dialog select')).toBeDisabled()
+    await page.getByLabel('Choose screenshot').setInputFiles('public/examples/offset.jpg')
+    await page.getByRole('button', { name: 'Save reference' }).click()
+    await expect(page.getByRole('button', { name: 'Open offset', exact: true })).toBeVisible()
+    const result = await get('Product UI', 'terracotta')
+    expect(result.content[0]).toMatchObject({
+      type: 'text',
+      text: expect.stringContaining('An unusual terracotta detail'),
+    })
+    expect(result.content[1]).toMatchObject({ type: 'image' })
+    expect((await get('Studio site', 'terracotta')).content).toHaveLength(1)
+    expect(
+      (
+        await request.post('/api/library', {
+          headers,
+          data: { action: 'upload-info', token: link.split('=')[1] },
+        })
+      ).status(),
+    ).toBe(410)
+    await request.post('/api/library', { headers, data: { action: 'key', mode: 'revoke' } })
+    await expect(client.listTools()).rejects.toThrow()
+  } finally {
+    await client.close()
+  }
+})
+test('phone navigation, layout and sample details', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.getByText('Skip to library').click()
+  await expect(page.getByRole('button', { name: 'Open Forma Studio' })).toBeAttached()
+  await expect(
+    page.evaluate(() => document.documentElement.scrollWidth),
+  ).resolves.toBeLessThanOrEqual(390)
+  await page.getByLabel('Open navigation').click()
+  await page.getByRole('dialog').getByText('Field journal').click()
+  await page.waitForFunction(() => Array.from(document.images).every((i) => i.complete))
+  await page.screenshot({ path: 'test-results/mobile.jpg', quality: 90 })
+  await page.getByRole('button', { name: 'Open Wildland Journal' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(
+    page.locator('dialog').evaluate((el) => el.scrollWidth <= el.clientWidth),
+  ).resolves.toBe(true)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+test('workspace removes only starter content and works with an empty library', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Skip to library').click()
+  await page.getByRole('button', { name: 'New project' }).click()
+  await page.getByLabel('Project name').fill('Blank project')
+  await page.getByRole('button', { name: 'Create project', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Blank project' })).toBeVisible()
+  await page.getByRole('button', { name: 'Workspace', exact: true }).click()
+  await page.getByText('Clear starter examples').click()
+  await page.getByRole('button', { name: 'Remove examples' }).click()
+  await expect(page.getByRole('button', { name: 'Open Forma Studio' })).toHaveCount(0)
+  await page
+    .getByRole('navigation')
+    .getByRole('button', { name: /Blank project/ })
+    .click()
+  await page.getByRole('button', { name: 'Build brief' }).click()
+  await page.getByLabel('What are you designing?').fill('Mobile navigation')
+  await page.getByText('Generate brief').click()
+  await expect(page.locator('.brief')).toContainText('No matching references')
+  await expect(page.locator('.brief')).toContainText('touch targets')
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: /Directions/ }).click()
+  await page.getByRole('button', { name: 'New direction' }).click()
+  const offset = page.getByRole('button', { name: 'Select Offset Festival' })
+  await expect(offset).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show starter designs' }).click()
+  await offset.click()
+  await page.getByRole('button', { name: 'Hide starter designs' }).click()
+  await expect(offset).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('button', { name: 'Select Forma Studio' })).toHaveCount(0)
+  await offset.click()
+  await expect(offset).toHaveCount(0)
+})
+
+test('Discover previews designs and saves a copy only after confirmation', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Skip to library').click()
+  await page.getByRole('button', { name: 'Discover' }).click()
+  await page.getByLabel('Search inspiration').fill('branding')
+  await page.getByRole('button', { name: 'Add Offset Festival' }).click()
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Offset Festival')
+  await page.getByLabel('Title', { exact: true }).fill('Poster notes')
+  await page.getByLabel('Designer note').fill('Limit the palette.')
+  await page.getByRole('button', { name: 'Save reference' }).click()
+  await expect(page.getByRole('button', { name: 'Open Poster notes' })).toBeVisible()
+})
+test('first brief, new direction, project assignment, MCP override and replay', async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/')
+  await expect(button('How it works')).toBeVisible()
+  await page.screenshot({ path: 'test-results/welcome.jpg', animations: 'disabled', quality: 95 })
+  await button('How it works').click()
+  await button('Next').click()
+  await button('Next').click()
+  await button('Get started').click()
+  if (await button('Show starter designs').isVisible()) await button('Show starter designs').click()
+  await button('Select Forma Studio').click()
+  await button('Continue').click()
+  await button('Typography').click()
+  await page.getByLabel('What do you like?').fill('Strong wordmarks')
+  await button('Save and preview brief').click()
+  await expect(page.locator('.live-brief')).toContainText('Borrow Typography')
+  await page.getByLabel('Try a design task').fill('Compare dashboard data')
+  await expect(page.locator('.live-brief')).toContainText('align units')
+  await page.screenshot({ path: 'test-results/preview.jpg', quality: 90 })
+  await button('Go to library').click()
+  await page.reload()
+  await page.getByRole('button', { name: /Directions/ }).click()
+  await button('New direction').click()
+  if (await button('Show starter designs').isVisible()) await button('Show starter designs').click()
+  await button('Select Wildland Journal').click()
+  await button('Continue').click()
+  await button('Imagery').click()
+  await page.getByLabel('Direction name').fill('Travel')
+  await page.getByLabel('What should your agent avoid?').fill('Busy horizons')
+  await button('Save direction').click()
+  await expect(page.locator('.direction-list')).toContainText('Travel')
+  await page.screenshot({ path: 'test-results/directions.jpg', quality: 90 })
+  await button('New project').click()
+  await page.getByLabel('Project name').fill('Project overrides')
+  await button('Create project').click()
+  await page.getByLabel('Project direction').selectOption({ label: 'Travel' })
+  await expect(page.getByText('Saved for this project')).toBeVisible()
+  await page.reload()
+  await page
+    .getByRole('navigation')
+    .getByRole('button', { name: /Project overrides/ })
+    .click()
+  await button('Build brief').click()
+  await page.getByLabel('What are you designing?').fill('A new homepage')
+  await button('Generate brief').click()
+  await expect(page.locator('.brief')).toContainText('Travel · Project setting')
+  await expect(page.locator('.brief')).toContainText('Busy horizons')
+  await page.getByLabel('Include image observations').uncheck()
+  await expect(page.locator('.brief pre')).not.toContainText('Observation —')
+  await button('Close').click()
+  const headers = { 'X-Slopless': '1' }
+  const { key } = await (
+    await request.post('/api/library', { headers, data: { action: 'key', mode: 'create' } })
+  ).json()
+  const client = new Client({ name: 'direction-test', version: '1' })
+  await client.connect(
+    new StreamableHTTPClientTransport(new URL('/mcp', baseURL), {
+      requestInit: { headers: { authorization: 'Bearer ' + key } },
+    }),
+  )
+  try {
+    const get = async (args: Record<string, string | boolean>) =>
+      CallToolResultSchema.parse(
+        await client.callTool({
+          name: 'get_design_brief',
+          arguments: { task: 'Homepage', ...args },
+        }),
+      )
+    const read = (args: Record<string, string | boolean>) =>
+      get(args).then((r) => (r.content[0].type === 'text' ? r.content[0].text : ''))
+    expect(await read({})).toContain('Strong wordmarks')
+    const project = 'Project overrides'
+    expect(await read({ project })).toContain('Busy horizons')
+    const r = await get({ project, direction: 'master', include_analysis: false })
+    if (r.content[0].type !== 'text') throw Error('Missing brief')
+    expect(r.content[0].text).toContain('Borrow Typography')
+    expect(r.content[0].text).not.toContain('Observation —')
+    expect(r.content[1].type).toBe('image')
+    expect((await get({ direction: 'Imaginary' })).isError).toBeTruthy()
+    expect(await read({ project })).toContain('Travel (Project setting)')
+  } finally {
+    await client.close()
+    await request.post('/api/library', { headers, data: { action: 'key', mode: 'revoke' } })
+  }
+  await button('Quick start').click()
+  await button('Skip to library').click()
+  await page.getByRole('button', { name: /Directions/ }).click()
+  await expect(page.locator('.direction-list article')).toHaveCount(2)
+  await page
+    .locator('.direction-list article')
+    .filter({ hasText: 'Travel' })
+    .getByRole('button', { name: 'Edit', exact: true })
+    .click()
+  await page.getByLabel('Make this my default direction').check()
+  await button('Save direction').click()
+  await expect(page.locator('.direction-list article').filter({ hasText: 'Travel' })).toContainText(
+    'Default',
+  )
+  await page.reload()
+  await button('Build brief').click()
+  await expect(
+    page.getByRole('combobox', { name: 'Direction', exact: true }).locator('option:checked'),
+  ).toHaveText('Travel · Workspace default')
+})
+
+test('phone quick start accepts an upload and keeps it selected with an individual note', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  // This case can also run alone, before any directions have been saved.
+  await page.locator('.intro,.mobile').first().waitFor()
+  if (!(await button('Get started').count())) {
+    await button('Open navigation').click()
+    await button('Quick start').click()
+  }
+  await button('Get started').click()
+  await button('Add your own').click()
+  await page.getByLabel('Choose screenshot').setInputFiles('public/examples/ledger.jpg')
+  await page.getByLabel('Designer note').fill('Align chart labels with values.')
+  await button('Save reference').click()
+  await expect(button('Select ledger')).toHaveAttribute('aria-pressed', 'true')
+  await expect(
+    page.evaluate(() => document.documentElement.scrollWidth),
+  ).resolves.toBeLessThanOrEqual(375)
+  await button('Continue').click()
+  await button('Layout').click()
+  await page.getByLabel('Direction name').fill('Mobile project')
+  await page.screenshot({ path: 'test-results/mobile-direction.jpg', quality: 90, fullPage: true })
+  await button('Save and preview brief').click()
+  await expect(page.locator('.live-brief')).toContainText('Borrow Layout')
+  await expect(page.locator('.live-brief pre')).toContainText('Align chart labels with values.')
+  await expect(
+    page.evaluate(() => document.documentElement.scrollWidth),
+  ).resolves.toBeLessThanOrEqual(375)
+  await page.screenshot({ path: 'test-results/mobile-preview.jpg', quality: 90, fullPage: true })
+})
+
+test('Codex setup separates the project server from token-based HTTP', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.locator('.intro,.mobile').first().waitFor()
+  if (await page.getByText('Skip to library').count())
+    await page.getByText('Skip to library').click()
+  await page.getByLabel('Open navigation').click()
+  await page.getByRole('button', { name: 'Connect MCP' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('npm run mcp:connect')
+  await expect(dialog.getByRole('button', { name: 'Copy test prompt' })).toBeVisible()
+  await expect(dialog.getByText('Create local token')).toBeHidden()
+  await expect(
+    dialog.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).resolves.toBeTruthy()
+  await page.screenshot({ path: 'test-results/connect-phone.jpg', quality: 90 })
+  await page.setViewportSize({ width: 1280, height: 850 })
+  await page.screenshot({ path: 'test-results/connect.jpg', quality: 90 })
+  await dialog.getByText('Connect another client over HTTP', { exact: false }).click()
+  await expect(dialog.getByText('Create local token')).toBeVisible()
+  await expect(dialog).toContainText('codex mcp add slopless_http --url')
+})

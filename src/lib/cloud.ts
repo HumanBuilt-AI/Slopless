@@ -1,0 +1,139 @@
+import { conflict } from './directions'
+import { createClient } from '@supabase/supabase-js'
+import { z } from 'zod'
+import { Problem, fields } from './model'
+import type { Store } from './store'
+
+const metadata = fields.omit({ project: true }).extend({
+  width: z.number(),
+  height: z.number(),
+  colors: z.array(z.string().regex(/^#[A-F0-9]{6}$/)),
+  method: z.enum(['local', 'visual']),
+})
+function check(error: { message: string; code?: string } | null) {
+  if (error?.code === '23505') throw new Problem(409, 'That name is already in use.')
+  if (error)
+    throw new Problem(502, 'Storage request failed. Check the Supabase configuration or try again.')
+}
+export async function cloudStore(
+  url: string,
+  key: string,
+  token: string,
+  mcp: boolean,
+): Promise<Store> {
+  const db = createClient(url, key, {
+    global: { headers: { Authorization: 'Bearer ' + token } },
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  const {
+    data: { user },
+    error,
+  } = await db.auth.getUser(token)
+  if (error || !user || user.is_anonymous) throw new Problem(401, 'Sign in to Slopless.')
+  // Only inspect claims after verification by this project's Auth server.
+  const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString())
+  if (
+    claims.sub !== user.id ||
+    claims.iss !== url + '/auth/v1' ||
+    Boolean(claims.client_id) !== mcp
+  )
+    throw new Problem(401, 'Use a valid Slopless connection.')
+  const bucket = db.storage.from('slopless')
+  const path = (id: string) => user.id + '/' + id + '.jpg'
+  return {
+    async list() {
+      const [projects, refs] = await Promise.all([
+        db.from('slo_projects').select('name').order('created'),
+        db
+          .from('slo_refs')
+          .select('id,project,meta,created')
+          .order('created', { ascending: false }),
+      ])
+      check(projects.error)
+      check(refs.error)
+      return {
+        projects: projects.data!.map((p) => p.name as string),
+        references: refs.data!.map((r) => ({
+          ...metadata.parse(r.meta),
+          id: r.id,
+          project: r.project,
+          created: r.created,
+        })),
+      }
+    },
+    async settings() {
+      const { data, error } = await db
+        .from('slo_directions')
+        .select('settings,revision')
+        .maybeSingle()
+      check(error)
+      return data ? { ...data.settings, revision: data.revision } : null
+    },
+    async saveSettings(settings) {
+      const revision = settings.revision
+      const table = db.from('slo_directions')
+      const { data, error } = await (
+        revision === 1
+          ? table.insert({ settings, revision })
+          : table
+              .update({ settings, revision })
+              .eq('owner', user.id)
+              .eq('revision', revision - 1)
+      )
+        .select('revision')
+        .maybeSingle()
+      if (error?.code === '23505') throw conflict()
+      check(error)
+      if (!data) throw conflict()
+    },
+    async addProject(name) {
+      check((await db.from('slo_projects').insert({ name })).error)
+    },
+    async create({ id, project, ...meta }, bytes) {
+      check((await bucket.upload(path(id), bytes, { contentType: 'image/jpeg' })).error)
+      const { error } = await db
+        .from('slo_refs')
+        .insert({ id, project, meta: metadata.parse(meta) })
+      if (error) {
+        await bucket.remove([path(id)])
+        check(error)
+      }
+    },
+    async update({ id, project, ...meta }) {
+      check(
+        (
+          await db
+            .from('slo_refs')
+            .update({ project, meta: metadata.parse(meta) })
+            .eq('id', id)
+            .select('id')
+            .single()
+        ).error,
+      )
+    },
+    async remove({ id }) {
+      check((await bucket.remove([path(id)])).error)
+      check((await db.from('slo_refs').delete().eq('id', id)).error)
+    },
+    async image({ id }) {
+      const { data, error } = await bucket.download(path(id))
+      check(error)
+      return Buffer.from(await data!.arrayBuffer())
+    },
+    async issue(digest, data) {
+      check((await db.from('slo_tickets').delete().lt('expires', Date.now())).error)
+      check((await db.from('slo_tickets').insert({ digest, ...data })).error)
+    },
+    async lookup(hash, consume) {
+      const table = db.from('slo_tickets'),
+        cols = 'note,source,project,expires'
+      const { data, error } = await (
+        consume
+          ? table.delete().eq('digest', hash).select(cols)
+          : table.select(cols).eq('digest', hash)
+      ).maybeSingle()
+      check(error)
+      return data
+    },
+  }
+}

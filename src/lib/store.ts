@@ -1,0 +1,35 @@
+import { createHash, randomBytes } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
+import { type Invite, type Library, type Reference, Problem } from './model'
+import type { Settings } from './directions'
+export type Ticket = Invite & { expires: number }
+export interface Store {
+  list(): Promise<Library>
+  settings(): Promise<unknown>
+  saveSettings(settings: Settings): Promise<void>
+  addProject(name: string): Promise<void>
+  create(ref: Reference, bytes: Buffer): Promise<void>
+  update(ref: Reference): Promise<void>
+  remove(ref: Reference): Promise<void>
+  image(ref: Reference): Promise<Buffer>
+  issue(hash: string, data: Ticket): Promise<void>
+  lookup(hash: string, consume: boolean): Promise<Ticket | null>
+  clearExamples?: () => void
+  key?: (change: 'state' | 'create' | 'revoke') => string | boolean
+}
+export const secret = () => randomBytes(32).toString('base64url')
+export const digest = (key: string) => createHash('sha256').update(key).digest('hex')
+export const demoImage = (key: string) =>
+  readFile(path.join(process.cwd(), 'public', 'examples', key + '.jpg'))
+export async function invite(store: Store, data: Invite) {
+  const key = secret()
+  await store.issue(digest(key), { ...data, expires: Date.now() + 15 * 60 * 1000 })
+  return key
+}
+export async function ticket(store: Store, key: string, consume = false) {
+  const link = await store.lookup(digest(key), consume)
+  if (!link || link.expires <= Date.now())
+    throw new Problem(410, 'This upload link has expired or was already used.')
+  return link
+}

@@ -1,0 +1,28 @@
+import type { Settings } from '@/lib/directions'
+import { createClient } from '@supabase/supabase-js'
+import type { Library } from '@/lib/model'
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
+  key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+export const cloud =
+  url && key ? createClient(url, key, { auth: { detectSessionInUrl: false } }) : null
+export type State = Library & { settings: Settings; vision: boolean; keyActive: boolean }
+export async function request(query = '', body?: unknown) {
+  const headers = new Headers({ 'X-Slopless': '1' })
+  if (cloud) {
+    const { data } = await cloud.auth.getSession()
+    if (data.session) headers.set('Authorization', 'Bearer ' + data.session.access_token)
+  }
+  if (body && !(body instanceof FormData)) headers.set('Content-Type', 'application/json')
+  const res = await fetch('/api/library' + query, {
+    cache: 'no-store',
+    headers,
+    method: body ? 'POST' : 'GET',
+    body: body instanceof FormData ? body : JSON.stringify(body),
+  })
+  if (!res.ok)
+    throw Error((await res.json().catch(() => null))?.error || 'Request failed. Please try again.')
+  return res
+}
+export const api = async (body?: unknown, query = '') => (await request(query, body)).json()
+export const message = (e: unknown) =>
+  e instanceof Error ? e.message : 'Something went wrong. Please retry.'

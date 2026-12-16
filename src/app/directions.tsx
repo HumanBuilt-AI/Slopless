@@ -1,0 +1,698 @@
+import { useEffect, useState } from 'react'
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Check,
+  Plus,
+  Pencil,
+  ChevronDown,
+  CirclePlay,
+  Search,
+  X,
+  Unplug,
+  Trash2,
+} from 'lucide-react'
+import {
+  type Direction,
+  type Settings,
+  optionsFor,
+  aspects,
+  resolveDirection,
+} from '@/lib/directions'
+import { same, type Reference } from '@/lib/model'
+import { makeBrief } from '@/lib/brief'
+import { Editor, NewProject } from './forms'
+import { Artwork, Brand, CopyButton, Modal, useAction } from './shared'
+import { api, type State } from './client'
+
+export type SaveSettings = (settings: Settings) => void
+type Props = { library: State; save: SaveSettings }
+
+export function ProjectDirection({ library, project, save }: { project: string } & Props) {
+  const s = library.settings
+  const assigned = s.assignments.find((a) => a.project === project)
+  const { pending, run, error } = useAction()
+  return (
+    <div className="project-choice">
+      <label>
+        Direction
+        <select
+          aria-label="Project direction"
+          value={assigned?.directionId ?? ''}
+          disabled={pending}
+          onChange={(e) => {
+            const directionId = e.target.value
+            const assignments = s.assignments.filter((a) => a.project !== project)
+            if (directionId) assignments.push({ project, directionId })
+            run(async () =>
+              save(await api({ action: 'directions', settings: { ...s, assignments } })),
+            )
+          }}
+        >
+          <option value="">Use default · {resolveDirection(s, '').direction.name}</option>
+          {s.directions.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name}
+            </option>
+          ))}
+        </select>
+        <ChevronDown />
+      </label>
+      <span aria-live="polite">
+        {pending
+          ? 'Saving…'
+          : assigned
+            ? 'Saved for this project'
+            : 'Follows your workspace default'}
+      </span>
+      {error && <p role="alert">{error}</p>}
+    </div>
+  )
+}
+
+export function Directions({
+  library,
+  edit,
+  brief,
+}: {
+  library: State
+  edit: (d?: Direction) => void
+  brief: (name: string) => void
+}) {
+  const s = library.settings
+  const refs = optionsFor(library)
+  return (
+    <div className="direction-list">
+      <p>
+        Save a set of references and preferences for reuse. Your default applies until you choose
+        another direction for a project or a single brief.
+      </p>
+      {s.directions.map((d) => {
+        const assigned = s.assignments.filter((a) => a.directionId === d.id).map((a) => a.project)
+        const items = d.picks
+          .map((p) => refs.find((r) => r.id === p.id))
+          .filter((r): r is Reference => !!r)
+        return (
+          <article key={d.id}>
+            <button
+              className="mini-set"
+              onClick={() => edit(d)}
+              aria-label={'Edit references for ' + d.name}
+            >
+              {items.length ? (
+                items.slice(0, 3).map((r) => <Artwork key={r.id} item={r} />)
+              ) : (
+                <Plus />
+              )}
+            </button>
+            <div className="summary">
+              <h2>
+                {d.name} {s.defaultId === d.id && <span>Default</span>}
+              </h2>
+              <p>
+                {d.prefer ||
+                  (!items.length
+                    ? 'Choose references or describe how you like to design.'
+                    : items.map((r) => r.title).join(' · '))}
+              </p>
+              <small>
+                {items.length} {items.length === 1 ? 'reference' : 'references'}
+                {assigned.length ? ' · ' + assigned.join(', ') : ''}
+              </small>
+            </div>
+            <div className="actions">
+              <button className="btn" onClick={() => edit(d)}>
+                <Pencil />
+                Edit
+              </button>
+              <button className="btn" onClick={() => brief(d.name)}>
+                Use in brief
+                <ArrowUpRight />
+              </button>
+            </div>
+          </article>
+        )
+      })}
+    </div>
+  )
+}
+
+function Fan() {
+  return (
+    <div className="fan" aria-hidden="true">
+      <div className="print ocean">
+        <strong>Tidal®</strong>
+        <small>OCEAN RESEARCH</small>
+      </div>
+      <div className="print lilac">
+        <strong>goodside</strong>
+        <div />
+      </div>
+      <div className="print landscape">
+        <strong>Wildland</strong>
+        <small>FIELD JOURNAL &nbsp; 01</small>
+      </div>
+      <div className="print event">
+        <strong>Offset®</strong>
+        <svg viewBox="-280 -280 560 560" fill="none" stroke="currentColor" strokeWidth="6">
+          {Array.from({ length: 30 }, (_, i) => (
+            <ellipse
+              key={i}
+              cx="0"
+              cy="100"
+              rx="78"
+              ry="169"
+              transform={'rotate(' + i * 12 + ')'}
+            />
+          ))}
+        </svg>
+        <small>DESIGN & SOUND &nbsp; ↗</small>
+      </div>
+      <div className="print forma">
+        <strong>Forma</strong>
+        <div />
+        <small>
+          ARCHITECTURE <span>01 — 09</span>
+        </small>
+      </div>
+    </div>
+  )
+}
+function Walkthrough({ start }: { start: () => void }) {
+  const [i, change] = useState(0)
+  const slides = [
+    [
+      'Pick a reference.',
+      'This studio site uses a big wordmark and a black and white photograph. You might only like the type.',
+    ],
+    [
+      'Point out what works.',
+      'Choose Typography and add a note. Your direction tells the agent which details matter.',
+    ],
+    [
+      'See what Codex gets.',
+      'Slopless pairs your choices with relevant project references and design checks. Copy the brief or ask Codex to fetch it.',
+    ],
+  ]
+  return (
+    <div className="demo-stage">
+      <div className="demo-visual">
+        {i === 0 ? (
+          <img src="/examples/forma.jpg" alt="Forma Studio website" />
+        ) : i === 1 ? (
+          <div className="sample-note">
+            <div className="type-crop" />
+            <b>
+              <Check /> Typography
+            </b>
+            <p>“Let the studio name fill the width. Keep our existing colors.”</p>
+          </div>
+        ) : (
+          <div className="demo-brief">
+            <small>DESIGN BRIEF &nbsp; / &nbsp; MASTER</small>
+            <h2>Architecture homepage</h2>
+            <b>Forma Studio · Typography</b>
+            <p>Let the studio name fill the width. Keep our existing colors.</p>
+            <b>Design check</b>
+            <p>Check that the name fits on a phone without clipping.</p>
+          </div>
+        )}
+      </div>
+      <div className="demo-copy">
+        <small>HOW IT WORKS &nbsp; / &nbsp; 0{i + 1} OF 03</small>
+        <h1>{slides[i][0]}</h1>
+        <p>{slides[i][1]}</p>
+        <div className="actions">
+          {i > 0 && (
+            <button className="btn" onClick={() => change(i - 1)}>
+              Back
+            </button>
+          )}
+          <button className="btn primary" onClick={() => (i === 2 ? start() : change(i + 1))}>
+            {i === 2 ? 'Get started' : 'Next'}
+            <ArrowRight />
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function DirectionFlow({
+  library,
+  save,
+  editing,
+  updateLibrary,
+  tour,
+  exit,
+  connect,
+}: {
+  editing?: Direction
+  updateLibrary: (library: State) => void
+  tour: boolean
+  exit: () => void
+  connect: () => void
+} & Props) {
+  const s = library.settings
+  const base = editing ?? (tour && s.revision === 0 ? s.directions[0] : undefined)
+  const [draft, set] = useState<Direction>(
+    () => base ?? { id: crypto.randomUUID(), name: '', picks: [], prefer: '', avoid: '' },
+  )
+  const [step, show] = useState<'welcome' | 'demo' | 'choose' | 'refine' | 'ready'>(
+    tour ? 'welcome' : editing ? 'refine' : 'choose',
+  )
+  const [isDefault, makeDefault] = useState(s.defaultId === draft.id)
+  const [find, search] = useState('')
+  const [showStarters, setShowStarters] = useState(false)
+  const [upload, setUpload] = useState(false)
+  const [remove, confirm] = useState(false)
+  const [task, change] = useState('Design a portfolio homepage')
+  const { run, pending, error } = useAction()
+  const items = optionsFor(library)
+  const picks = draft.picks
+  // Keep an explicitly chosen starter visible even when the catalog is closed.
+  const choices = items.filter(
+    (r) => showStarters || !r.id.startsWith('starter-') || picks.some((p) => p.id === r.id),
+  )
+  const visible = choices.filter((r) =>
+    [r.title, r.note, r.project, ...r.tags]
+      .join(' ')
+      .toLowerCase()
+      .includes(find.trim().toLowerCase()),
+  )
+  function patch(data: Partial<Direction>) {
+    set({ ...draft, ...data })
+  }
+  function toggle(id: string) {
+    patch({
+      picks: picks.some((p) => p.id === id)
+        ? picks.filter((p) => p.id !== id)
+        : [...picks, { id, focus: [] }],
+    })
+  }
+  function submit(deleting = false) {
+    run(async () => {
+      const d = { ...draft, name: draft.name.trim() }
+      if (
+        !deleting &&
+        (!d.name || s.directions.some((other) => other.id !== d.id && same(other.name, d.name)))
+      )
+        throw Error('Give this direction a unique name.')
+      const directions = deleting
+        ? s.directions.filter((o) => o.id !== d.id)
+        : base
+          ? s.directions.map((o) => (o.id === d.id ? d : o))
+          : [...s.directions, d]
+      const settings = {
+        ...s,
+        directions,
+        defaultId: isDefault ? d.id : s.defaultId,
+        assignments: deleting ? s.assignments.filter((a) => a.directionId !== d.id) : s.assignments,
+      }
+      const result: Settings = await api({ action: 'directions', settings })
+      save(result)
+      if (deleting || !tour) exit()
+      else {
+        set(d)
+        show('ready')
+      }
+    })
+  }
+  useEffect(() => {
+    window.scrollTo(0, 0)
+    document.getElementById('flow-stage')?.focus({ preventScroll: true })
+  }, [step])
+  const isChoosing = step === 'choose'
+  const final = step === 'ready'
+  const brief = final ? makeBrief(library.references, '', task.trim(), s, draft.name) : null
+  const start = () => show('choose')
+  return (
+    <div className={'flow ' + step}>
+      <div className="flow-header">
+        <Brand />
+        {(isChoosing || step === 'refine') && (
+          <span>
+            {isChoosing ? '01' : '02'} / 02 &nbsp; {isChoosing ? 'References' : 'Preferences'}
+          </span>
+        )}
+        <button className="text-link" disabled={pending} onClick={exit}>
+          {final ? 'Open library' : tour ? 'Skip to library' : 'Cancel'}
+          {tour ? <ArrowUpRight /> : <X />}
+        </button>
+      </div>
+      <div id="flow-stage" tabIndex={-1}>
+        {step === 'welcome' && (
+          <div className="intro">
+            <Fan />
+            <h1>Show AI what you like.</h1>
+            <p>
+              Pick a few designs and say what works. Slopless turns your choices into a design brief
+              for Codex.
+            </p>
+            <div className="actions">
+              <button className="btn primary" onClick={start}>
+                Get started <ArrowRight />
+              </button>
+              <button className="text-link" onClick={() => show('demo')}>
+                <CirclePlay />
+                How it works
+              </button>
+            </div>
+          </div>
+        )}
+        {step === 'demo' && <Walkthrough start={start} />}
+        {isChoosing && (
+          <div className="pick-page">
+            <h1>{choices.length ? 'Which designs catch your eye?' : 'Add your first reference'}</h1>
+            <p>
+              {choices.length
+                ? 'Choose up to 12. Next, you’ll tell your agent what to borrow from each.'
+                : 'Upload a screenshot or start with a few words about what you like.'}
+            </p>
+            <div className="controls">
+              {!!choices.length && (
+                <div className="search">
+                  <Search />
+                  <input
+                    type="search"
+                    aria-label="Find designs"
+                    placeholder="Search by name, project or tag"
+                    value={find}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                </div>
+              )}
+              <button
+                className={choices.length ? 'btn' : 'btn primary'}
+                disabled={picks.length >= 12}
+                onClick={() => setUpload(true)}
+              >
+                <Plus />
+                Add your own
+              </button>
+              {items.length > library.references.length && (
+                <button
+                  className="text-link"
+                  aria-expanded={showStarters}
+                  onClick={() => {
+                    setShowStarters(!showStarters)
+                    search('')
+                  }}
+                >
+                  {showStarters ? 'Hide starter designs' : 'Show starter designs'}
+                </button>
+              )}
+              {upload &&
+                (library.projects.length ? (
+                  <Modal key="upload" title="Add reference" wide close={() => setUpload(false)}>
+                    <Editor
+                      draft={{ project: library.projects[0], note: '', source: '' }}
+                      library={library}
+                      close={() => setUpload(false)}
+                      done={(r) => {
+                        updateLibrary({ ...library, references: [r, ...library.references] })
+                        toggle(r.id)
+                        search('')
+                        setUpload(false)
+                        window.scrollTo(0, 0)
+                      }}
+                    />
+                  </Modal>
+                ) : (
+                  <Modal
+                    key="project"
+                    title="Create a project for your uploads"
+                    close={() => setUpload(false)}
+                  >
+                    <NewProject
+                      done={(project) => updateLibrary({ ...library, projects: [project] })}
+                    />
+                  </Modal>
+                ))}
+            </div>
+            <div className="pick-grid">
+              {visible.map((r) => {
+                const position = picks.findIndex((p) => p.id === r.id)
+                return (
+                  <button
+                    key={r.id}
+                    aria-label={'Select ' + r.title}
+                    aria-pressed={position >= 0}
+                    disabled={position < 0 && picks.length >= 12}
+                    onClick={() => toggle(r.id)}
+                  >
+                    <div className="thumb">
+                      <Artwork item={r} />
+                      <i>{position >= 0 ? <Check /> : <Plus />}</i>
+                    </div>
+                    <div>
+                      <b>{r.title}</b>
+                      <span>{r.example ? 'Example' : r.project}</span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+            {!!choices.length && !visible.length && (
+              <p>No designs found. Try another name or tag.</p>
+            )}
+          </div>
+        )}
+        {isChoosing && (
+          <div className="pick-bar">
+            <span aria-live="polite">{picks.length} selected</span>
+            <button className="btn primary" onClick={() => show('refine')}>
+              {picks.length ? 'Continue' : 'Start with words'}
+              <ArrowRight />
+            </button>
+          </div>
+        )}
+        {step === 'refine' && (
+          <div className="refine-page">
+            <h1>What should your agent borrow?</h1>
+            <p>Your agent can use these images and notes in any project with this direction.</p>
+            <div className="refine-body">
+              <div className="picks">
+                <div className="line">
+                  <h3>References · {picks.length}</h3>
+                  <button className="text-link" onClick={start}>
+                    {picks.length ? 'Change selection' : 'Choose references'}
+                    <ArrowRight />
+                  </button>
+                </div>
+                {picks.map((p) => {
+                  const item = items.find((r) => r.id === p.id)
+                  if (!item) return null
+                  return (
+                    <article key={p.id}>
+                      <div className="thumb">
+                        <Artwork item={item} />
+                      </div>
+                      <div>
+                        <div className="line">
+                          <h3>{item.title}</h3>
+                          <button
+                            className="icon"
+                            aria-label={'Remove ' + item.title}
+                            onClick={() => toggle(p.id)}
+                          >
+                            <X />
+                          </button>
+                        </div>
+                        <div
+                          className="aspects"
+                          role="group"
+                          aria-label={'What to borrow from ' + item.title}
+                        >
+                          {aspects.map((a) => (
+                            <button
+                              key={a}
+                              aria-pressed={p.focus.includes(a)}
+                              onClick={() =>
+                                patch({
+                                  picks: picks.map((x) =>
+                                    x === p
+                                      ? {
+                                          ...p,
+                                          focus: p.focus.includes(a)
+                                            ? p.focus.filter((f) => f !== a)
+                                            : [...p.focus, a],
+                                        }
+                                      : x,
+                                  ),
+                                })
+                              }
+                            >
+                              {p.focus.includes(a) && <Check />}
+                              {a}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </article>
+                  )
+                })}
+                {!picks.length && (
+                  <p className="helper">
+                    You can start with written preferences and add images from your library later.
+                  </p>
+                )}
+              </div>
+              <form
+                className="stack"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  submit()
+                }}
+              >
+                <label>
+                  Direction name
+                  <input
+                    required
+                    maxLength={60}
+                    placeholder="e.g. Editorial"
+                    value={draft.name}
+                    onChange={(e) => patch({ name: e.target.value })}
+                  />
+                </label>
+                <label>
+                  What do you like?
+                  <textarea
+                    rows={3}
+                    maxLength={800}
+                    value={draft.prefer}
+                    onChange={(e) => patch({ prefer: e.target.value })}
+                    placeholder="Big headlines, generous margins and one strong image."
+                  />
+                </label>
+                <label>
+                  What should your agent avoid?
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    value={draft.avoid}
+                    onChange={(e) => patch({ avoid: e.target.value })}
+                    placeholder="Decorative gradients and rows of identical cards."
+                  />
+                </label>
+                {s.defaultId === draft.id ? (
+                  <p className="helper">
+                    This is your default direction. Use it by asking your agent to design with
+                    Slopless.
+                  </p>
+                ) : (
+                  <label className="opt">
+                    <input
+                      type="checkbox"
+                      checked={isDefault}
+                      onChange={(e) => makeDefault(e.target.checked)}
+                    />
+                    Make this my default direction
+                  </label>
+                )}
+                {error && <p role="alert">{error}</p>}
+                <button className="btn primary" disabled={pending || !draft.name.trim()}>
+                  {pending ? 'Saving…' : tour ? 'Save and preview brief' : 'Save direction'}
+                  <ArrowRight />
+                </button>
+                {editing &&
+                  s.defaultId !== draft.id &&
+                  !isDefault &&
+                  (remove ? (
+                    <>
+                      <p>
+                        Delete this direction? Assigned projects will follow the default. Your
+                        references stay in the library.
+                      </p>
+                      <div className="actions">
+                        <button className="btn" type="button" onClick={() => confirm(false)}>
+                          Cancel
+                        </button>
+                        <button
+                          className="btn primary danger-bg"
+                          type="button"
+                          disabled={pending}
+                          onClick={() => submit(true)}
+                        >
+                          Delete direction
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <button type="button" className="text-link" onClick={() => confirm(true)}>
+                      <Trash2 />
+                      Delete direction
+                    </button>
+                  ))}
+              </form>
+            </div>
+          </div>
+        )}
+        {final && brief && (
+          <div className="ready-page">
+            <div className="stack">
+              <small>
+                <Check /> DIRECTION SAVED
+              </small>
+              <h1>{draft.name} is ready.</h1>
+              <p>
+                Try a task to see what your agent gets. Copy the text now, or connect Codex to
+                include the reference images.
+              </p>
+              <label>
+                Try a design task
+                <input value={task} maxLength={1500} onChange={(e) => change(e.target.value)} />
+              </label>
+              <div className="actions">
+                <button className="btn primary" onClick={connect}>
+                  <Unplug />
+                  Connect Codex
+                </button>
+                {task.trim() && <CopyButton value={brief.text} label="Copy brief" />}
+              </div>
+              <div className="try-prompt">
+                <b>Once connected, say</b>
+                <p>
+                  “Use Slopless with the {draft.name} direction.{' '}
+                  {task.trim() || 'Design a portfolio homepage'}.”
+                </p>
+              </div>
+              <button className="text-link" onClick={exit}>
+                Go to library <ArrowRight />
+              </button>
+            </div>
+            <div className="live-brief" aria-live="polite">
+              <small>BRIEF PREVIEW &nbsp; / &nbsp; {draft.name}</small>
+              {task.trim() ? (
+                <>
+                  <h2>{task}</h2>
+                  {draft.prefer && <p>{draft.prefer}</p>}
+                  {draft.avoid && <p>Avoid — {draft.avoid}</p>}
+                  {brief.matches.map((r) => (
+                    <div className="match-row" key={r.id}>
+                      <Artwork item={r} />
+                      <div>
+                        <b>{r.title}</b>
+                        <p>{r.reason}</p>
+                      </div>
+                    </div>
+                  ))}
+                  <h3>Design checks</h3>
+                  {brief.checks.map((c) => (
+                    <p key={c.name}>{c.advice}</p>
+                  ))}
+                  <details>
+                    <summary>Read full brief</summary>
+                    <pre>{brief.text}</pre>
+                  </details>
+                </>
+              ) : (
+                <p>Enter a task to see your brief.</p>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

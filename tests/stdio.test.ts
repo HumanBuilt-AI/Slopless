@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
+import sharp from 'sharp'
+import { initialSettings } from '../src/lib/directions'
+import { localStore } from '../src/lib/local'
+import { demoImage, ticket } from '../src/lib/store'
+
+test('stdio shares live library changes, scoped images and single-use uploads with the app', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'slopless-stdio-'))
+  const client = new Client({ name: 'slopless-stdio-test', version: '1.0' })
+  t.after(async () => {
+    await client.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const db = localStore(dir)
+  const project = 'Studio test'
+  await db.addProject(project)
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ['--import', 'tsx', 'src/mcp/stdio.ts'],
+      env: { SLOPLESS_DATA_DIR: dir },
+    }),
+  )
+  const call = async (name: string, args: Record<string, string | boolean> = {}) => {
+    const result = CallToolResultSchema.parse(await client.callTool({ name, arguments: args }))
+    const [first, ...rest] = result.content
+    assert.ok(first?.type === 'text')
+    assert.ok(!result.isError, first.text)
+    return { text: first.text, rest }
+  }
+  assert.ok((await client.listPrompts()).prompts.some((p) => p.name === 'slopless'))
+  const task = 'Design a portfolio homepage'
+  const brief = (args: Record<string, string | boolean> = {}) =>
+    call('get_design_brief', { project, task, ...args })
+  assert.match((await brief()).text, /No matching references/)
+
+  // Simulate saving through another process while the MCP client stays connected.
+  const sample = (await db.list()).references.find((r) => r.example === 'forma')
+  assert.ok(sample)
+  const note = 'Keep the wordmark above the fold.'
+  await db.create(
+    {
+      ...sample,
+      id: 'custom',
+      title: 'Studio reference',
+      example: undefined,
+      method: 'local',
+      note,
+    },
+    await demoImage('forma'),
+  )
+  const settings = initialSettings()
+  settings.revision++
+  settings.directions.push({
+    id: 'print',
+    name: 'Print',
+    prefer: 'Strong contrast',
+    avoid: '',
+    picks: [{ id: 'custom', focus: ['Typography'] }],
+  })
+  await db.saveSettings(settings)
+  const listing = await call('list_library')
+  assert.match(listing.text, /Studio test/)
+  assert.match(listing.text, /Print/)
+
+  const full = await brief({ direction: 'Print' })
+  assert.match(full.text, /Borrow Typography/)
+  assert.match(full.text, /Observation —/)
+  assert.match(full.text, /Palette —/)
+  const clean = await brief({ direction: 'Print', include_analysis: false })
+  assert.ok(clean.text.includes(note))
+  assert.doesNotMatch(clean.text, /Observation —|Palette —/)
+  assert.equal(clean.rest.length, 1)
+  const [image] = clean.rest
+  assert.ok(image.type === 'image' && image.mimeType === 'image/jpeg')
+  assert.ok(full.rest[0]?.type === 'image' && full.rest[0].data === image.data)
+  const decoded = await sharp(Buffer.from(image.data, 'base64'))
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  assert.ok(decoded.info.width > 0 && decoded.info.height > 0)
+  const textOnly = await brief({ direction: 'Print', include_images: false })
+  assert.equal(textOnly.text, full.text)
+  assert.equal(textOnly.rest.length, 0)
+  assert.match((await brief()).text, /No matching references/)
+
+  const upload = await call('add_reference', { project, note })
+  const link = new URL(upload.text.trim().split('\n').at(-1)!)
+  assert.equal(link.origin, 'http://127.0.0.1:3217')
+  const token = new URLSearchParams(link.hash.slice(1)).get('upload')
+  assert.ok(token)
+  const saved = await ticket(db, token, true)
+  assert.equal(saved.project, project)
+  assert.equal(saved.note, note)
+  await assert.rejects(ticket(db, token, true), /expired or was already used/)
+})
