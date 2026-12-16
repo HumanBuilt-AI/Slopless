@@ -189,9 +189,14 @@ aside {
   font-size: 26px;
 }
 .brand svg {
-  color: white;
   width: 32px;
   height: 32px;
+  flex: none;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .brand path {
+    fill-opacity: 1;
+  }
 }
 .rail-top,
 .page-title {
