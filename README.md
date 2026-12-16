@@ -80,9 +80,16 @@ Try “Use Slopless with my Master direction to design a portfolio homepage.” 
 | `list_library` | No arguments. Returns project names, reference counts, direction names, the default and project assignments without notes or images. |
 | `get_design_brief` | Supply `task` and optional `project` and `direction`. Omit `project` for available names and a direction-only brief. Set `include_images` to false for text only. Set `include_analysis` to false to omit observations and colors. |
 | `review_design` | Supply the same `task`, a render `revision` and `evidence` using the brief’s `review_plan` IDs. Optionally include intentional choices to `preserve` and a `previous` snapshot for a recheck. |
+| `report_reference_usage` | Repeat the task, project, direction and analysis setting from the brief. Pass its `brief_id` and a `used` array of reference IDs and influences. Returns the agent’s account of what shaped the design. |
 | `add_reference` | Supply `project` and optional `note` and `source_url`. The designer completes the upload using a 15-minute single-use link. |
 
 A direction can contribute up to three selections, ranked by focus and text overlap. A matching project reference reserves one of those three places. The project search weights notes, tags, titles and observations in that order, using stars to break ties. A brief with no matches still includes written preferences and task-specific checks. Only explicitly selected references cross project boundaries.
+
+### Explain what influenced the result
+
+The MCP brief includes a `brief_id` and a list of reference IDs and titles. After completing the work, the agent can send `used` entries such as `{"id":"example-forma","influence":"Kept the title on one line above the photograph."}` for the examples it used. Send an empty array when none contributed. Each ID may appear once.
+
+Slopless rebuilds the brief to check the selection. If it changes, request a fresh brief and reassess the matches. A successful report lists used and unused references separately. This checks attribution against the available examples. Only the agent can describe its creative decisions. Reports go back to the caller and are never saved to the library or memory.
 
 ### Review a render
 
