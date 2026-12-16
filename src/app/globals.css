@@ -7,7 +7,8 @@
   --pearl: #f6f6f3;
   --accent: #e95832;
   --mono: 'IBM Plex Mono', monospace;
-  --rail: clamp(230px, 18vw, 260px);
+  --rail: clamp(236px, 18vw, 264px);
+  --surface-radius: 16px;
 }
 * {
   box-sizing: border-box;
@@ -71,8 +72,7 @@ h1 {
   min-width: 0;
   font-weight: 610;
   letter-spacing: -0.055em;
-  font-size: clamp(32px, 2.78vw, 44px);
-  overflow-wrap: anywhere;
+  font-size: clamp(33px, 3.1vw, 48px);
 }
 h2 {
   font-size: 23px;
@@ -96,11 +96,11 @@ textarea {
 }
 aside {
   background: var(--pearl);
-  border-right: 1px solid #eaeae5;
+  scrollbar-width: thin;
   position: fixed;
   inset: 0 auto 0 0;
   width: var(--rail);
-  padding: 31px 16px 17px;
+  padding: 30px 16px 20px;
   display: flex;
   flex-direction: column;
   overflow: auto;
@@ -117,9 +117,35 @@ aside {
 .brand svg {
   color: var(--accent);
 }
-aside > .brand {
-  padding: 0 13px;
-  margin-bottom: 44px;
+.rail-top,
+.page-title {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 14px;
+}
+.rail-top {
+  justify-content: space-between;
+  padding-left: 12px;
+  margin-bottom: 36px;
+}
+.rail-top .brand {
+  font-size: 24px;
+  gap: 7px;
+}
+.rail-top .brand svg {
+  width: 28px;
+}
+.focused aside {
+  display: none;
+}
+.focused main {
+  margin-inline: auto;
+  max-width: 1800px;
+}
+.show-sidebar svg.lucide {
+  width: 22px;
+  height: 22px;
 }
 nav {
   display: flex;
@@ -134,8 +160,8 @@ nav button:not(.icon) {
   align-items: center;
   gap: 12px;
   min-height: 40px;
-  padding: 8px 13px;
-  border-radius: 8px;
+  padding: 9px 13px;
+  border-radius: 12px;
   text-align: left;
   font-weight: 500;
   color: #53554f;
@@ -146,7 +172,7 @@ nav button > span:not(.avatar) {
   font-size: 12px;
   font-weight: 500;
   line-height: 1;
-  color: #74766e;
+  color: #64665d;
   font-variant-numeric: tabular-nums;
 }
 nav b,
@@ -163,7 +189,7 @@ nav button:hover,
   color: var(--ink);
 }
 nav button.selected {
-  background: #e7e8e2;
+  background: #191b1210;
   color: var(--ink);
   font-weight: 610;
 }
@@ -171,11 +197,10 @@ nav button.selected {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin: 30px 3px 4px 12px;
-  color: #74766f;
-  font: 500 11px var(--mono);
-  text-transform: uppercase;
-  letter-spacing: 0.075em;
+  margin: 26px 0 2px 13px;
+  color: var(--muted);
+  font-weight: 630;
+  font-size: 13px;
 }
 .dot,
 .active-key {
@@ -197,7 +222,7 @@ nav .active-key {
 }
 .lower {
   margin-top: auto;
-  padding-top: 54px;
+  padding-top: 20px;
 }
 .lower button {
   width: 100%;
@@ -206,12 +231,26 @@ nav button.account {
   border-radius: 0;
   border-top: 1px solid var(--line);
   padding: 20px 7px 6px;
-  margin-top: 13px;
+  margin-top: 9px;
   gap: 10px;
   font-size: 13px;
   line-height: 1.3;
   color: var(--ink);
   font-weight: 600;
+}
+@media (max-height: 760px) {
+  aside {
+    padding-block: 20px 12px;
+  }
+  aside .rail-top {
+    margin-bottom: 22px;
+  }
+  aside nav {
+    gap: 2px;
+  }
+  aside .group-title {
+    margin-top: 16px;
+  }
 }
 .account em {
   display: block;
@@ -242,7 +281,7 @@ nav button.account {
 }
 main {
   margin-left: var(--rail);
-  padding: clamp(34px, 3.6vw, 64px) clamp(33px, 3.8vw, 76px) 80px;
+  padding: clamp(38px, 4vw, 72px) clamp(36px, 4.3vw, 88px) 88px;
 }
 .heading,
 .line,
@@ -271,21 +310,20 @@ footer,
   flex: none;
 }
 .btn {
-  border: 1px solid #dadbd5;
-  background: #fff;
-  border-radius: 8px;
+  border: 1px solid transparent;
+  background: var(--pearl);
+  border-radius: 100px;
   gap: 8px;
   justify-content: center;
   font-weight: 560;
   font-size: 14px;
   white-space: nowrap;
-  padding: 0 15px;
-  height: 40px;
+  padding: 0 18px;
+  height: 43px;
   letter-spacing: -0.018em;
 }
 .btn:not(:disabled):hover {
-  background: var(--pearl);
-  border-color: #c1c2bc;
+  background: #eaeae6;
 }
 .btn.primary {
   color: white;
@@ -305,23 +343,23 @@ footer,
   justify-content: center;
   width: 32px;
   height: 32px;
-  border-radius: 6px;
+  border-radius: 50%;
   flex: none;
   color: var(--muted);
 }
 .controls {
   gap: 17px;
-  margin: 35px 0 24px;
+  margin: 32px 0 24px;
 }
 .search {
   margin-right: auto;
   width: clamp(220px, 27vw, 368px);
-  height: 39px;
-  gap: 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 0 10px 0 12px;
-  color: #75776f;
+  height: 42px;
+  gap: 9px;
+  background: var(--pearl);
+  border-radius: 30px;
+  padding: 0 12px 0 15px;
+  color: var(--muted);
 }
 .search input {
   outline: none;
@@ -340,13 +378,14 @@ input[type='search']::-webkit-search-cancel-button {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #878981;
+  color: #6b6c66;
   font-weight: 400;
 }
 .search kbd {
   font: 500 12px var(--mono);
   border: 1px solid var(--line);
-  color: #86897f;
+  color: var(--muted);
+  background: white;
   padding: 1px 6px;
   border-radius: 4px;
 }
@@ -373,13 +412,14 @@ textarea::placeholder {
 }
 .toggle {
   padding: 3px;
-  background: #f3f4f0;
-  border-radius: 8px;
+  background: var(--pearl);
+  border-radius: 30px;
   gap: 1px;
 }
 .toggle .icon {
-  height: 31px;
-  width: 34px;
+  height: 35px;
+  width: 39px;
+  border-radius: 24px;
 }
 .toggle .icon[aria-pressed='true'] {
   background: #fff;
@@ -398,7 +438,7 @@ textarea::placeholder {
 }
 .gallery {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 32px clamp(18px, 1.65vw, 32px);
+  gap: 38px clamp(20px, 1.9vw, 36px);
 }
 .collection article {
   position: relative;
@@ -409,11 +449,11 @@ textarea::placeholder {
   width: 100%;
   text-align: left;
   min-width: 0;
-  border-radius: 10px;
+  border-radius: var(--surface-radius);
 }
 .thumb {
   aspect-ratio: 10/7;
-  border-radius: 10px;
+  border-radius: var(--surface-radius);
   background: var(--pearl);
   overflow: hidden;
   isolation: isolate;
@@ -457,7 +497,7 @@ textarea::placeholder {
 }
 .caption h3 {
   text-wrap: nowrap;
-  font-size: 15.5px;
+  font-size: 16px;
 }
 .metadata {
   gap: 7px;
@@ -592,7 +632,7 @@ body:has(dialog[open]) {
 dialog,
 .panel {
   width: min(490px, 94vw);
-  border-radius: 14px;
+  border-radius: 22px;
   border: 0;
   color: var(--ink);
   background: white;
@@ -612,7 +652,8 @@ dialog header {
   border-bottom: 1px solid var(--line);
 }
 dialog header .icon {
-  margin-right: -7px;
+  background: var(--pearl);
+  margin-right: -5px;
 }
 dialog nav {
   padding: 14px;
@@ -636,6 +677,15 @@ dialog nav .group-title {
 .panel {
   overflow: auto;
 }
+.extra-fields summary {
+  padding-block: 5px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.extra-fields > div {
+  margin-top: 10px;
+  gap: 12px;
+}
 .stack label {
   display: flex;
   flex-direction: column;
@@ -656,8 +706,8 @@ dialog nav .group-title {
   width: 100%;
   border: 1px solid #d9dad4;
   background: #fff;
-  border-radius: 7px;
-  padding: 9px 11px;
+  border-radius: 11px;
+  padding: 10px 12px;
   font-size: 14px;
   font-weight: 400;
   line-height: 1.5;
@@ -666,7 +716,7 @@ dialog nav .group-title {
   resize: vertical;
 }
 .stack select {
-  height: 41px;
+  height: 44px;
 }
 .stack a {
   display: inline-flex;
@@ -745,6 +795,18 @@ footer {
   text-align: center;
   padding: 20px;
   cursor: pointer;
+}
+.drop:has(img) {
+  border-color: transparent;
+  padding: 0;
+}
+.drop img,
+.fullimage:not(.zoom) img {
+  border-radius: 10px;
+}
+.drop svg.lucide {
+  width: 30px;
+  height: 30px;
 }
 .drop span {
   font-size: 13px;
@@ -874,6 +936,7 @@ dialog header {
   }
 }
 @media (max-width: 850px) {
+  .icon.show-sidebar,
   aside {
     display: none;
   }
@@ -922,6 +985,7 @@ dialog header {
     width: 100%;
   }
   .actions .btn {
+    padding-inline: 12px;
     flex: 1;
   }
   main {
@@ -933,6 +997,9 @@ dialog header {
   .controls {
     margin: 22px 0 18px;
     gap: 10px;
+  }
+  .toggle .icon {
+    width: 36px;
   }
   .sort span,
   .sort svg:last-of-type,
@@ -997,6 +1064,20 @@ dialog header {
   }
   .controls {
     gap: 5px;
+  }
+}
+@media (hover: none) {
+  .ref:hover h3 {
+    text-decoration: none;
+  }
+  .ref:hover img {
+    transform: none;
+  }
+}
+@media (pointer: coarse) {
+  .stack :is(input:not([type='checkbox']), textarea, select),
+  .search input {
+    font-size: 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

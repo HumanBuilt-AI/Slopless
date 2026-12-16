@@ -21,6 +21,7 @@ import {
   ArrowDownToLine,
   LoaderCircle,
   Settings2,
+  PanelLeft,
   BookOpen,
   LogOut,
 } from 'lucide-react'
@@ -78,6 +79,13 @@ function Workspace({ user }: { user: string }) {
     [query, search] = useState(''),
     [sort, order] = useState('Newest first'),
     [list, rows] = useState(false)
+  const [hideSidebar, setHideSidebar] = useState(false)
+  const railButton = useRef<HTMLButtonElement>(null)
+  const expandButton = useRef<HTMLButtonElement>(null)
+  function toggleSidebar(hidden: boolean) {
+    setHideSidebar(hidden)
+    requestAnimationFrame(() => (hidden ? expandButton : railButton).current?.focus())
+  }
   const [panel, open] = useState<Panel>(),
     [selected, select] = useState<Reference>()
   const [draft, prepare] = useState<Invite & { token?: string; file?: File }>({
@@ -292,7 +300,12 @@ function Workspace({ user }: { user: string }) {
       </button>
       <div className="group-title">
         Projects
-        <button aria-label="New project" className="icon" onClick={() => open('project')}>
+        <button
+          aria-label="New project"
+          title="New project"
+          className="icon"
+          onClick={() => open('project')}
+        >
           <Plus />
         </button>
       </div>
@@ -322,12 +335,13 @@ function Workspace({ user }: { user: string }) {
           <Unplug />
           Connect MCP{lib.keyActive && <i className="active-key" />}
         </button>
-        <button onClick={() => open('settings')}>
-          <Settings2 />
-          Workspace
-        </button>
       </div>
-      <button aria-label="Account settings" className="account" onClick={() => open('settings')}>
+      <button
+        aria-label="Workspace"
+        title="Workspace settings"
+        className="account"
+        onClick={() => open('settings')}
+      >
         <span className="avatar">
           <svg viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="2.6">
             <circle cx="20" cy="20" r="12" strokeDasharray="2.1 3.7" strokeWidth="11" />
@@ -335,16 +349,16 @@ function Workspace({ user }: { user: string }) {
           </svg>
         </span>
         <b>
-          {cloud ? user : 'Local library'}
-          <em>{cloud ? 'Signed in' : 'On this device'}</em>
+          Workspace
+          <em>{cloud ? user : 'On this device'}</em>
         </b>
-        <ChevronDown size={15} />
+        <Settings2 />
       </button>
     </nav>
   )
   return (
     <div
-      className="shell"
+      className={hideSidebar ? 'shell focused' : 'shell'}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
@@ -362,8 +376,21 @@ function Workspace({ user }: { user: string }) {
           Drop a screenshot to add it
         </div>
       )}
-      <aside>
-        <Brand />
+      <aside id="library-sidebar">
+        <div className="rail-top">
+          <Brand />
+          <button
+            className="icon"
+            aria-label="Hide sidebar"
+            title="Hide sidebar"
+            aria-controls="library-sidebar"
+            aria-expanded="true"
+            ref={railButton}
+            onClick={() => toggleSidebar(true)}
+          >
+            <PanelLeft />
+          </button>
+        </div>
         {navigation}
       </aside>
       <div className="mobile">
@@ -374,7 +401,22 @@ function Workspace({ user }: { user: string }) {
       </div>
       <main>
         <header className="heading">
-          <h1>{title}</h1>
+          <div className="page-title">
+            {hideSidebar && (
+              <button
+                className="icon show-sidebar"
+                aria-label="Show sidebar"
+                title="Show sidebar"
+                aria-controls="library-sidebar"
+                aria-expanded="false"
+                ref={expandButton}
+                onClick={() => toggleSidebar(false)}
+              >
+                <PanelLeft />
+              </button>
+            )}
+            <h1>{title}</h1>
+          </div>
           <div className="actions">
             <button className="btn" onClick={() => open('brief')}>
               <FileText />
@@ -466,7 +508,7 @@ function Workspace({ user }: { user: string }) {
                   aria-label="Search references"
                   value={query}
                   onChange={(e) => search(e.target.value)}
-                  placeholder="Search references…"
+                  placeholder="Search references"
                 />
                 {query ? (
                   <button className="icon" aria-label="Clear search" onClick={() => search('')}>
@@ -476,7 +518,7 @@ function Workspace({ user }: { user: string }) {
                   <kbd>/</kbd>
                 )}
               </div>
-              <label className="sort">
+              <label className="sort" title={sort}>
                 <ArrowUpDown />
                 <span>{sort}</span>
                 <ChevronDown />
@@ -493,6 +535,7 @@ function Workspace({ user }: { user: string }) {
               <div className="toggle">
                 <button
                   className="icon"
+                  title="Grid view"
                   aria-label="Grid view"
                   aria-pressed={!list}
                   onClick={() => rows(false)}
@@ -501,6 +544,7 @@ function Workspace({ user }: { user: string }) {
                 </button>
                 <button
                   className="icon"
+                  title="List view"
                   aria-label="List view"
                   aria-pressed={list}
                   onClick={() => rows(true)}
@@ -526,8 +570,14 @@ function Workspace({ user }: { user: string }) {
                     <div className="caption">
                       <h3>{r.title}</h3>
                       <div className="metadata">
-                        <ProjectDot i={projects.indexOf(r.project)} />
-                        {r.project}
+                        {project && r.note ? (
+                          r.note
+                        ) : (
+                          <>
+                            <ProjectDot i={projects.indexOf(r.project)} />
+                            {r.project}
+                          </>
+                        )}
                       </div>
                     </div>
                     {list && <span className="tags">{r.tags.slice(0, 2).join(' · ')}</span>}

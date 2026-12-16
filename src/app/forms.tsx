@@ -123,8 +123,8 @@ export function Editor({
               ) : (
                 <>
                   <Upload size={28} />
-                  <b>Drop a screenshot or click to browse</b>
-                  <span>Paste an image, or choose a PNG or JPEG up to 4 MB</span>
+                  <b>Choose a screenshot</b>
+                  <span>Click, drop or paste a PNG or JPEG up to 4 MB.</span>
                 </>
               )}
             </label>
@@ -172,28 +172,39 @@ export function Editor({
               defaultValue={item?.note ?? draft.note}
               rows={3}
               maxLength={1200}
-              placeholder="What should we borrow or avoid?"
+              placeholder="What should your agent borrow or avoid?"
             />
           </label>
-          <label>
-            Tags
-            <input
-              name="tags"
-              defaultValue={item?.tags.join(', ')}
-              placeholder="Portfolio, editorial, type"
-            />
-          </label>
-          <label>
-            Source URL{' '}
-            <input
-              name="source"
-              type="url"
-              pattern="https?://.+"
-              defaultValue={item?.source ?? draft.source}
-              placeholder="https://…"
-              maxLength={1000}
-            />
-          </label>
+          <details
+            className="extra-fields"
+            onInvalid={(event) => {
+              event.currentTarget.open = true
+            }}
+            open={Boolean(item?.source || item?.tags.length || draft.source)}
+          >
+            <summary>Tags and source link</summary>
+            <div className="stack">
+              <label>
+                Tags
+                <input
+                  name="tags"
+                  defaultValue={item?.tags.join(', ')}
+                  placeholder="Portfolio, editorial, type"
+                />
+              </label>
+              <label>
+                Source URL{' '}
+                <input
+                  name="source"
+                  type="url"
+                  pattern="https?://.+"
+                  defaultValue={item?.source ?? draft.source}
+                  placeholder="https://…"
+                  maxLength={1000}
+                />
+              </label>
+            </div>
+          </details>
           {item ? (
             <>
               <label>
@@ -220,7 +231,7 @@ export function Editor({
                 </label>
               )}
               <p className="helper">
-                Colors and proportions are measured automatically.{' '}
+                Slopless measures colors and proportions.{' '}
                 {library.vision
                   ? 'Vision analysis is optional.'
                   : 'No image is sent to an AI service during upload.'}

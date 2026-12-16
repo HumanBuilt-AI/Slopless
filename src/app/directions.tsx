@@ -84,8 +84,8 @@ export function Directions({
   return (
     <div className="direction-list">
       <p>
-        Save a set of references and preferences for reuse. Your default applies until you choose
-        another direction for a project or a single brief.
+        A direction tells your agent what to borrow and what to avoid. Set a default, then switch it
+        for a project or a single brief.
       </p>
       {s.directions.map((d) => {
         const assigned = s.assignments.filter((a) => a.directionId === d.id).map((a) => a.project)
@@ -332,7 +332,7 @@ export function DirectionFlow({
         <Brand />
         {(isChoosing || step === 'refine') && (
           <span>
-            {isChoosing ? '01' : '02'} / 02 &nbsp; {isChoosing ? 'References' : 'Preferences'}
+            Step {isChoosing ? '1' : '2'} of 2 <b>{isChoosing ? 'References' : 'Preferences'}</b>
           </span>
         )}
         <button className="text-link" disabled={pending} onClick={exit}>
@@ -345,10 +345,7 @@ export function DirectionFlow({
           <div className="intro">
             <Fan />
             <h1>Show AI what you like.</h1>
-            <p>
-              Pick a few designs and say what works. Slopless turns your choices into a design brief
-              for Codex.
-            </p>
+            <p>Choose designs you like and tell Slopless why. Preview the brief Codex will use.</p>
             <div className="actions">
               <button className="btn primary" onClick={start}>
                 Get started <ArrowRight />
@@ -363,10 +360,10 @@ export function DirectionFlow({
         {step === 'demo' && <Walkthrough start={start} />}
         {isChoosing && (
           <div className="pick-page">
-            <h1>{choices.length ? 'Which designs catch your eye?' : 'Add your first reference'}</h1>
+            <h1>{choices.length ? 'Pick references.' : 'Add your first reference'}</h1>
             <p>
               {choices.length
-                ? 'Choose up to 12. Next, you’ll tell your agent what to borrow from each.'
+                ? 'Choose up to 12 designs. Next, tell your agent what to borrow from each.'
                 : 'Upload a screenshot or start with a few words about what you like.'}
             </p>
             <div className="controls">
@@ -460,7 +457,30 @@ export function DirectionFlow({
         )}
         {isChoosing && (
           <div className="pick-bar">
-            <span aria-live="polite">{picks.length} selected</span>
+            <div className="selection-count" aria-live="polite">
+              <span>{picks.length} selected</span>
+              {picks.length === 0 && <small>Images are optional</small>}
+            </div>
+            {picks.length > 0 && (
+              <div className="selected-previews" aria-label="Selected references" role="group">
+                {picks.slice(-3).map((p) => {
+                  const item = items.find((r) => r.id === p.id)
+                  return (
+                    item && (
+                      <button
+                        key={item.id}
+                        aria-label={'Deselect ' + item.title}
+                        title={'Deselect ' + item.title}
+                        onClick={() => toggle(item.id)}
+                      >
+                        <Artwork item={item} />
+                        <X />
+                      </button>
+                    )
+                  )
+                })}
+              </div>
+            )}
             <button className="btn primary" onClick={() => show('refine')}>
               {picks.length ? 'Continue' : 'Start with words'}
               <ArrowRight />
