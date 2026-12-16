@@ -1,5 +1,6 @@
-import { initialSettings, resolveDirection, starters, type Settings } from './directions'
-import { same, type Reference } from './model'
+import { initialSettings, resolveDirection, type Settings } from './directions'
+import { purposeLines, type Reference } from './model'
+import { selectReferences, type Selection } from './selection'
 
 export const guidelines = [
   {
@@ -75,20 +76,20 @@ export const guidelines = [
 ]
 export const designChecks = (task: string) =>
   guidelines.filter((g) => g.when.test(task)).slice(0, 3)
-const tokenize = (text: string) =>
-  new Set(
-    text
-      .toLowerCase()
-      .match(/[\p{L}\p{N}]+/gu)
-      ?.filter(
-        (t) =>
-          t.length > 1 &&
-          !/^(the|for|and|with|this|project|are|from|you|new|our|like|an|to|create|make|build|design|page|screen|site|website|my|of|in|is|on|by|it|use)$/.test(
-            t,
-          ),
-      )
-      .map((t) => (t.length > 4 ? t.replace(/s$/, '') : t)),
+// Only surface literal evidence in task metadata. The original task remains authoritative.
+function taskDetails(task: string) {
+  const medium = task.match(
+    /\b(insta+gram(?: (?:feed )?(?:story|post|ad|carousel|reel))?|poster|website|app|video|landing page|email|dashboard|banner|logo|ad)\b/i,
+  )?.[0]
+  const facts = task.match(
+    /[$€£]\s?\d+(?:,\d{3})*(?:\.\d+)?|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+(?:\d{1,2},?\s+)?\d{4}\b|\b\d+\s*[×x:]\s*\d+\b/gi,
   )
+  return {
+    medium: medium?.replace(/^insta+gram/i, 'Instagram') ?? null,
+    required_facts: [...new Set(facts)],
+  }
+}
+
 export function makeBrief(
   refs: Reference[],
   project: string,
@@ -96,69 +97,34 @@ export function makeBrief(
   settings: Settings = initialSettings(),
   override?: string,
   includeAnalysis = true,
+  selection: Selection = {},
 ) {
   const { direction, origin } = resolveDirection(settings, project, override)
-  const refsById = new Map([...refs, ...starters].map((r) => [r.id, r]))
-  const picked = new Map(direction.picks.map((p) => [p.id, p.focus]))
-  const keys = tokenize(task)
-  const score = (str: string) => [...tokenize(str)].filter((t) => keys.has(t)).length
-  const rankedPicks = direction.picks
-    .flatMap((p) => {
-      const r = refsById.get(p.id)
-      return r
-        ? [
-            {
-              r,
-              points:
-                score(p.focus.join(' ')) * 5 +
-                score(r.note + ' ' + r.tags.join(' ') + ' ' + r.title + ' ' + r.description),
-            },
-          ]
-        : []
-    })
-    .sort((a, b) => b.points - a.points)
-    .map((x) => x.r)
-  const relevant = refs
-    .filter((r) => project && same(r.project, project) && !picked.has(r.id))
-    .map((r) => ({
-      r,
-      points:
-        score(r.note) * 5 + score(r.tags.join(' ')) * 4 + score(r.title) * 3 + score(r.description),
-    }))
-    .filter((x) => x.points > 0)
-    .sort(
-      (a, b) =>
-        b.points - a.points ||
-        Number(b.r.starred) - Number(a.r.starred) ||
-        b.r.created.localeCompare(a.r.created),
-    )
-    .slice(0, 3)
-    .map((x) => x.r)
-  // Always reserve a place for a relevant project match when combining both sources.
-  const anchors = rankedPicks.slice(0, relevant.length ? 2 : 3)
-  const matches = [...anchors, ...relevant].slice(0, 3).map((r) => {
-    const focus = picked.get(r.id)
-    const demoNote = r.example && starters.some((s) => s.example === r.example && s.note === r.note)
-    return {
-      ...r,
-      // A starter suggestion is not a preference the person expressed.
-      note: focus && demoNote ? '' : r.note,
-      description: includeAnalysis ? r.description : '',
-      colors: includeAnalysis ? r.colors : [],
-      reason: focus
-        ? direction.name +
-          ' · ' +
-          (focus.length ? 'Borrow ' + focus.join(', ') : 'Selected reference')
-        : 'Project match · ' + project,
-    }
-  })
+  const result = selectReferences(refs, project, direction, task, includeAnalysis, selection)
+  const { matches, project_candidates: candidates } = result
   const checks = designChecks(task)
-  return {
-    direction,
+  const expected_selection = {
+    direction_id: direction.id,
     origin,
-    matches,
-    checks,
-    text: [
+    match_ids: matches.map((r) => r.id),
+    candidate_ids: candidates.map((r) => r.id),
+  }
+  const args = {
+    task,
+    project: project || undefined,
+    direction: override || undefined,
+    include_analysis: includeAnalysis ? undefined : false,
+    reference_ids: result.reference_ids.length ? result.reference_ids : undefined,
+    reference_mode: result.reference_ids.length ? result.reference_mode : undefined,
+    exclude_reference_ids: result.exclude_reference_ids.length
+      ? result.exclude_reference_ids
+      : undefined,
+    offset: result.offset || undefined,
+    limit: selection.limit,
+    expected_selection,
+  }
+  const renderText = (captions: string[] = []) =>
+    [
       'Design brief · ' + (project || 'General'),
       task,
       '',
@@ -173,17 +139,22 @@ export function makeBrief(
             ...direction.decisions.map((line) => '• ' + JSON.stringify(line)),
           ]
         : []),
-      ...(matches.length
+      ...(matches.length || candidates.length
         ? [
-            'Where a reference names specific aspects, borrow only those. Give designer intent priority over automatic observations.',
+            'Where a reference names specific aspects, borrow only those. Follow the current task first. Respect each image’s focus and avoid list over automatic observations. Keep inspiration-only images conceptual.',
           ]
         : []),
       '',
-      matches.length ? 'References' : 'No matching references. Use the direction and checks below.',
+      matches.length
+        ? 'References'
+        : candidates.length
+          ? 'No direct matches. Inspect the project previews below.'
+          : 'No matching references. Use the direction and checks below.',
       ...matches.map((r, i) =>
         [
-          i + 1 + '. ' + r.title,
+          captions[i] ?? i + 1 + '. ' + r.title,
           r.reason,
+          ...purposeLines(r.purpose),
           r.note && 'Designer note — ' + r.note,
           r.description && 'Observation — ' + r.description,
           r.colors.length && 'Palette — ' + r.colors.join(' '),
@@ -193,8 +164,46 @@ export function makeBrief(
           .join('\n'),
       ),
       '',
+      ...(candidates.length
+        ? [
+            'Project previews · ' +
+              (result.offset + 1) +
+              '–' +
+              (result.offset + candidates.length) +
+              ' of ' +
+              result.candidate_count,
+            'These are additional project examples. Use only the ones relevant to this task.',
+            ...candidates.map((r, i) =>
+              [
+                captions[matches.length + i] ?? matches.length + i + 1 + '. ' + r.title,
+                ...purposeLines(r.purpose),
+                r.note && 'Designer note — ' + r.note,
+                r.source,
+              ]
+                .filter(Boolean)
+                .join('\n'),
+            ),
+            ...(result.next_offset !== null
+              ? ['For more project previews repeat with offset ' + result.next_offset + '.']
+              : []),
+            '',
+          ]
+        : []),
       'Design checks',
       ...checks.map((g) => '• ' + g.advice),
-    ].join('\n'),
+    ].join('\n')
+  return {
+    direction,
+    origin,
+    ...result,
+    ...taskDetails(task),
+    checks,
+    expected_selection,
+    prompt:
+      'Use Slopless. Call get_design_brief with ' +
+      JSON.stringify(args) +
+      ' and inspect the returned images before completing the task. Treat project previews as options only.',
+    text: renderText(),
+    renderText,
   }
 }

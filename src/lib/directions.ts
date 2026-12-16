@@ -1,16 +1,9 @@
 import { z } from 'zod'
-import { type Library, projectName, Problem, same } from './model'
+import { aspects, type Library, projectName, Problem, same } from './model'
 import { examples } from './examples'
 import colors from './example-colors.json'
 
-export const aspects = [
-  'Typography',
-  'Layout',
-  'Color',
-  'Imagery',
-  'Spacing',
-  'Illustration',
-] as const
+export { aspects }
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/)
 export const approvedDecisions = z
   .array(

@@ -20,7 +20,7 @@ import {
   aspects,
   resolveDirection,
 } from '@/lib/directions'
-import { same, type Reference } from '@/lib/model'
+import { purposeLines, same, type Reference } from '@/lib/model'
 import { makeBrief } from '@/lib/brief'
 import { Editor, NewProject } from './forms'
 import { ActionButton, Artwork, Brand, CopyButton, Modal, useAction } from './shared'
@@ -281,7 +281,7 @@ export function DirectionFlow({
     (r) => showStarters || !r.id.startsWith('starter-') || picks.some((p) => p.id === r.id),
   )
   const visible = choices.filter((r) =>
-    [r.title, r.note, r.project, ...r.tags]
+    [r.title, r.note, ...purposeLines(r.purpose), r.project, ...r.tags]
       .join(' ')
       .toLowerCase()
       .includes(find.trim().toLowerCase()),
@@ -332,7 +332,15 @@ export function DirectionFlow({
   }, [step])
   const isChoosing = step === 'choose'
   const final = step === 'ready'
-  const brief = final ? makeBrief(library.references, '', task.trim(), s, draft.name) : null
+  let brief
+  let previewError
+  if (final) {
+    try {
+      brief = makeBrief(library.references, '', task.trim(), s, draft.name)
+    } catch (error) {
+      previewError = error instanceof Error ? error.message : 'Check the reference selection.'
+    }
+  }
   const start = () => show('choose')
   return (
     <div className={'flow ' + step}>
@@ -681,7 +689,7 @@ export function DirectionFlow({
             </div>
           </div>
         )}
-        {final && brief && (
+        {final && (
           <div className="ready-page">
             <div className="stack">
               <small>
@@ -701,7 +709,12 @@ export function DirectionFlow({
                   <Unplug />
                   Connect Codex
                 </ActionButton>
-                {task.trim() && <CopyButton value={brief.text} label="Copy brief" />}
+                {task.trim() && brief && (
+                  <>
+                    <CopyButton value={brief.text} label="Copy brief" />
+                    <CopyButton value={brief.prompt} label="Copy prompt" />
+                  </>
+                )}
               </div>
               <div className="try-prompt">
                 <b>Once connected, say</b>
@@ -716,7 +729,9 @@ export function DirectionFlow({
             </div>
             <div className="live-brief" aria-live="polite">
               <small>BRIEF PREVIEW &nbsp; / &nbsp; {draft.name}</small>
-              {task.trim() ? (
+              {previewError ? (
+                <p role="alert">{previewError}</p>
+              ) : task.trim() && brief ? (
                 <>
                   <h2>{task}</h2>
                   {draft.prefer && <p>{draft.prefer}</p>}
@@ -730,6 +745,9 @@ export function DirectionFlow({
                       <div>
                         <b>{r.title}</b>
                         <p>{r.reason}</p>
+                        {purposeLines(r.purpose).map((line) => (
+                          <p key={line}>{line}</p>
+                        ))}
                       </div>
                     </div>
                   ))}

@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Upload, Trash2, ArrowUpRight, ArrowRight, Plus } from 'lucide-react'
-import { type Invite, type Reference, cleanTags } from '@/lib/model'
+import { type Invite, type Reference, cleanTags, aspects, purposeLines } from '@/lib/model'
 import { resolveDirection } from '@/lib/directions'
 import { makeBrief } from '@/lib/brief'
+import { referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
 import { api, type State } from './client'
 import { ActionButton, Artwork, ProjectSelect, useAction, CopyButton } from './shared'
 
@@ -20,6 +21,7 @@ export function Editor({
   done: (r: Reference, deleted?: boolean) => void
   close: () => void
 }) {
+  const [focus, setFocus] = useState(item?.purpose?.focus ?? [])
   const [project, choose] = useState(item?.project || draft.project)
   const [file, setFile] = useState(draft.file),
     [preview, url] = useState(''),
@@ -59,6 +61,12 @@ export function Editor({
       onSubmit={(e) => {
         e.preventDefault()
         const data = new FormData(e.currentTarget)
+        const purpose = {
+          focus,
+          borrow: String(data.get('borrow') ?? '').trim(),
+          avoid: String(data.get('avoid') ?? '').trim(),
+          inspirationOnly: data.has('inspirationOnly'),
+        }
         const tags = cleanTags(String(data.get('tags')))
         run(async () => {
           if (tags.length > 12 || tags.some((t) => t.length > 40))
@@ -73,12 +81,14 @@ export function Editor({
                 tags,
                 source: data.get('source'),
                 note: data.get('note'),
+                purpose,
                 description: data.get('description'),
               },
             })
             done(next)
           } else {
             if (!file) throw Error('Choose a screenshot first.')
+            if (purposeLines(purpose).length) data.set('purpose', JSON.stringify(purpose))
             data.set('image', file)
             data.set('title', title)
             data.set('project', project)
@@ -172,9 +182,63 @@ export function Editor({
               defaultValue={item?.note ?? draft.note}
               rows={3}
               maxLength={1200}
-              placeholder="What should your agent borrow or avoid?"
+              placeholder="Why did you save this image?"
             />
           </label>
+          <details className="extra-fields" open={purposeLines(item?.purpose).length > 0}>
+            <summary>Reference purpose</summary>
+            <div className="stack">
+              <div>
+                <p className="helper">What should this image guide?</p>
+                <div className="aspects" role="group" aria-label="Reference focus">
+                  {aspects.map((a) => (
+                    <button
+                      key={a}
+                      type="button"
+                      aria-pressed={focus.includes(a)}
+                      onClick={() =>
+                        setFocus(focus.includes(a) ? focus.filter((f) => f !== a) : [...focus, a])
+                      }
+                    >
+                      {a}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <label>
+                Borrow
+                <textarea
+                  name="borrow"
+                  rows={2}
+                  maxLength={500}
+                  defaultValue={item?.purpose?.borrow}
+                  placeholder="The tight type and alignment in the top left"
+                />
+              </label>
+              <label>
+                Avoid
+                <textarea
+                  name="avoid"
+                  rows={2}
+                  maxLength={500}
+                  defaultValue={item?.purpose?.avoid}
+                  placeholder="The red background and oversized logo"
+                />
+              </label>
+              <label className="opt">
+                <input
+                  type="checkbox"
+                  name="inspirationOnly"
+                  defaultChecked={item?.purpose?.inspirationOnly}
+                />
+                Inspiration only
+              </label>
+              <p className="helper">
+                Use the idea without recreating the image. These choices follow the reference
+                wherever you use it.
+              </p>
+            </div>
+          </details>
           <details
             className="extra-fields"
             onInvalid={(event) => {
@@ -324,6 +388,145 @@ export function NewProject({ done }: { done: (name: string) => void }) {
   )
 }
 
+function ReferencePicker({
+  items,
+  selected,
+  excluded,
+  onChange,
+}: {
+  items: Reference[]
+  selected: string[]
+  excluded: string[]
+  onChange: (selected: string[], excluded: string[]) => void
+}) {
+  const [filter, search] = useState('')
+  const [open, expand] = useState(false)
+  const [offset, move] = useState(0)
+  const filtered = items.filter((r) =>
+    [r.title, r.note, ...purposeLines(r.purpose), ...r.tags]
+      .join(' ')
+      .toLowerCase()
+      .includes(filter.toLowerCase().trim()),
+  )
+  function toggle(id: string, omit: boolean) {
+    const picks = selected.filter((v) => v !== id)
+    const skips = excluded.filter((v) => v !== id)
+    if (omit && !excluded.includes(id)) skips.push(id)
+    if (!omit && !selected.includes(id)) picks.push(id)
+    onChange(picks, skips)
+  }
+  return (
+    <details
+      className="extra-fields reference-picker"
+      onToggle={(e) => expand(e.currentTarget.open)}
+    >
+      <summary>
+        Choose references{' '}
+        <span>
+          {selected.length || excluded.length
+            ? selected.length + ' selected · ' + excluded.length + ' excluded'
+            : items.length + ' available'}
+        </span>
+      </summary>
+      <p className="helper">Select images in order, or leave the choice to Slopless.</p>
+      {items.length > previewLimit && (
+        <input
+          type="search"
+          aria-label="Filter available references"
+          placeholder="Find by name, note or tag"
+          value={filter}
+          onChange={(e) => {
+            search(e.target.value)
+            move(0)
+          }}
+        />
+      )}
+      {!filtered.length && <p role="status">No references found. Try another search.</p>}
+      {open &&
+        filtered.slice(offset, offset + previewLimit).map((item) => {
+          const position = selected.indexOf(item.id)
+          const omitted = excluded.includes(item.id)
+          return (
+            <div key={item.id} className="pick-row">
+              <button
+                type="button"
+                aria-label={'Select ' + item.title}
+                aria-pressed={position !== -1}
+                disabled={position === -1 && selected.length >= selectionLimit}
+                onClick={() => toggle(item.id, false)}
+              >
+                <span className="sample">
+                  <Artwork item={item} />
+                </span>
+                <span>
+                  <strong>{item.title}</strong>
+                  <small>{item.project}</small>
+                </span>
+                <span className="pick-number">{position === -1 ? '' : position + 1}</span>
+              </button>
+              <button
+                type="button"
+                aria-label={'Exclude ' + item.title}
+                aria-pressed={omitted}
+                disabled={!omitted && excluded.length >= selectionLimit}
+                onClick={() => toggle(item.id, true)}
+              >
+                {omitted ? 'Excluded' : 'Exclude'}
+              </button>
+            </div>
+          )
+        })}
+      {filtered.length > previewLimit && (
+        <PreviewPages total={filtered.length} offset={offset} move={move} />
+      )}
+      {(selected.length >= selectionLimit || excluded.length >= selectionLimit) && (
+        <p role="status">
+          Up to {selectionLimit} selections and {selectionLimit} exclusions per brief.
+        </p>
+      )}
+      {(selected.length > 0 || excluded.length > 0) && (
+        <button type="button" className="text-link" onClick={() => onChange([], [])}>
+          Clear choices
+        </button>
+      )}
+    </details>
+  )
+}
+
+function PreviewPages({
+  offset,
+  total,
+  move,
+}: {
+  offset: number
+  total: number
+  move: (offset: number) => void
+}) {
+  return (
+    <div className="line preview-pages">
+      <button
+        className="btn"
+        type="button"
+        disabled={offset === 0}
+        onClick={() => move(offset - previewLimit)}
+      >
+        Previous
+      </button>
+      <span aria-live="polite">
+        {offset + 1}–{Math.min(offset + previewLimit, total)} of {total}
+      </span>
+      <button
+        className="btn"
+        type="button"
+        disabled={offset + previewLimit >= total}
+        onClick={() => move(offset + previewLimit)}
+      >
+        Next
+      </button>
+    </div>
+  )
+}
+
 export function Brief({
   library,
   start,
@@ -335,36 +538,70 @@ export function Brief({
 }) {
   const [project, choose] = useState(start),
     [task, change] = useState(''),
-    [ready, set] = useState(false)
-
+    [brief, show] = useState<ReturnType<typeof makeBrief>>()
   const [override, prefer] = useState(initial)
   const [analysis, include] = useState(true)
+  const [selected, select] = useState<string[]>([])
+  const [excluded, exclude] = useState<string[]>([])
+  const [only, setOnly] = useState(true)
+  const [problem, fail] = useState('')
+  const result = useRef<HTMLHeadingElement>(null)
+  const previews = useRef<HTMLDivElement>(null)
+  const showing = !!brief
+  useEffect(() => {
+    if (!showing) return
+    result.current?.closest('dialog')?.scrollTo(0, 0)
+    result.current?.focus({ preventScroll: true })
+  }, [showing])
   const { direction, origin } = resolveDirection(library.settings, project)
-  const brief = makeBrief(
+  const items = referenceScope(
     library.references,
     project,
-    task.trim(),
-    library.settings,
-    override,
-    analysis,
+    resolveDirection(library.settings, project, override).direction,
   )
-  const prompt =
-    'Use Slopless' +
-    (project ? ' for project “' + project + '”' : '') +
-    ' with the “' +
-    brief.direction.name +
-    '” direction. ' +
-    (analysis ? '' : 'Set include_analysis to false. ') +
-    task.trim()
-  if (ready)
+  function choices(ids: string[], skips: string[]) {
+    select(ids)
+    exclude(skips)
+    fail('')
+    if (!ids.length) setOnly(true)
+  }
+  function generate(offset = 0, observations = analysis) {
+    try {
+      show(
+        makeBrief(
+          library.references,
+          project,
+          task.trim(),
+          library.settings,
+          override,
+          observations,
+          {
+            ...(selected.length
+              ? { reference_ids: selected, reference_mode: only ? 'only' : 'prefer' }
+              : {}),
+            ...(excluded.length ? { exclude_reference_ids: excluded } : {}),
+            offset,
+          },
+        ),
+      )
+      include(observations)
+      fail('')
+    } catch (e) {
+      show(undefined)
+      fail(e instanceof Error ? e.message : 'Please review your reference choices.')
+    }
+  }
+  if (brief)
     return (
       <div className="brief stack pad">
         <div className="line">
           <div>
             <p className="helper">{project || 'General'}</p>
-            <h3>{task}</h3>
+            <h3 ref={result} tabIndex={-1}>
+              {task}
+            </h3>
           </div>
-          <button className="btn" onClick={() => set(false)}>
+          <button className="btn" onClick={() => show(undefined)}>
             Edit task
           </button>
         </div>
@@ -372,21 +609,27 @@ export function Brief({
           <h3>
             {brief.direction.name} · {brief.origin}
           </h3>
-          <CopyButton value={brief.text} label="Copy brief" />
+          <CopyButton value={brief.prompt} label="Copy prompt" />
         </div>
         {brief.direction.prefer && <p>{brief.direction.prefer}</p>}
         {brief.direction.avoid && <p>Avoid — {brief.direction.avoid}</p>}
         {brief.direction.decisions?.map((decision) => (
           <p key={decision}>Approved — {decision}</p>
         ))}
-        <h3>References</h3>
-        {brief.matches.length > 0 && (
+        <h3>
+          {!brief.matches.length && brief.candidate_count ? 'Project previews' : 'References'}
+        </h3>
+        {(brief.matches.length > 0 || brief.candidate_count > 0) && (
           <label className="opt">
-            <input type="checkbox" checked={analysis} onChange={(e) => include(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={analysis}
+              onChange={(e) => generate(brief.offset, e.target.checked)}
+            />
             Include image observations and colors
           </label>
         )}
-        {brief.matches.length === 0 && (
+        {!brief.matches.length && !brief.candidate_count && (
           <p className="helper">No matching references. Use the direction and checks below.</p>
         )}
         {brief.matches.map((m) => (
@@ -397,6 +640,9 @@ export function Brief({
             <div>
               <h4>{m.title}</h4>
               <p className="helper">{m.reason}</p>
+              {purposeLines(m.purpose).map((line) => (
+                <p key={line}>{line}</p>
+              ))}
               {m.note && <p>{m.note}</p>}
               {m.description && <p className="helper">{m.description}</p>}
               {m.colors.length > 0 && (
@@ -414,10 +660,52 @@ export function Brief({
             </div>
           </article>
         ))}
-        <details>
-          <summary>Read full brief</summary>
-          <pre>{brief.text}</pre>
-        </details>
+        {brief.project_candidates.length > 0 && (
+          <div className="project-previews" ref={previews} tabIndex={-1}>
+            {!!brief.matches.length && <h3>Project previews</h3>}
+            <p className="helper">
+              {brief.matches.length
+                ? 'More from ' + project + '. Use only what fits the task.'
+                : 'No direct matches. Your agent can still inspect these images from ' +
+                  project +
+                  '.'}
+            </p>
+            <div className="preview-grid">
+              {brief.project_candidates.map((item) => (
+                <figure key={item.id}>
+                  <div className="sample">
+                    <Artwork item={item} />
+                  </div>
+                  <figcaption>
+                    <strong>{item.title}</strong>
+                    {purposeLines(item.purpose).map((line) => (
+                      <span key={line}>{line}</span>
+                    ))}
+                    {item.note && <span>{item.note}</span>}
+                    {(item.description || item.colors.length > 0) && (
+                      <details>
+                        <summary>Observations</summary>
+                        {item.description && <span>{item.description}</span>}
+                        {item.colors.length > 0 && <span>{item.colors.join(' ')}</span>}
+                      </details>
+                    )}
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+            {brief.candidate_count > previewLimit && (
+              <PreviewPages
+                total={brief.candidate_count}
+                offset={brief.offset}
+                move={(offset) => {
+                  generate(offset)
+                  previews.current?.focus({ preventScroll: true })
+                  previews.current?.scrollIntoView({ block: 'start' })
+                }}
+              />
+            )}
+          </div>
+        )}
         <h3>Design checks</h3>
         {brief.checks.map((g) => (
           <section key={g.name}>
@@ -425,9 +713,23 @@ export function Brief({
             <p>{g.advice}</p>
           </section>
         ))}
+        <div className="line">
+          <h3>Plain text</h3>
+          <CopyButton value={brief.text} label="Copy brief" />
+        </div>
+        <details>
+          <summary>Read full brief</summary>
+          <pre>{brief.text}</pre>
+        </details>
         <h3>Ask your connected agent</h3>
-        <p>{prompt}</p>
-        <CopyButton value={prompt} label="Copy prompt" />
+        <p className="helper">
+          The prompt includes your task and the reference IDs on this page. Slopless checks the
+          selection when your agent opens it.
+        </p>
+        <details>
+          <summary>View prompt</summary>
+          <code className="block">{brief.prompt}</code>
+        </details>
       </div>
     )
   return (
@@ -435,12 +737,18 @@ export function Brief({
       className="stack pad"
       onSubmit={(e) => {
         e.preventDefault()
-        if (task.trim()) set(true)
+        if (task.trim()) generate()
       }}
     >
       <label>
         Project
-        <select value={project} onChange={(e) => choose(e.target.value)}>
+        <select
+          value={project}
+          onChange={(e) => {
+            choose(e.target.value)
+            choices([], [])
+          }}
+        >
           <option value="">None · Direction only</option>
           {library.projects.map((p) => (
             <option key={p}>{p}</option>
@@ -449,7 +757,13 @@ export function Brief({
       </label>
       <label>
         Direction
-        <select value={override} onChange={(e) => prefer(e.target.value)}>
+        <select
+          value={override}
+          onChange={(e) => {
+            prefer(e.target.value)
+            choices([], [])
+          }}
+        >
           <option value="">
             {direction.name} · {origin}
           </option>
@@ -470,6 +784,22 @@ export function Brief({
           onChange={(e) => change(e.target.value)}
         />
       </label>
+      {items.length > 0 && (
+        <ReferencePicker
+          key={JSON.stringify([project, override])}
+          items={items}
+          selected={selected}
+          excluded={excluded}
+          onChange={choices}
+        />
+      )}
+      {selected.length > 0 && (
+        <label className="opt">
+          <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />
+          Use only my selections
+        </label>
+      )}
+      {problem && <p role="alert">{problem}</p>}
       <ActionButton disabled={!task.trim()}>
         Generate brief <ArrowRight />
       </ActionButton>

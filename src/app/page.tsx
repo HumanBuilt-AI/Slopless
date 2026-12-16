@@ -29,7 +29,7 @@ import {
   UserRound,
   SearchX,
 } from 'lucide-react'
-import { type Invite, type Reference } from '@/lib/model'
+import { purposeLines, type Invite, type Reference } from '@/lib/model'
 import { DirectionFlow, Directions, ProjectDirection } from './directions'
 import { Discover } from './discover'
 import { currentSettings, resolveDirection, type Direction, type Settings } from '@/lib/directions'
@@ -250,7 +250,15 @@ function Workspace({ user }: { user: string }) {
         .trim()
         .split(/\s+/)
         .every((t) =>
-          [r.title, r.note, r.project, r.source, r.description, ...r.tags]
+          [
+            r.title,
+            r.note,
+            ...purposeLines(r.purpose),
+            r.project,
+            r.source,
+            r.description,
+            ...r.tags,
+          ]
             .join(' ')
             .toLowerCase()
             .includes(t),

@@ -8,10 +8,38 @@ export const projectName = z
   .regex(/^[^\u0000-\u001f\u007f]+$/)
 export const sourceUrl = z.union([z.literal(''), z.url({ protocol: /^https?$/ }).max(1000)])
 export const noteText = z.string().trim().max(1200)
+export const aspects = [
+  'Typography',
+  'Layout',
+  'Color',
+  'Imagery',
+  'Spacing',
+  'Illustration',
+] as const
+const purposeSchema = z.strictObject({
+  focus: z
+    .array(z.enum(aspects))
+    .max(aspects.length)
+    .refine((a) => new Set(a).size === a.length),
+  borrow: z.string().trim().max(500),
+  avoid: z.string().trim().max(500),
+  inspirationOnly: z.boolean(),
+})
+export type Purpose = z.infer<typeof purposeSchema>
+export function purposeLines(p?: Purpose) {
+  if (!p) return []
+  return [
+    p.inspirationOnly && 'Inspiration only · use the idea without recreating the image.',
+    p.focus.length > 0 && 'Focus — ' + p.focus.join(', '),
+    p.borrow && 'Borrow — ' + p.borrow,
+    p.avoid && 'Avoid — ' + p.avoid,
+  ].filter((line): line is string => !!line)
+}
 export const fields = z.object({
   project: projectName,
   title: z.string().trim().min(1).max(100),
   note: noteText,
+  purpose: purposeSchema.transform((p) => (purposeLines(p).length ? p : undefined)).optional(),
   source: sourceUrl,
   tags: z.array(z.string().trim().min(1).max(40)).max(12),
   description: z.string().trim().max(1600),

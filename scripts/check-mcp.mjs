@@ -12,7 +12,7 @@ async function call(name, args = {}) {
   const [brief, ...images] = result.content
   assert(brief?.type === 'text', 'Expected a text result.')
   if (result.isError) throw new Error(brief.text)
-  return { text: brief.text, images }
+  return { text: brief.text, images, data: result.structuredContent }
 }
 try {
   await client.connect(
@@ -44,6 +44,9 @@ try {
     include_images: false,
   })
   assert.equal(clean.images.length, 0)
+  assert.equal(result.data.image_count, result.images.length)
+  assert.deepEqual(clean.data.references, result.data.references)
+  assert.equal(clean.data.image_count, 0)
   for (const image of result.images) {
     assert(image.type === 'image' && image.mimeType === 'image/jpeg')
     await sharp(Buffer.from(image.data, 'base64')).resize(1, 1).raw().toBuffer()
@@ -55,7 +58,7 @@ try {
   )
   if (!result.images.length)
     console.log(
-      'Select references for the direction or choose a project with a relevant match to test image delivery.',
+      'Select references for the direction or choose a project with saved images to test image delivery.',
     )
 } finally {
   await client.close()
