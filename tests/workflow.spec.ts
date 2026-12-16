@@ -92,6 +92,7 @@ test('MCP SDK client completes a real tool and upload round trip', async ({
       'add_reference',
       'get_design_brief',
       'list_library',
+      'review_design',
     ])
     const prompts = await client.listPrompts()
     expect(prompts.prompts.map((p) => p.name)).toContain('slopless')
@@ -108,6 +109,14 @@ test('MCP SDK client completes a real tool and upload round trip', async ({
         await client.callTool({ name: 'get_design_brief', arguments: { project, task } }),
       )
     const data = await get('Studio site', 'Architecture studio portfolio')
+    expect(data.structuredContent?.review_plan).toContainEqual(
+      expect.objectContaining({ id: 'portfolio' }),
+    )
+    const review = await client.callTool({
+      name: 'review_design',
+      arguments: { task: 'Architecture studio portfolio', revision: 'preview', evidence: [] },
+    })
+    expect(review.structuredContent).toMatchObject({ status: 'incomplete' })
     expect(data.content[0]).toMatchObject({
       type: 'text',
       text: expect.stringContaining('Forma Studio'),

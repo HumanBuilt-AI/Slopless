@@ -73,9 +73,30 @@ Try “Use Slopless with my Master direction to design a portfolio homepage.” 
 | --- | --- |
 | `list_library` | No arguments. Returns project names, reference counts, direction names, the default and project assignments without notes or images. |
 | `get_design_brief` | Supply `task` and optional `project` and `direction`. Omit `project` for available names and a direction-only brief. Set `include_images` to false for text only. Set `include_analysis` to false to omit observations and colors. |
+| `review_design` | Supply the same `task`, a render `revision` and `evidence` using the brief’s `review_plan` IDs. Optionally include intentional choices to `preserve` and a `previous` snapshot for a recheck. |
 | `add_reference` | Supply `project` and optional `note` and `source_url`. The designer completes the upload using a 15-minute single-use link. |
 
 A direction can contribute up to three selections, ranked by focus and text overlap. A matching project reference reserves one of those three places. The project search weights notes, tags, titles and observations in that order, using stars to break ties. A brief with no matches still includes written preferences and task-specific checks. Only explicitly selected references cross project boundaries.
+
+### Review a render
+
+Ask the agent to inspect the actual design at wide and narrow widths, try the keyboard flow and exercise a difficult state. The plan adds checks for the task, including reduced motion for animated UI. Use the brief and the designer’s intent to decide whether a pattern is a problem. A review alone gives no permission to edit.
+
+For example, a partial call to `review_design` might include the following observations.
+
+```json
+{
+  "task": "Polish the mobile toolbar",
+  "revision": "preview-1",
+  "preserve": ["Frosted primary action"],
+  "evidence": [
+    { "id": "phone", "status": "issue", "observation": "Save clips at 360px", "fix": "Wrap the secondary controls" },
+    { "id": "keyboard", "status": "unavailable", "observation": "Only a static render was supplied" }
+  ]
+}
+```
+
+After an authorized change, pass the returned `snapshot` as `previous` with a different revision and fresh evidence. Only an explicit `pass` with an observation clears an open finding. Missing or unavailable checks prevent a `checked` result. The server checks coverage of agent reports, cannot verify their truth and stores no reviews. Leave private content out of observations.
 
 ## Image analysis
 

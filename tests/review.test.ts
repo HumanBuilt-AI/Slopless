@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { z } from 'zod'
+import { reviewDesign, reviewInput, reviewPlan } from '../src/mcp/review'
+
+const task = 'Polish the mobile toolbar'
+const revision = 'first'
+const review = (args: unknown) => reviewDesign(z.object(reviewInput).parse(args))
+const issue = {
+  status: 'issue',
+  id: 'phone',
+  observation: 'Save clips at 360px',
+  fix: 'Wrap the row',
+}
+const passes = reviewPlan(task).map(({ id }) => ({
+  id,
+  status: 'pass',
+  observation: 'Inspected ' + id,
+}))
+
+test('review includes reduced motion on mixed tasks and avoids accidental substring matches', () => {
+  const ids = (name: string) => reviewPlan(name).map((g) => g.id)
+  assert.deepEqual(ids('stable platform history'), ['desktop', 'phone', 'keyboard', 'states'])
+  assert.ok(ids(task).includes('actions'))
+  assert.ok(ids('animated portfolio homepage with form and dashboard').includes('motion'))
+})
+
+test('absent, unavailable or invalid evidence cannot clear findings', () => {
+  assert.equal(review({ task, revision, evidence: [] }).status, 'incomplete')
+  const first = review({ task, revision, evidence: [issue], preserve: ['Frosted button'] })
+  assert.equal(first.status, 'issues')
+  assert.deepEqual(first.snapshot.preserve, ['Frosted button'])
+  const recheck = { task, revision: 'second', previous: first.snapshot }
+  const blocked = review({
+    ...recheck,
+    evidence: [{ id: 'phone', status: 'unavailable', observation: 'No device' }],
+  })
+  assert.equal(blocked.status, 'issues')
+  assert.equal(blocked.snapshot.open[0].fix, issue.fix)
+  assert.ok(blocked.missing.includes('desktop'))
+  assert.equal(review({ ...recheck, evidence: [] }).snapshot.open.length, 1)
+  for (const evidence of [
+    [issue, issue],
+    [{ ...issue, id: 'form' }],
+    [{ ...issue, fix: '' }],
+    [{ ...issue, observation: ' ' }],
+  ]) {
+    assert.throws(() => review({ ...recheck, evidence }))
+  }
+  assert.throws(() => review({ ...recheck, revision, evidence: passes }), /different revision/)
+  assert.throws(() => review({ ...recheck, task: 'other task', evidence: passes }), /same task/)
+  const fixed = review({ ...recheck, evidence: passes })
+  assert.equal(fixed.status, 'checked')
+  assert.deepEqual(fixed.snapshot.preserve, first.snapshot.preserve)
+  assert.deepEqual(fixed.resolved, ['phone'])
+  assert.deepEqual(fixed.snapshot.open, [])
+  assert.equal(
+    review({ ...recheck, evidence: passes.filter(({ id }) => id === 'phone') }).status,
+    'incomplete',
+  )
+})

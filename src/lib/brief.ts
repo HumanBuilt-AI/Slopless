@@ -3,66 +3,78 @@ import { same, type Reference } from './model'
 
 export const guidelines = [
   {
+    id: 'portfolio',
     name: 'Give the work room',
     when: /portfolio|case stud|gallery|showcase|photography|project index/i,
     advice:
       'When work samples are the main attraction, let one piece establish the scale. Check that its title and a way into the project survive a narrow screen.',
   },
   {
+    id: 'product',
     name: 'Show a real example',
-    when: /home|landing|marketing|hero|signup|product page/i,
+    when: /\b(home(page)?|landing|marketing|hero|sign[ -]?up|product page)\b/i,
     advice:
       "If the headline could sell another product, name the user's actual task. Show the result with a real example before adding decorative artwork.",
   },
   {
+    id: 'form',
     name: 'Group by decision',
-    when: /form|settings|preferences|account|checkout|profile/i,
+    when: /\b(forms?|settings|preferences|account|checkout|profile|inputs?|validation)\b/i,
     advice:
       'When every field has its own panel, try grouping controls by the decision they affect. Check that field labels, feedback and the save action still belong together.',
   },
   {
+    id: 'comparison',
     name: 'Make comparison easy',
-    when: /data|analytics|table|dashboard|pricing|compare|report|metric/i,
+    when: /\b(data|analytics|tables?|dashboards?|pricing|compare|comparison|reports?|metrics?|charts?)\b/i,
     advice:
       'When people compare numbers, align units and baselines. Keep the time range in view and check the longest value before adding summary tiles.',
   },
   {
+    id: 'reading',
     name: 'Make the story readable',
-    when: /editorial|article|story|blog|journal|reading/i,
+    when: /\b(editorial|articles?|story|blog|journal|reading)\b/i,
     advice:
       'Use a real headline and a long paragraph to set the measure. Check the reading order with images delayed and at phone width.',
   },
   {
+    id: 'motion',
     name: 'Use motion to explain change',
-    when: /motion|carousel|transition|animation|scroll/i,
+    when: /\b(motion|carousel|transition|animat|scroll|parallax|hover|fade|shimmer)/i,
     advice:
       'If an effect delays access to content, show the content immediately. Use motion to explain a state change and test the reduced-motion path.',
   },
   {
+    id: 'actions',
     name: 'Keep actions distinct',
-    when: /mobile|nav|menu|sidebar|toolbar|button|action/i,
+    when: /\b(mobile|nav(igation|bar)?|menus?|sidebar|toolbar|buttons?|actions?|controls?)\b/i,
     advice:
       'If several actions compete for attention, emphasize the one that advances the current task. Check touch targets and keyboard focus in the crowded state.',
   },
   {
+    id: 'hierarchy',
     name: 'Make hierarchy visible',
     when: /./,
     advice:
       'Give the first glance a clear destination. If every block looks equally important, vary type weight and spacing before adding more containers.',
   },
   {
+    id: 'content',
     name: 'Use honest content',
     when: /./,
     advice:
       'Use actual names, copy and data where available. Leave unverified numbers and endorsements out. Check the empty state and one unusually long entry.',
   },
   {
+    id: 'composition',
     name: 'Test the composition',
     when: /./,
     advice:
       'Review at phone and desktop widths. Look for clipped labels, hidden controls and contrast issues. Keep meaningful actions reachable with a keyboard.',
   },
 ]
+export const designChecks = (task: string) =>
+  guidelines.filter((g) => g.when.test(task)).slice(0, 3)
 const tokenize = (text: string) =>
   new Set(
     text
@@ -140,7 +152,7 @@ export function makeBrief(
         : 'Project match · ' + project,
     }
   })
-  const checks = guidelines.filter((g) => g.when.test(task)).slice(0, 3)
+  const checks = designChecks(task)
   return {
     direction,
     origin,

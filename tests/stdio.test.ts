@@ -39,7 +39,23 @@ test('stdio shares live library changes, scoped images and single-use uploads wi
   const task = 'Design a portfolio homepage'
   const brief = (args: Record<string, string | boolean> = {}) =>
     call('get_design_brief', { project, task, ...args })
-  assert.match((await brief()).text, /No matching references/)
+  const empty = await brief()
+  assert.match(empty.text, /No matching references/)
+  assert.match(empty.text, /review_design/)
+  const inspect = async (evidence: unknown[]) =>
+    CallToolResultSchema.parse(
+      await client.callTool({
+        name: 'review_design',
+        arguments: { task, revision: 'before', evidence },
+      }),
+    )
+  const partial = await inspect([
+    { id: 'phone', status: 'unavailable', observation: 'Only a wide screenshot' },
+  ])
+  assert.equal(partial.structuredContent?.status, 'incomplete')
+  assert.ok(
+    (await inspect([{ id: 'ghost', status: 'pass', observation: 'Unknown check' }])).isError,
+  )
 
   // Simulate saving through another process while the MCP client stays connected.
   const sample = (await db.list()).references.find((r) => r.example === 'forma')
