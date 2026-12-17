@@ -1,0 +1,157 @@
+import { expect, test, type Page } from '@playwright/test'
+import { initialSettings } from '../src/lib/directions'
+
+const email = 'designer@example.com'
+const password = 'correct-horse-battery'
+const user = { id: 'user-1', email, app_metadata: {}, user_metadata: {}, aud: 'authenticated' }
+const session = {
+  access_token: 'access',
+  refresh_token: 'refresh',
+  token_type: 'bearer',
+  expires_in: 3600,
+  user,
+}
+
+async function setup(page: Page, enabled = true) {
+  const calls: string[] = []
+  await page.route('**/api/library', async (route) => {
+    calls.push('library')
+    expect(route.request().headers().authorization).toBe('Bearer access')
+    await route.fulfill({ json: { projects: [], references: [], settings: initialSettings() } })
+  })
+  await page.route('https://slopless-test.invalid/auth/v1/**', async (route) => {
+    const req = route.request(),
+      url = new URL(req.url())
+    const path = url.pathname.slice('/auth/v1/'.length)
+    calls.push(path)
+    if (path === 'settings')
+      return route.fulfill({
+        json: {
+          disable_signup: !enabled,
+          mailer_autoconfirm: false,
+          external: { email: true, google: enabled, apple: enabled },
+        },
+      })
+    if (path === 'authorize') {
+      expect(url.searchParams.get('code_challenge')).toBeTruthy()
+      const dest = new URL(url.searchParams.get('redirect_to')!)
+      dest.searchParams.set('code', 'provider-code')
+      return route.fulfill({ status: 302, headers: { location: dest.href } })
+    }
+    const body = req.postDataJSON()
+    if (path === 'signup' || path === 'recover' || path === 'resend') {
+      expect(body.email).toBe(email)
+      expect(url.searchParams.get('redirect_to')).toBe('http://127.0.0.1:3219/')
+      if (path !== 'resend') expect(body.code_challenge).toBeTruthy()
+      return route.fulfill({ json: path === 'signup' ? user : {} })
+    }
+    if (path === 'user') {
+      if (req.method() === 'PUT') expect(body.password).toBe(password)
+      return route.fulfill({ json: user })
+    }
+    if (path === 'token') {
+      if (url.searchParams.get('grant_type') === 'pkce') expect(body.code_verifier).toBeTruthy()
+      else expect(body).toMatchObject({ email, password })
+      return route.fulfill({ json: session })
+    }
+    return route.abort()
+  })
+  await page.goto('/')
+  return calls
+}
+
+test('signup, resend and verification open Quick Start once', async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const calls = await setup(page)
+  await page.getByText('Sign up', { exact: true }).click()
+  await expect(page.getByText('Continue with Apple')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('signup.png') })
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByText('Create account', { exact: true }).click()
+  await expect(page.getByText('Verify your email')).toBeVisible()
+  await page.getByText('Resend verification email').click()
+  await expect(page.getByRole('status')).toContainText('new verification')
+  expect(calls).not.toContain('library')
+  await page.goto('/?code=email-code')
+  await expect(page.getByText('Skip to library')).toBeVisible()
+  expect(calls.filter((x) => x === 'token')).toHaveLength(1)
+  expect(page.url()).not.toContain('code=')
+})
+
+test('password recovery survives reload and blocks the library until the password changes', async ({
+  page,
+}, info) => {
+  const calls = await setup(page)
+  await expect(page.getByText('Continue with Google')).toBeVisible()
+  await page.screenshot({ path: info.outputPath('login.png') })
+  await page.getByText('Forgot password?').click()
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByText('Send reset link', { exact: true }).click()
+  await expect(page.getByText('Check your email')).toBeVisible()
+  await page.goto('/?code=recovery-code')
+  await expect(page.getByText('Choose a new password')).toBeVisible()
+  await page.reload()
+  await page.getByLabel('New password', { exact: true }).fill(password)
+  await page.getByLabel('Confirm new password').fill('mismatch')
+  await page.getByText('Update password', { exact: true }).click()
+  await expect(page.getByRole('form').getByRole('alert')).toContainText('do not match')
+  expect(calls).not.toContain('library')
+  await page.getByLabel('Confirm new password').fill(password)
+  await page.getByText('Update password', { exact: true }).click()
+  await expect(page.getByText('Password updated', { exact: true })).toBeVisible()
+  await page.getByText('Continue', { exact: true }).click()
+  await expect(page.getByText('Skip to library')).toBeVisible()
+})
+for (const provider of ['Google', 'Apple'])
+  test(provider + ' starts OAuth and returns to the library', async ({ page }) => {
+    await setup(page)
+    const request = page.waitForRequest('**/authorize?**')
+    await page.getByText('Continue with ' + provider).click()
+    expect(new URL((await request).url()).searchParams.get('provider')).toBe(provider.toLowerCase())
+    await expect(page.getByText('Skip to library')).toBeVisible()
+  })
+test('closed signup still supports password login and a canceled callback', async ({ page }) => {
+  await setup(page, false)
+  await page.goto('/?error=access_denied')
+  await expect(page.getByRole('status')).toContainText('canceled')
+  await expect(page.getByText('New account registration is currently closed.')).toBeVisible()
+  await expect(page.getByText(/Continue with|Sign up/)).toHaveCount(0)
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByText('Sign in', { exact: true }).click()
+  await expect(page.getByText('Skip to library')).toBeVisible()
+})
+
+test('a link with no browser verifier cannot open a session', async ({ page }) => {
+  const calls = await setup(page)
+  await page.goto('/?code=unknown')
+  await expect(page.getByRole('status')).toContainText('could not be verified')
+  expect(page.url()).not.toContain('code=')
+  expect(calls).not.toContain('library')
+  await expect(page.getByText('Forgot password?')).toBeVisible()
+})
+
+test('social sign-in keeps the MCP consent request and never automatically approves it', async ({
+  page,
+}) => {
+  const calls = await setup(page)
+  const id = 'd476c699-792f-474a-998f-707f0130afc1'
+  await page.route('**/oauth/authorizations/' + id, (route) =>
+    route.fulfill({
+      json: {
+        authorization_id: id,
+        client: { name: 'Test client' },
+        user,
+        scope: 'openid',
+        redirect_uri: 'https://client.invalid/',
+      },
+    }),
+  )
+  await page.goto('/?authorization_id=' + id)
+  await page.getByText('Continue with Google').click()
+  await expect(page.getByText('Connect Test client?')).toBeVisible()
+  await expect(page.getByText('Allow access')).toBeVisible()
+  expect(calls).not.toContain('library')
+})

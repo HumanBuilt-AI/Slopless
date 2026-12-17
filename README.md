@@ -164,7 +164,7 @@ After you connect the repository through [Vercel for GitHub](https://vercel.com/
 For a hosted pilot, use a separate Supabase project and a stable Vercel production domain. The local library remains on the Mac. Local directions and uploads do not automatically migrate. For commercial use choose an eligible paid plan per [Vercel's Hobby terms](https://vercel.com/legal/terms).
 
 1. [Import the repository](https://vercel.com/new/import) once using the Next.js preset, Node 24 and the repository root. Confirm the production branch and the exact HTTPS domain. A production `.vercel.app` alias works.
-2. Apply the [library migration](supabase/migrations/20261216142039_slopless_library.sql) followed by the [directions migration](supabase/migrations/20261216161841_slopless_directions.sql) to an empty Supabase project. Turn off open registration and create a confirmed email/password test account.
+2. Apply the [library migration](supabase/migrations/20261216142039_slopless_library.sql) followed by the [directions migration](supabase/migrations/20261216161841_slopless_directions.sql) to an empty Supabase project. Keep registration closed during setup and create a confirmed email/password test account. Follow [Hosted accounts](#hosted-accounts) to open registration.
 3. Set the following [Vercel production variables](https://vercel.com/docs/environment-variables) before building, or redeploy after setting them. Keep the local database and all tokens out of Git. Never expose service-role keys.
 
 | Name | Value |
@@ -177,7 +177,17 @@ For a hosted pilot, use a separate Supabase project and a stable Vercel producti
 4. Set the [Supabase Site URL](https://supabase.com/docs/guides/auth/oauth-server/getting-started) to the same origin. Enable the OAuth server with authorization path `/`. Slopless handles `authorization_id` there. Use asymmetric JWT signing for `openid`. Enable [dynamic registration for MCP](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication) or pre-register the client.
 5. Sign in, create a project and upload one image. In **Connect MCP**, use the setup commands with a current Codex CLI. The hosted entry is **slopless_cloud** and connects at the production origin plus `/mcp`. Confirm that the OAuth discovery endpoint `/.well-known/oauth-protected-resource/mcp` is reachable from your client. Test the grant and revocation against that same domain.
 
-Before inviting users, verify hosted authorization, storage isolation and deletion with two accounts. Confirm token audience binding and revocation behavior on the chosen provider, enforce upload and analysis quotas, verify provider data terms, and test retries and failed uploads. The pilot assumes small libraries within the configured Supabase query limit. Local checks alone do not establish production readiness.
+Before opening registration, verify hosted authorization, storage isolation and deletion with two accounts. Confirm token audience binding and revocation behavior on the chosen provider, enforce upload and analysis quotas, verify provider data terms, and test retries and failed uploads. The pilot assumes small libraries within the configured Supabase query limit. Local checks alone do not establish production readiness.
+
+## Hosted accounts
+
+Hosted Slopless reads the project's public Supabase Auth settings when the sign-in form opens. Existing users can sign in or request a password reset while registration is closed. **Sign up** appears when email login, new accounts and **Confirm email** are enabled. Each social button appears when its provider is enabled. Enforce access restrictions in Supabase itself. Local mode still opens the Mac library directly.
+
+1. Set the Supabase Site URL to the exact app origin and allow the app root as a [redirect URL](https://supabase.com/docs/guides/auth/redirect-urls). Use a separate project for previews. Keep the default confirmation and password reset links using `{{ .ConfirmationURL }}`. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) for delivery outside the project team. Disable link tracking so verification URLs stay intact.
+2. In Auth providers enable Email and **Confirm email**. Set the provider minimum password length to at least eight characters to match the form. Enable **Allow new users to sign up** when ready for registration. Reload the sign-in page after settings change.
+3. For [Google](https://supabase.com/docs/guides/auth/social-login/auth-google), create a web OAuth client with the app origin and the callback URI shown by Supabase, normally `https://<project-ref>.supabase.co/auth/v1/callback`. Enter the client ID and secret in Supabase and enable Google.
+4. For [Apple](https://supabase.com/docs/guides/auth/social-login/auth-apple), configure a Services ID associated with a Sign in with Apple App ID. Register the Supabase domain and the same callback URI as the return URL. Add the Services ID and generated client secret to Supabase and enable Apple. Renew the secret before it expires, at least every six months. Register your sending domain for Apple private relay if you send email to hidden addresses. Keep provider secrets and signing keys out of the repository and frontend.
+5. Test in a fresh browser profile. Create an account, verify it, skip or complete Quick Start, sign out and sign back in. Test resend and **Forgot password?** with an actual inbox. Open the latest link in the [same browser and device](https://supabase.com/docs/guides/auth/sessions/pkce-flow) that requested it. Check both providers with new and returning accounts, including cancellation. For an MCP connection, confirm that consent still appears before any grant.
 
 ## Verification
 
@@ -186,9 +196,12 @@ npm run typecheck
 npm test
 npm run build
 npm run test:e2e
+npm run test:auth
 ```
 
-Run the browser suite against a local-mode build without Supabase environment variables. It starts a separate server on port 3218 with its own test database and uses Chrome. Set `TEST_BROWSER=chromium` to use an installed Playwright Chromium instead. The suite exercises browser flows and a real MCP client round trip. [Database checks](tests/policies.sql) are for a disposable PostgreSQL database only. They simulate Supabase roles and storage functions.
+The auth suite starts a separate Next.js dev server on port 3219 with dummy settings and intercepts Supabase requests in the browser. Stop any other Next.js dev server in this checkout first. It tests the browser client without sending email or contacting Apple or Google.
+
+Run the main browser suite against a local-mode build without Supabase environment variables. It starts a separate server on port 3218 with its own test database and uses Chrome. Set `TEST_BROWSER=chromium` to use an installed Playwright Chromium instead. The suite exercises browser flows and a real MCP client round trip. [Database checks](tests/policies.sql) are for a disposable PostgreSQL database only. They simulate Supabase roles and storage functions.
 
 ## Starter material
 

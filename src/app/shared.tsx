@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, LoaderCircle, X, ImageOff } from 'lucide-react'
 import type { Reference } from '@/lib/model'
-import { request, cloud, message } from './client'
+import { request, message } from './client'
 
 function lightEdge(event: React.PointerEvent<HTMLButtonElement>) {
   if (event.pointerType !== 'mouse') return
@@ -187,40 +187,5 @@ export function ProjectSelect({
         ))}
       </select>
     </label>
-  )
-}
-export function Login({ authorizationId }: { authorizationId: string }) {
-  const { run, pending, error } = useAction()
-  return (
-    <div className="center">
-      <form
-        className="panel stack"
-        onSubmit={(e) => {
-          e.preventDefault()
-          const data = new FormData(e.currentTarget)
-          run(async () => {
-            const { error } = await cloud!.auth.signInWithPassword({
-              email: String(data.get('email')),
-              password: String(data.get('password')),
-            })
-            if (error) throw error
-          })
-        }}
-      >
-        <Brand />
-        <h2>{authorizationId ? 'Sign in to connect' : 'Sign in to your library'}</h2>
-        <label>
-          Email
-          <input type="email" name="email" autoComplete="email" required />
-        </label>
-        <label>
-          Password
-          <input type="password" autoComplete="current-password" name="password" required />
-        </label>
-        {error && <p role="alert">{error}</p>}
-        <ActionButton disabled={pending}>Sign in</ActionButton>
-        <p className="helper">Access is limited to invited accounts.</p>
-      </form>
-    </div>
   )
 }

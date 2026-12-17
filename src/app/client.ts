@@ -4,7 +4,9 @@ import type { Library } from '@/lib/model'
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
   key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 export const cloud =
-  url && key ? createClient(url, key, { auth: { detectSessionInUrl: false } }) : null
+  url && key
+    ? createClient(url, key, { auth: { detectSessionInUrl: false, flowType: 'pkce' } })
+    : null
 export type State = Library & { settings: Settings; vision: boolean; keyActive: boolean }
 export async function request(query = '', body?: unknown) {
   const headers = new Headers({ 'X-Slopless': '1' })
@@ -26,3 +28,21 @@ export async function request(query = '', body?: unknown) {
 export const api = async (body?: unknown, query = '') => (await request(query, body)).json()
 export const message = (e: unknown) =>
   e instanceof Error ? e.message : 'Something went wrong. Please retry.'
+
+export async function authSettings(signal: AbortSignal) {
+  const res = await fetch(url + '/auth/v1/settings', {
+    headers: { apikey: key! },
+    signal,
+    cache: 'no-store',
+  })
+  if (!res.ok) throw Error('Could not load sign-in options.')
+  const settings = await res.json()
+  return {
+    signup:
+      settings.disable_signup === false &&
+      settings.mailer_autoconfirm === false &&
+      settings.external.email === true,
+    google: settings.external.google === true,
+    apple: settings.external.apple === true,
+  }
+}
