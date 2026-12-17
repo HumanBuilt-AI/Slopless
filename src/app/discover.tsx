@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
-import { ArrowUpRight, Plus, Search, LoaderCircle } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowUpRight, ChevronDown, LoaderCircle, Plus, RefreshCw, Search, X } from 'lucide-react'
 import type { Result } from '@/lib/discovery'
-import { api, request } from './client'
+import { recommend, type Feed } from '@/lib/recommendations'
+import { api, message, request, type State } from './client'
 import { starters } from '@/lib/directions'
 import { ActionButton, useAction } from './shared'
 
@@ -11,11 +12,212 @@ const designs = starters.map((r) => ({
   author: r.tags.join(' · '),
   source: '',
 }))
-export function Discover({ add }: { add: (file?: File, source?: string) => void }) {
-  const [museum, mode] = useState(false)
+const sources = ['For you', 'Starter designs', 'Art Institute of Chicago'] as const
+type Add = (file?: File, source?: string, tags?: string[]) => void
+
+export function Discover({ library, add }: { library: State; add: Add }) {
+  const [source, setSource] = useState<(typeof sources)[number]>('For you')
+  return (
+    <div className="discover">
+      <div className="sources" role="group" aria-label="Discover sources">
+        {sources.map((name) => (
+          <button key={name} aria-pressed={name === source} onClick={() => setSource(name)}>
+            {name}
+          </button>
+        ))}
+      </div>
+      {source === 'For you' ? (
+        <ForYou library={library} add={add} />
+      ) : (
+        <Browse key={source} museum={source === 'Art Institute of Chicago'} add={add} />
+      )}
+      <p className="elsewhere">
+        Found something on{' '}
+        <a href="https://www.cosmos.so/" target="_blank" rel="noreferrer">
+          Cosmos <ArrowUpRight />
+        </a>
+        ? <button onClick={() => add()}>Add a screenshot</button> and paste the source link.
+      </p>
+    </div>
+  )
+}
+
+function SearchBox({
+  query,
+  change,
+  placeholder,
+}: {
+  query: string
+  change: (q: string) => void
+  placeholder: string
+}) {
+  return (
+    <div className="search">
+      <Search />
+      <input
+        type="search"
+        aria-label="Search inspiration"
+        maxLength={100}
+        placeholder={placeholder}
+        value={query}
+        onChange={(e) => change(e.target.value)}
+      />
+      {query && (
+        <button type="button" className="icon" aria-label="Clear search" onClick={() => change('')}>
+          <X />
+        </button>
+      )}
+    </div>
+  )
+}
+
+const batch = 12
+function ForYou({ library, add }: { library: State; add: Add }) {
+  const [feed, setFeed] = useState<Feed>()
+  const [error, fail] = useState('')
+  const [pending, busy] = useState(true)
+  const [refresh, reload] = useState(0)
+  const [query, search] = useState('')
+  const [limit, show] = useState(batch)
+  const { settings, references } = library
+  const [choice, choose] = useState(settings.defaultId)
+  const direction = settings.directions.find((d) => d.id === choice)
+
+  useEffect(() => {
+    let active = true
+    async function load() {
+      busy(true)
+      fail('')
+      try {
+        const data = await api(undefined, '?feed')
+        if (active) setFeed(data)
+      } catch (e) {
+        if (active) fail(message(e))
+      } finally {
+        if (active) busy(false)
+      }
+    }
+    load()
+    const timer = setInterval(() => {
+      if (!document.hidden) load()
+    }, 3600000)
+    return () => {
+      active = false
+      clearInterval(timer)
+    }
+  }, [refresh])
+
+  const { ranked, hasPreferences } = useMemo(
+    () => recommend(feed?.items ?? [], references, direction),
+    [feed, references, direction],
+  )
+  const visible = ranked.filter(({ item }) =>
+    [item.title, item.author, ...item.tags]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  )
+  return (
+    <>
+      <p>
+        {!direction
+          ? 'The latest websites from Awwwards, Siteinspire and One Page Love.'
+          : hasPreferences
+            ? 'Websites matched to your preferences and selected references.'
+            : 'Showing recent websites. Set your preferences in Directions to personalize this feed.'}
+      </p>
+      <div className="controls feed-controls">
+        <SearchBox
+          query={query}
+          placeholder="Search sites, styles or sources"
+          change={(q) => {
+            search(q)
+            show(batch)
+          }}
+        />
+        <label className="feed-direction">
+          <select
+            aria-label="Feed direction"
+            value={choice}
+            onChange={(e) => {
+              choose(e.target.value)
+              show(batch)
+            }}
+          >
+            <optgroup label="Directions">
+              {settings.directions.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </optgroup>
+            <option value="">Newest first</option>
+          </select>
+          <ChevronDown />
+        </label>
+        <button
+          className="icon"
+          aria-label="Refresh feed"
+          title="Refresh feed"
+          disabled={pending}
+          onClick={() => reload(refresh + 1)}
+        >
+          <RefreshCw className={pending ? 'spin' : ''} />
+        </button>
+      </div>
+      {pending && !feed && <p role="status">Loading designs…</p>}
+      {error ? (
+        <p role="alert">
+          {error}{' '}
+          <button className="text-link" onClick={() => reload(refresh + 1)}>
+            Try again
+          </button>
+        </p>
+      ) : (
+        !!feed?.unavailable.length && (
+          <p role="status">Temporarily unavailable — {feed.unavailable.join(', ')}</p>
+        )
+      )}
+      {feed && !visible.length && (
+        <p role="status">
+          {ranked.length
+            ? 'No matches. Try a different style or source.'
+            : 'You’ve saved every site in this feed. Check back for new designs.'}
+        </p>
+      )}
+      <div className="collection gallery feed-gallery" aria-busy={pending}>
+        {visible.slice(0, limit).map(({ item, match }) => (
+          <Suggestion
+            key={item.source + item.image + refresh}
+            item={item}
+            add={add}
+            tags={item.tags}
+            detail={
+              match
+                ? 'Matches ' + match.toLowerCase()
+                : item.tags[0] ||
+                  new Date(item.published).toLocaleDateString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                  })
+            }
+          />
+        ))}
+      </div>
+      {limit < visible.length && (
+        <div className="more-designs">
+          <ActionButton primary={false} onClick={() => show(limit + batch)}>
+            Show more designs
+          </ActionButton>
+        </div>
+      )}
+    </>
+  )
+}
+
+function Browse({ museum, add }: { museum: boolean; add: Add }) {
   const [query, change] = useState('')
   const [results, set] = useState<Result[]>()
-
   const { run, pending, error, clearError } = useAction()
   const visible = museum
     ? results
@@ -23,24 +225,7 @@ export function Discover({ add }: { add: (file?: File, source?: string) => void 
         (d.title + ' ' + d.author).toLowerCase().includes(query.trim().toLowerCase()),
       )
   return (
-    <div className="discover">
-      <div className="sources">
-        {[false, true].map((source) => (
-          <button
-            key={String(source)}
-            aria-pressed={source === museum}
-            disabled={pending}
-            onClick={() => {
-              mode(source)
-              change('')
-              set(undefined)
-              clearError()
-            }}
-          >
-            {source ? 'Art Institute of Chicago' : 'Starter designs'}
-          </button>
-        ))}
-      </div>
+    <>
       <p>
         {museum
           ? 'Search public-domain artwork for color, illustration and composition. Your search goes to the museum.'
@@ -57,23 +242,19 @@ export function Discover({ add }: { add: (file?: File, source?: string) => void 
           })
         }}
       >
-        <div className="search">
-          <Search />
-          <input
-            type="search"
-            aria-label="Search inspiration"
-            maxLength={100}
+        <fieldset disabled={pending}>
+          <SearchBox
+            query={query}
+            change={(q) => {
+              change(q)
+              set(undefined)
+              clearError()
+            }}
             placeholder={
               museum ? 'Try poster, landscape, Hokusai…' : 'Try editorial, branding, charts…'
             }
-            value={query}
-            disabled={pending}
-            onChange={(e) => {
-              change(e.target.value)
-              set(undefined)
-            }}
           />
-        </div>
+        </fieldset>
         {museum && (
           <ActionButton disabled={!query.trim() || pending}>
             {pending ? 'Searching…' : 'Search'}
@@ -87,18 +268,22 @@ export function Discover({ add }: { add: (file?: File, source?: string) => void 
           <Suggestion item={item} key={item.image} add={add} />
         ))}
       </div>
-      <p className="elsewhere">
-        Found something on{' '}
-        <a href="https://www.cosmos.so/" target="_blank" rel="noreferrer">
-          Cosmos <ArrowUpRight />
-        </a>
-        ? <button onClick={() => add()}>Add a screenshot</button> and paste the source link.
-      </p>
-    </div>
+    </>
   )
 }
 
-function Suggestion({ item, add }: { item: Result; add: (file: File, source: string) => void }) {
+function Suggestion({
+  item,
+  add,
+  tags,
+  detail,
+}: {
+  item: Result
+  add: Add
+  tags?: string[]
+  detail?: string
+}) {
+  const card = useRef<HTMLElement>(null)
   const [file, set] = useState<File>()
   const [preview, show] = useState('')
   const [failed, fail] = useState(false)
@@ -119,19 +304,28 @@ function Suggestion({ item, add }: { item: Result; add: (file: File, source: str
         if (active) fail(true)
       }
     }
-    load()
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        observer.disconnect()
+        load()
+      },
+      { rootMargin: '500px' },
+    )
+    observer.observe(card.current!)
     return () => {
       active = false
+      observer.disconnect()
       if (url) URL.revokeObjectURL(url)
     }
-  }, [item])
+  }, [item.image, item.source, item.title])
   return (
-    <article>
+    <article ref={card}>
       <button
         className="ref"
         disabled={!file || failed}
         aria-label={'Add ' + item.title}
-        onClick={() => file && add(file, item.source)}
+        onClick={() => file && add(file, item.source, tags?.slice(0, 8))}
       >
         <div className={'thumb ' + (item.source ? 'art' : '')}>
           {failed ? (
@@ -149,7 +343,10 @@ function Suggestion({ item, add }: { item: Result; add: (file: File, source: str
         </div>
         <div className="caption">
           <h3>{item.title}</h3>
-          <p className="metadata">{item.author}</p>
+          <p className="metadata">
+            {item.author}
+            {detail && ' · ' + detail}
+          </p>
         </div>
       </button>
       {item.source && (

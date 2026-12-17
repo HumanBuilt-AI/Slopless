@@ -7,7 +7,7 @@ import { referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
 import { api, mcpLibrary, type State } from './client'
 import { ActionButton, Artwork, ProjectSelect, useAction, CopyButton } from './shared'
 
-type Draft = Invite & { token?: string; file?: File }
+export type Draft = Invite & { token?: string; file?: File; tags?: string[] }
 export function Editor({
   item,
   library,
@@ -252,7 +252,7 @@ export function Editor({
                 Tags
                 <input
                   name="tags"
-                  defaultValue={item?.tags.join(', ')}
+                  defaultValue={(item?.tags ?? draft.tags)?.join(', ')}
                   placeholder="Portfolio, editorial, type"
                 />
               </label>

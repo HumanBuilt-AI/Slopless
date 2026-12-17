@@ -17,7 +17,7 @@ export async function request(query = '', body?: unknown) {
   }
   if (body && !(body instanceof FormData)) headers.set('Content-Type', 'application/json')
   const res = await fetch('/api/library' + query, {
-    cache: 'no-store',
+    cache: query.startsWith('?preview=') ? 'default' : 'no-store',
     headers,
     method: body ? 'POST' : 'GET',
     body: body instanceof FormData ? body : JSON.stringify(body),

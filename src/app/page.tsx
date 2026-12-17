@@ -29,7 +29,7 @@ import {
   UserRound,
   SearchX,
 } from 'lucide-react'
-import { purposeLines, type Invite, type Reference } from '@/lib/model'
+import { purposeLines, type Reference } from '@/lib/model'
 import { DirectionFlow, Directions, ProjectDirection } from './directions'
 import { Discover } from './discover'
 import { currentSettings, resolveDirection, type Direction, type Settings } from '@/lib/directions'
@@ -37,7 +37,7 @@ import { guidelines } from '@/lib/brief'
 import { ActionButton, Brand, Modal, Artwork, ProjectDot } from './shared'
 import { AuthGate } from './auth'
 import { api, cloud, message, type State } from './client'
-import { Brief, Editor, NewProject } from './forms'
+import { Brief, Editor, NewProject, type Draft } from './forms'
 import { Connection, Consent } from './connection'
 
 type Panel = 'upload' | 'edit' | 'project' | 'brief' | 'connect' | 'settings' | 'menu'
@@ -91,7 +91,7 @@ function Workspace({ user }: { user: string }) {
   }
   const [panel, open] = useState<Panel>(),
     [selected, select] = useState<Reference>()
-  const [draft, prepare] = useState<Invite & { token?: string; file?: File }>({
+  const [draft, prepare] = useState<Draft>({
     note: '',
     source: '',
     project: '',
@@ -488,8 +488,9 @@ function Workspace({ user }: { user: string }) {
           />
         ) : view === 'discover' ? (
           <Discover
-            add={(file, source = '') => {
-              prepare({ project: current, note: '', source, file })
+            library={lib}
+            add={(file, source = '', tags) => {
+              prepare({ project: current, note: '', source, file, tags })
               open(current ? 'upload' : 'project')
             }}
           />
