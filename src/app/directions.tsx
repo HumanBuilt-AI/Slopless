@@ -192,8 +192,8 @@ function Walkthrough({ start }: { start: () => void }) {
       'Choose Typography and add a note. Your direction tells the agent which details matter.',
     ],
     [
-      'See what Codex gets.',
-      'Slopless pairs your choices with relevant project references and design checks. Copy the brief or ask Codex to fetch it.',
+      'Preview your brief.',
+      'Review your references, notes and design checks. Copy the brief into Claude or Codex, or ask your connected agent to fetch it.',
     ],
   ]
   return (
@@ -379,7 +379,10 @@ export function DirectionFlow({
               <ReferenceTransform />
             )}
             <h1>Show AI what you like.</h1>
-            <p>Choose designs you like and tell Slopless why. Preview the brief Codex will use.</p>
+            <p>
+              Create original, on-brand designs that are ready to ship. Slopless turns your
+              screenshots and notes into a creative brief for Claude or Codex.
+            </p>
             <div className="actions">
               <ActionButton onClick={start}>
                 Get started <ArrowRight />
