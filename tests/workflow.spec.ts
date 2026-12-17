@@ -449,7 +449,7 @@ test('Discover previews designs and saves a copy only after confirmation', async
   await page.goto('/')
   await page.getByText('Skip to library').click()
   await page.getByRole('button', { name: 'Discover' }).click()
-  await page.getByRole('button', { name: 'Starter designs' }).click()
+  await page.getByRole('button', { name: 'For You' }).click()
   await page.getByLabel('Search inspiration').fill('branding')
   await page.getByRole('button', { name: 'Add Offset Festival' }).click()
   await expect(page.getByLabel('Title', { exact: true })).toHaveValue('Offset Festival')

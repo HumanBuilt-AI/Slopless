@@ -582,6 +582,7 @@ function Workspace({ user }: { user: string }) {
           />
         ) : view === 'discover' ? (
           <Discover
+            references={lib.references}
             add={(file, source = '') => {
               prepare({ project: current, note: '', source, file, showSource: true })
               open(current ? 'upload' : 'project')

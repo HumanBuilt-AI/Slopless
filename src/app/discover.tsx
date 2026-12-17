@@ -1,37 +1,191 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, ClipboardPaste, LoaderCircle, Plus, Search, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowUpRight, ClipboardPaste, Info, LoaderCircle, Plus, Search, X } from 'lucide-react'
+import type { Reference } from '@/lib/model'
 import type { Result } from '@/lib/discovery'
-import { api, request } from './client'
+import { api, message, request } from './client'
 import { starters } from '@/lib/directions'
-import { ActionButton, Modal, useAction } from './shared'
+import { ActionButton, Modal } from './shared'
 
 const designs = starters.map((r) => ({
+  tags: r.tags,
   title: r.title,
   image: '/examples/' + r.example + '.jpg',
   author: r.tags.join(' · '),
   source: '',
 }))
-const sources = ['Web search', 'Starter designs', 'Art Institute of Chicago'] as const
+const sources = ['Google Images', 'Mobbin', 'Cosmos', 'Art Institute', 'For You'] as const
+type Source = (typeof sources)[number]
 type Add = (file?: File, source?: string) => void
 
-export function Discover({ add }: { add: Add }) {
-  const [source, setSource] = useState<(typeof sources)[number]>('Web search')
+function SourceBar({ source, select }: { source: Source; select: (name: Source) => void }) {
+  const bar = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const node = bar.current!
+    const active = node.querySelector<HTMLButtonElement>('[aria-pressed=true]')!
+    function place() {
+      node.style.setProperty('--left', active.offsetLeft + 'px')
+      node.style.setProperty('--width', active.offsetWidth + 'px')
+      if (
+        active.offsetLeft < node.scrollLeft ||
+        active.offsetLeft + active.offsetWidth > node.scrollLeft + node.clientWidth
+      )
+        node.scrollLeft = active.offsetLeft - (node.clientWidth - active.offsetWidth) / 2
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    observer.observe(node)
+    node.querySelectorAll('button').forEach((button) => observer.observe(button))
+    return () => observer.disconnect()
+  }, [source])
   return (
-    <div className="discover">
-      <div className="sources" role="group" aria-label="Discover sources">
-        {sources.map((name) => (
-          <button key={name} aria-pressed={name === source} onClick={() => setSource(name)}>
-            {name}
-          </button>
-        ))}
-      </div>
-      {source === 'Web search' ? (
-        <WebSearch add={add} />
-      ) : (
-        <Browse key={source} museum={source === 'Art Institute of Chicago'} add={add} />
-      )}
+    <div className="sources" ref={bar} role="group" aria-label="Discover sources">
+      {sources.map((name) => (
+        <button
+          key={name}
+          aria-label={name}
+          aria-pressed={source === name}
+          onClick={() => select(name)}
+        >
+          {name === 'Google Images' || name === 'Art Institute' ? (
+            <>
+              {name.split(' ')[0]}
+              <span> {name.split(' ')[1]}</span>
+            </>
+          ) : (
+            name
+          )}
+        </button>
+      ))}
     </div>
   )
+}
+
+function SearchInfo({ source }: { source: Source }) {
+  const [open, setOpen] = useState(false)
+  const text =
+    source === 'For You'
+      ? 'Sample designs with tags matching your starred references appear first. Filter by title or tag.'
+      : source === 'Art Institute'
+        ? 'Search public-domain artwork at the Art Institute of Chicago. Your search goes to the museum.'
+        : (source === 'Google Images'
+            ? 'Search the web with Google Images.'
+            : 'Search public ' + source + ' pages indexed by Google Images.') +
+          ' Use + to save a preview with its source.'
+  return (
+    <div
+      className="search-info"
+      onMouseLeave={() => setOpen(false)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') setOpen(false)
+      }}
+    >
+      <button
+        type="button"
+        className="icon"
+        aria-label="About this source"
+        aria-expanded={open}
+        aria-describedby="source-info"
+        onFocus={() => setOpen(true)}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') setOpen(true)
+        }}
+        onClick={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+      >
+        <Info />
+      </button>
+      <span role="tooltip" id="source-info" hidden={!open}>
+        {text}
+      </span>
+    </div>
+  )
+}
+
+type SearchState = { term: string; items?: Result[]; pending?: boolean; error?: string }
+
+export function Discover({ add, references }: { add: Add; references: Reference[] }) {
+  const [source, select] = useState<Source>('Google Images')
+  const [query, change] = useState('')
+  const [cache, save] = useState<Partial<Record<Source, SearchState>>>({})
+  const term = query.trim()
+  const local = source === 'For You'
+  const web = !local && source !== 'Art Institute'
+  const search = cache[source]?.term === term ? cache[source] : undefined
+  async function submit() {
+    if (local || !term || search?.pending) return
+    const requestState = { term, pending: true }
+    save((prev) => ({ ...prev, [source]: requestState }))
+    function update(state: SearchState) {
+      save((prev) => (prev[source] === requestState ? { ...prev, [source]: state } : prev))
+    }
+    try {
+      const items = web
+        ? await api({ query: term, scope: source }, '?images')
+        : await api({ action: 'discover', query: term })
+      update({ term, items })
+    } catch (error) {
+      update({ term, error: message(error) })
+    }
+  }
+  const results = local ? rankedDesigns(references, term) : search?.items
+  return (
+    <div className="discover">
+      <SourceBar source={source} select={select} />
+      <section className="web-search" aria-label="Image search">
+        <form
+          className="controls"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void submit()
+          }}
+        >
+          <fieldset disabled={search?.pending}>
+            <SearchBox
+              query={query}
+              change={change}
+              placeholder={
+                local
+                  ? 'Filter by title or tag'
+                  : web
+                    ? 'Try editorial layouts or app onboarding'
+                    : 'Try poster, landscape, Hokusai…'
+              }
+            />
+          </fieldset>
+          {!local && (
+            <ActionButton disabled={!term || search?.pending}>
+              {search?.pending ? 'Searching…' : 'Search'}
+            </ActionButton>
+          )}
+          <SearchInfo key={source} source={source} />
+        </form>
+        {search?.error ? (
+          <p role="alert">{search.error}</p>
+        ) : (
+          results?.length === 0 && <p role="status">No matches. Try a broader search.</p>
+        )}
+        {results && (
+          <div className="collection gallery">
+            {results.map((item) => (
+              <Suggestion key={item.image} item={item} add={add} web={web} />
+            ))}
+          </div>
+        )}
+        {web && <Capture term={term} add={add} />}
+      </section>
+    </div>
+  )
+}
+
+function rankedDesigns(references: Reference[], term: string) {
+  const tags = new Set(
+    references.filter((r) => r.starred).flatMap((r) => r.tags.map((tag) => tag.toLowerCase())),
+  )
+  const score = (item: (typeof designs)[number]) =>
+    item.tags.filter((tag) => tags.has(tag.toLowerCase())).length
+  return designs
+    .filter((item) => (item.title + ' ' + item.author).toLowerCase().includes(term.toLowerCase()))
+    .sort((a, b) => score(b) - score(a))
 }
 
 function SearchBox({
@@ -63,17 +217,8 @@ function SearchBox({
   )
 }
 
-function WebSearch({ add }: { add: Add }) {
-  const [query, change] = useState('')
+function Capture({ term, add }: { term: string; add: Add }) {
   const [error, fail] = useState('')
-  const term = query.trim()
-  const [scope, select] = useState('Google Images')
-  const [results, setResults] = useState<Result[]>()
-  const search = useAction()
-  function reset() {
-    setResults(undefined)
-    search.clearError()
-  }
   function review(file?: File) {
     if (!file) return fail('Copy an image first, or choose a file.')
     if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 4194304)
@@ -102,72 +247,7 @@ function WebSearch({ add }: { add: Add }) {
     }
   }
   return (
-    <section className="web-search" aria-label="Image search">
-      <fieldset className="web-scopes" disabled={search.pending} aria-label="Search source">
-        {['Google Images', 'Mobbin', 'Cosmos'].map((name) => (
-          <button
-            key={name}
-            aria-pressed={scope === name}
-            onClick={() => {
-              if (scope !== name) {
-                select(name)
-                reset()
-              }
-            }}
-          >
-            {name}
-          </button>
-        ))}
-      </fieldset>
-      <form
-        className="controls"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!term) return
-          search.run(async () => {
-            setResults(undefined)
-            setResults(await api({ query: term, scope }, '?images'))
-          })
-        }}
-      >
-        <fieldset disabled={search.pending}>
-          <SearchBox
-            query={query}
-            change={(value) => {
-              change(value)
-              reset()
-            }}
-            placeholder="Try editorial layouts or app onboarding"
-          />
-        </fieldset>
-        <ActionButton disabled={!term || search.pending}>
-          {search.pending ? 'Searching…' : 'Search'}
-        </ActionButton>
-      </form>
-      {search.error ? (
-        <p role="alert">{search.error}</p>
-      ) : results?.length === 0 ? (
-        <p role="status">
-          No matches.{' '}
-          {scope === 'Google Images'
-            ? 'Try a broader search.'
-            : 'Try Google Images for more results.'}
-        </p>
-      ) : (
-        <p role="status">
-          {scope === 'Google Images'
-            ? 'Search the web with Google Images.'
-            : 'Search public ' + scope + ' pages indexed by Google Images.'}{' '}
-          {results && 'Save a preview with its source using +.'}
-        </p>
-      )}
-      {results && (
-        <div className="collection gallery">
-          {results.map((item) => (
-            <Suggestion key={item.image} item={item} add={add} web />
-          ))}
-        </div>
-      )}
+    <>
       <div
         className="capture"
         onDragOver={(e) => e.preventDefault()}
@@ -192,63 +272,6 @@ function WebSearch({ add }: { add: Add }) {
         </ActionButton>
       </div>
       {error && <p role="alert">{error}</p>}
-    </section>
-  )
-}
-
-function Browse({ museum, add }: { museum: boolean; add: Add }) {
-  const [query, change] = useState('')
-  const [results, set] = useState<Result[]>()
-  const { run, pending, error, clearError } = useAction()
-  const visible = museum
-    ? results
-    : designs.filter((d) =>
-        (d.title + ' ' + d.author).toLowerCase().includes(query.trim().toLowerCase()),
-      )
-  return (
-    <>
-      <p>
-        {museum
-          ? 'Search public-domain artwork for color, illustration and composition. Your search goes to the museum.'
-          : 'Browse nine sample designs. Choose one to save your own copy with notes.'}
-      </p>
-      <form
-        className="controls"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!museum || !query.trim()) return
-          run(async () => {
-            set(undefined)
-            set(await api({ action: 'discover', query: query.trim() }))
-          })
-        }}
-      >
-        <fieldset disabled={pending}>
-          <SearchBox
-            query={query}
-            change={(q) => {
-              change(q)
-              set(undefined)
-              clearError()
-            }}
-            placeholder={
-              museum ? 'Try poster, landscape, Hokusai…' : 'Try editorial, branding, charts…'
-            }
-          />
-        </fieldset>
-        {museum && (
-          <ActionButton disabled={!query.trim() || pending}>
-            {pending ? 'Searching…' : 'Search'}
-          </ActionButton>
-        )}
-      </form>
-      {error && <p role="alert">{error}</p>}
-      {visible?.length === 0 && <p role="status">No matches. Try a broader search.</p>}
-      <div className="collection gallery">
-        {visible?.map((item) => (
-          <Suggestion item={item} key={item.image} add={add} />
-        ))}
-      </div>
     </>
   )
 }
