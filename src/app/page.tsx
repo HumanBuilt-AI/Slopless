@@ -206,7 +206,7 @@ function Workspace({ user }: { user: string }) {
     window.scrollTo(0, 0)
   }
   function add(file?: File) {
-    prepare({ project: current, note: '', source: '', file })
+    prepare({ project: current, note: '', source: '', file, showSource: view === 'discover' })
     open(current ? 'upload' : 'project')
   }
   useEffect(() => {
@@ -582,9 +582,8 @@ function Workspace({ user }: { user: string }) {
           />
         ) : view === 'discover' ? (
           <Discover
-            library={lib}
-            add={(file, source = '', tags) => {
-              prepare({ project: current, note: '', source, file, tags })
+            add={(file, source = '') => {
+              prepare({ project: current, note: '', source, file, showSource: true })
               open(current ? 'upload' : 'project')
             }}
           />

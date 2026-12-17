@@ -14,7 +14,7 @@ import { referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
 import { api, mcpLibrary, type State } from './client'
 import { ActionButton, Artwork, Modal, ProjectSelect, useAction, CopyButton } from './shared'
 
-export type Draft = Invite & { token?: string; file?: File; tags?: string[] }
+export type Draft = Invite & { token?: string; file?: File; showSource?: boolean }
 export function Editor({
   onProjectCreated,
   item,
@@ -255,7 +255,7 @@ export function Editor({
             onInvalid={(event) => {
               event.currentTarget.open = true
             }}
-            open={Boolean(item?.source || item?.tags.length || draft.source)}
+            open={Boolean(item?.source || item?.tags.length || draft.source || draft.showSource)}
           >
             <summary>Tags and source link</summary>
             <div className="stack">
@@ -263,7 +263,7 @@ export function Editor({
                 Tags
                 <input
                   name="tags"
-                  defaultValue={(item?.tags ?? draft.tags)?.join(', ')}
+                  defaultValue={item?.tags?.join(', ')}
                   placeholder="Portfolio, editorial, type"
                 />
               </label>

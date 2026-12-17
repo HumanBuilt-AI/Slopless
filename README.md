@@ -18,20 +18,17 @@ Open [Slopless](http://127.0.0.1:3217). **Quick start** is skippable and availab
 A **direction** is a reusable set of preferences, avoidances and up to 12 selected references. You decide what each reference contributes. A **project** holds a library for a particular job. Uploads stay in their own project unless you deliberately include them in a direction used elsewhere. Connected clients have access to the account's projects and directions.
 
 1. **Directions** starts with **Master**. Rename it, edit it or make a different direction your default. A quick start replay creates a separate draft after your first save.
-2. Open any project and choose **Project direction** to pin a direction. Select **Use default** to follow future changes to the workspace default.
+2. Open any project and choose **Design direction** to pin a direction. Select **Default** to follow future changes to the workspace default.
 3. In **Build brief**, a named direction applies once. The brief shows which setting won, what was selected and why. The optional project expands the search beyond your chosen examples.
-4. **Discover → For you** starts with the default direction. Choose a different direction for this visit or select **Newest first**. Open a source with the arrow or choose a design to review the image, tags, and source URL before saving a copy. Only save images you have permission to use.
+4. In **Discover → Web search**, enter a phrase and choose Google Images, Cosmos or Mobbin. Each opens in a new tab. Return to Slopless and paste or drop a PNG or JPEG up to 4 MB. Review the project and add the original source URL before saving. Only save images you have permission to use.
 
 ### Discover sources and privacy
 
-- **For you** reads the public RSS feeds from [Awwwards](https://www.awwwards.com/feed/), [Siteinspire](https://www.siteinspire.com/websites/feed) and [One Page Love](https://onepagelove.com/feed). The server caches feeds for an hour (two hours for Siteinspire). Discover checks on opening, on refresh and hourly while visible. A publisher outage leaves other feeds available.
-- The browser matches words in titles and categories against the direction’s preferences, selected reference tags and focus areas. Avoided terms move designs down. More recent entries win ties, with room for other publishers. Without preferences or selections, the newest designs appear first. Search filters this feed locally. Previously saved source links are omitted.
-- Slopless requests the same feeds for everyone and retrieves previews from the publishers. It never sends those publishers your preferences, references or search terms. Opening the source link visits the publisher directly. Browsing leaves the library, directions and MCP briefs unchanged.
-- **Starter designs** searches nine bundled examples. **Art Institute of Chicago** sends a search query to the [museum](https://api.artic.edu/docs/) for public-domain artwork. For other sources such as Cosmos, add your own screenshot and source link.
+- Google Images and Cosmos open keyword results directly. With keywords, Mobbin searches public Mobbin pages via Google Images. Leave the field blank to open Mobbin’s screen library. Pressing Enter searches Google Images.
+- Typing stays local until you open a search. Slopless sends no private references, directions or notes to these sites. **Paste image** requests clipboard access on click. You can also use the keyboard paste shortcut or choose a file.
+- **Starter designs** searches nine bundled examples. **Art Institute of Chicago** sends your query to the [museum](https://api.artic.edu/docs/) for public-domain artwork.
 
 [Desktop preview](docs/discover/desktop.jpg) · [Phone preview](docs/discover/phone.jpg)
-
-Both screenshots use fictional designs and sample feed data to demonstrate the interface.
 
 ### Design memory
 

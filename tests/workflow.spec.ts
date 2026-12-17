@@ -448,9 +448,6 @@ test('workspace removes only starter content and works with an empty library', a
 test('Discover previews designs and saves a copy only after confirmation', async ({ page }) => {
   await page.goto('/')
   await page.getByText('Skip to library').click()
-  await page.route('**/api/library?feed', (route) =>
-    route.fulfill({ json: { items: [], unavailable: [] } }),
-  )
   await page.getByRole('button', { name: 'Discover' }).click()
   await page.getByRole('button', { name: 'Starter designs' }).click()
   await page.getByLabel('Search inspiration').fill('branding')
