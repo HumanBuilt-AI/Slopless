@@ -34,7 +34,8 @@ import { DirectionFlow, Directions, ProjectDirection } from './directions'
 import { Discover } from './discover'
 import { currentSettings, resolveDirection, type Direction, type Settings } from '@/lib/directions'
 import { guidelines } from '@/lib/brief'
-import { ActionButton, Brand, Modal, Artwork, ProjectDot, Login } from './shared'
+import { ActionButton, Brand, Modal, Artwork, ProjectDot } from './shared'
+import { AuthGate } from './auth'
 import { api, cloud, message, type State } from './client'
 import { Brief, Editor, NewProject } from './forms'
 import { Connection, Consent } from './connection'
@@ -59,23 +60,14 @@ function previewSize(item: Reference) {
 }
 
 export default function Page() {
-  const [session, login] = useState<string | null>(cloud ? null : 'local')
-  const [authorization, auth] = useState('')
-  useEffect(() => {
-    auth(new URLSearchParams(window.location.search).get('authorization_id') || '')
-    if (!cloud) return
-    const { data } = cloud.auth.onAuthStateChange((_, session) => login(session?.user.email || ''))
-    return () => data.subscription.unsubscribe()
-  }, [])
-  if (session === null)
-    return (
-      <div className="center">
-        <LoaderCircle className="spin" />
-      </div>
-    )
-  if (!session) return <Login authorizationId={authorization} />
-  if (authorization && cloud) return <Consent id={authorization} />
-  return <Workspace key={session} user={session} />
+  if (!cloud) return <Workspace user="local" />
+  return (
+    <AuthGate>
+      {(email, authorization) =>
+        authorization ? <Consent id={authorization} /> : <Workspace key={email} user={email} />
+      }
+    </AuthGate>
+  )
 }
 
 function Workspace({ user }: { user: string }) {

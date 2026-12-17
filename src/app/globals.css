@@ -1448,3 +1448,98 @@ dialog header {
     animation: none !important;
   }
 }
+
+.access {
+  padding: 24px 0;
+}
+.access .panel {
+  width: min(422px, 92vw);
+  max-height: none;
+  padding: clamp(20px, 5vw, 32px);
+  gap: 16px;
+}
+.access .brand {
+  font-size: 21px;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.access .brand svg {
+  width: 27px;
+  height: 27px;
+}
+.access-heading h1 {
+  font-size: clamp(24px, 6vw, 29px);
+  outline: none;
+}
+.access-heading p {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.access button:not(.btn) {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--accent);
+}
+.access button:not(.btn):hover {
+  text-decoration-color: currentColor;
+}
+.providers {
+  display: grid;
+  gap: 10px;
+  margin-top: 4px;
+}
+.access .btn {
+  min-height: 46px;
+  font-size: 15px;
+}
+.providers .btn {
+  background: #191a22;
+  box-shadow: inset 0 0 0 1px #ffffff61;
+  position: relative;
+}
+.providers .btn:not(:disabled):hover {
+  background: #292b38;
+}
+.providers img {
+  position: absolute;
+  left: 18px;
+}
+.access-divider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: var(--muted);
+  font-size: 13px;
+  margin-block: -3px;
+}
+.access-divider::before,
+.access-divider::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--line);
+}
+.access-password {
+  position: relative;
+}
+.access-password button {
+  position: absolute;
+  right: 0;
+  top: -1px;
+}
+.access-password .helper {
+  margin-top: 5px;
+}
+@media (max-width: 340px) {
+  .access-password button {
+    position: static;
+    margin-top: 6px;
+  }
+  .providers img {
+    left: 12px;
+  }
+}
