@@ -233,6 +233,40 @@ test('MCP preserves handoff, attachment numbering, full detail and attribution a
   const invalid = await call({ project, task, reference_ids: ['ghost'] })
   assert.equal(invalid.isError, true)
   assert.equal(invalid.content.length, 1)
+  // A comparison is scoped to the current brief, including the image's purpose.
+  const compareRender = async (referenceId: string, id: string, briefId?: unknown) => {
+    const selection = { project, reference_ids: [referenceId] }
+    const brief = await call({ ...selection, task, include_images: false })
+    const compare = { ...selection, id, brief_id: briefId ?? brief.structuredContent?.brief_id }
+    return call(
+      {
+        task,
+        revision: 'preview',
+        evidence: [],
+        captures: [{ width: 1440, screenshot: bytes.toString('base64') }],
+        compare,
+      },
+      'review_design',
+    )
+  }
+  const before = reads
+  assert.ok((await compareRender('ref-0', 'ref-0')).isError) // inspiration only
+  assert.ok((await compareRender('ref-2', 'ref-1')).isError) // outside this selection
+  assert.ok((await compareRender('ref-2', 'ref-2', '0'.repeat(64))).isError)
+  assert.equal(reads, before)
+  refs[2].purpose = { focus: ['Color'], borrow: '', avoid: '', inspirationOnly: false }
+  const compared = await compareRender('ref-2', 'ref-2')
+  assert.ok(!compared.isError)
+  const audit = compared.structuredContent?.audit as {
+    screens: { reference: Record<string, unknown> }[]
+  }
+  assert.equal(audit.screens[0].reference.id, 'ref-2')
+  assert.equal(audit.screens[0].reference.palette_overlap_percent, 100)
+  assert.deepEqual(audit.screens[0].reference.tone_delta_points, { light: 0, dark: 0 })
+  assert.ok(!('edge_share' in audit.screens[0].reference))
+  assert.equal(reads, before + 1)
+  delete refs[2].purpose
+  assert.ok((await compareRender('ref-1', 'ref-1')).isError) // unavailable image
   refs[2].note = 'A new note'
   assert.equal((await call(report, 'report_reference_usage')).isError, true)
   settings.assignments.push({ project, directionId: 'master' })
