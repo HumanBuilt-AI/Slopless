@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   LibraryBig,
+  BookOpenText,
   Compass,
   Layers,
   CirclePlay,
@@ -35,6 +36,7 @@ import {
 import { purposeLines, type Reference } from '@/lib/model'
 import { DirectionFlow, Directions, ProjectDirection } from './directions'
 import { ProjectFolders } from './project-folders'
+import { GetStarted } from './get-started'
 import { Discover } from './discover'
 import { currentSettings, resolveDirection, type Direction, type Settings } from '@/lib/directions'
 import { guidelines } from '@/lib/brief'
@@ -55,7 +57,7 @@ const titles = {
   settings: 'Workspace',
   menu: 'Navigation',
 }
-type View = 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
+type View = 'guide' | 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
 
 // Keep portrait and landscape shots in the same row without cutting off their edges.
 // Limit extreme aspect ratios so long pages and wide banners remain easy to open.
@@ -286,17 +288,19 @@ function Workspace({ user }: { user: string }) {
       />
     )
   const title =
-    view === 'directions'
-      ? 'Directions'
-      : view === 'discover'
-        ? 'Discover'
-        : view === 'project'
-          ? project
-          : view === 'starred'
-            ? 'Starred'
-            : view === 'rules'
-              ? 'Design rules'
-              : 'All references'
+    view === 'guide'
+      ? 'Get started'
+      : view === 'directions'
+        ? 'Directions'
+        : view === 'discover'
+          ? 'Discover'
+          : view === 'project'
+            ? project
+            : view === 'starred'
+              ? 'Starred'
+              : view === 'rules'
+                ? 'Design rules'
+                : 'All references'
   const folders = view === 'all' && projects.length > 1 && !query.trim()
   const refs = references.filter((r) =>
     view === 'starred' ? r.starred : view === 'project' ? r.project === project : true,
@@ -410,6 +414,14 @@ function Workspace({ user }: { user: string }) {
           Create a project
         </button>
       )}
+      <button
+        className="guide-link"
+        aria-current={view === 'guide' ? 'page' : undefined}
+        onClick={() => go('guide')}
+      >
+        <BookOpenText />
+        Get started
+      </button>
       <div className="lower">
         <button onClick={() => begin(true)}>
           <CirclePlay />
@@ -577,7 +589,9 @@ function Workspace({ user }: { user: string }) {
             }}
           />
         )}
-        {view === 'directions' ? (
+        {view === 'guide' ? (
+          <GetStarted directions={() => go('directions')} connect={() => open('connect')} />
+        ) : view === 'directions' ? (
           <Directions
             library={lib}
             edit={(d) => begin(false, d)}

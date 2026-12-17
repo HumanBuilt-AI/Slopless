@@ -1,3 +1,4 @@
+import { preferences } from '@/lib/preferences'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ClipboardPaste, Info, LoaderCircle, Plus, Search, X } from 'lucide-react'
 import type { Reference } from '@/lib/model'
@@ -7,7 +8,7 @@ import { starters } from '@/lib/directions'
 import { ActionButton, Modal } from './shared'
 
 const designs = starters.map((r) => ({
-  tags: r.tags,
+  reference: r,
   title: r.title,
   image: '/examples/' + r.example + '.jpg',
   author: r.tags.join(' · '),
@@ -69,7 +70,7 @@ function SearchInfo({ source }: { source: Source }) {
   const [open, setOpen] = useState(false)
   const text =
     source === 'For You'
-      ? 'Sample designs with tags matching your starred references appear first. Filter by title or tag.'
+      ? 'We match tags and look for visual patterns shared by a majority of your stars (at least two). Unstar a reference to remove its influence.'
       : source === 'Art Institute'
         ? 'Search public-domain artwork at the Art Institute of Chicago. Your search goes to the museum.'
         : (source === 'Google Images'
@@ -132,7 +133,8 @@ export function Discover({ add, references }: { add: Add; references: Reference[
       update({ term, error: message(error) })
     }
   }
-  const results = local ? rankedDesigns(references, term) : search?.items
+  const profile = local ? preferences(references) : null
+  const results = profile ? rankedDesigns(profile, term) : search?.items
   return (
     <div className="discover">
       <SourceBar source={source} select={select} />
@@ -170,6 +172,7 @@ export function Discover({ add, references }: { add: Add; references: Reference[
           results?.length === 0 && <p role="status">No matches. Try a broader search.</p>
         )}
         {web && <Capture term={term} add={add} compact={!!results?.length} />}
+        {profile?.summary && <p className="helper">Recurring in your stars · {profile.summary}</p>}
         {results && (
           <div className="collection gallery">
             {results.map((item) => (
@@ -182,12 +185,8 @@ export function Discover({ add, references }: { add: Add; references: Reference[
   )
 }
 
-function rankedDesigns(references: Reference[], term: string) {
-  const tags = new Set(
-    references.filter((r) => r.starred).flatMap((r) => r.tags.map((tag) => tag.toLowerCase())),
-  )
-  const score = (item: (typeof designs)[number]) =>
-    item.tags.filter((tag) => tags.has(tag.toLowerCase())).length
+function rankedDesigns(profile: ReturnType<typeof preferences>, term: string) {
+  const score = (item: (typeof designs)[number]) => profile.score(item.reference)
   return designs
     .filter((item) => (item.title + ' ' + item.author).toLowerCase().includes(term.toLowerCase()))
     .sort((a, b) => score(b) - score(a))

@@ -1174,3 +1174,62 @@ details pre {
     text-transform: lowercase;
   }
 }
+
+nav .guide-link {
+  margin-top: 18px;
+}
+.guide {
+  max-width: 740px;
+  padding-bottom: 64px;
+}
+.guide > p {
+  max-width: 60ch;
+  font-size: 19px;
+  margin: 22px 0 32px;
+}
+.guide p {
+  line-height: 1.55;
+  color: var(--muted);
+}
+.guide strong {
+  color: var(--ink);
+}
+.guide section {
+  border-top: 1px solid var(--line);
+  padding-block: 26px;
+  gap: 15px;
+}
+.guide section > button {
+  justify-self: start;
+}
+.guide [role='group'] {
+  display: flex;
+  gap: 6px;
+}
+.guide button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.guide-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+.snippet {
+  background: var(--pearl);
+  border-radius: 14px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  flex-wrap: wrap;
+}
+.snippet code {
+  flex: 1 1 300px;
+  min-width: 0;
+  padding: 5px;
+  background: none;
+  text-align: left;
+}
+.snippet button {
+  margin-left: auto;
+}
