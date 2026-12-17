@@ -151,6 +151,7 @@ test('MCP preserves handoff, attachment numbering, full detail and attribution a
     .toBuffer()
   let reads = 0
   const store = {
+    kind: 'local',
     list: async () => ({ projects: [project], references: refs }),
     settings: async () => settings,
     image: async (r: Reference) => {
@@ -170,8 +171,10 @@ test('MCP preserves handoff, attachment numbering, full detail and attribution a
   })
   const call = async (args: Record<string, unknown>, name = 'get_design_brief') =>
     CallToolResultSchema.parse(await client.callTool({ name, arguments: args }))
-  const copied = (brief: ReturnType<typeof makeBrief>) =>
-    JSON.parse(brief.prompt.slice(brief.prompt.indexOf('{'), brief.prompt.lastIndexOf('}') + 1))
+  const copied = (brief: ReturnType<typeof makeBrief>) => {
+    const prompt = brief.prompt('local')
+    return JSON.parse(prompt.slice(prompt.indexOf('{'), prompt.lastIndexOf('}') + 1))
+  }
   refs[0].purpose = {
     focus: ['Color'],
     borrow: 'Orange accent',
@@ -179,6 +182,7 @@ test('MCP preserves handoff, attachment numbering, full detail and attribution a
     inspirationOnly: true,
   }
   const args = copied(makeBrief(refs, project, task, settings))
+  assert.equal(args.expected_library, 'local')
   assert.equal(args.task, task)
   assert.equal(args.direction, undefined)
   const plain = await call({ ...args, include_images: false })
@@ -188,6 +192,7 @@ test('MCP preserves handoff, attachment numbering, full detail and attribution a
   assert.equal(reads, 4)
   assert.equal(result.content.length, 4)
   const data = result.structuredContent!
+  assert.equal(data.library, 'local')
   assert.equal(data.brief_id, plain.structuredContent?.brief_id)
   assert.equal(data.direction_origin, 'Workspace default')
   assert.equal(data.medium, 'Instagram ad')
@@ -258,4 +263,64 @@ test('purpose is separate from observations and avoided traits cannot promote a 
   assert.match(brief.text, /Focus — Layout/)
   assert.deepEqual(makeBrief(refs, project, 'Neon').matches, [])
   assert.match(makeBrief(refs, project, 'Neon').text, /Avoid — Neon/)
+})
+
+test('copied briefs and reports reject the wrong library before any project lookup', async (t) => {
+  const refs = samples()
+  const brief = makeBrief(refs, project, task)
+  const clients = new Map<string, Client>()
+  let lookups = 0
+  for (const kind of ['local', 'hosted'] as const) {
+    const store = {
+      kind,
+      list: async () => {
+        lookups++
+        return { projects: [project], references: refs }
+      },
+      settings: async () => null,
+    } as Store
+    const server = createSloplessServer(store, 'https://example.test')
+    const client = new Client({ name: kind, version: '1' })
+    const [left, right] = InMemoryTransport.createLinkedPair()
+    await server.connect(left)
+    await client.connect(right)
+    clients.set(kind, client)
+    t.after(async () => {
+      await client.close()
+      await server.close()
+    })
+  }
+
+  for (const target of ['hosted', 'local'] as const) {
+    const prompt = brief.prompt(target)
+    const args = JSON.parse(prompt.slice(prompt.indexOf('{'), prompt.lastIndexOf('}') + 1))
+    assert.equal(args.expected_library, target)
+    assert.deepEqual(args.expected_selection, brief.expected_selection)
+    const correct = clients.get(target)!
+    const wrong = clients.get(target === 'local' ? 'hosted' : 'local')!
+    const result = CallToolResultSchema.parse(
+      await correct.callTool({
+        name: 'get_design_brief',
+        arguments: { ...args, include_images: false },
+      }),
+    )
+    assert.equal(result.structuredContent?.library, target)
+    const report = { ...args, brief_id: result.structuredContent?.brief_id, used: [] }
+    assert.ok(
+      !(await correct.callTool({ name: 'report_reference_usage', arguments: report })).isError,
+    )
+    const before = lookups
+    for (const [name, input] of [
+      ['get_design_brief', args],
+      ['report_reference_usage', report],
+    ] as const) {
+      const rejected = await wrong.callTool({ name, arguments: input })
+      assert.equal(rejected.isError, true)
+      assert.match(
+        JSON.stringify(rejected.content),
+        target === 'hosted' ? /slopless_cloud/ : /slopless_http/,
+      )
+    }
+    assert.equal(lookups, before)
+  }
 })

@@ -4,7 +4,7 @@ import { type Invite, type Reference, cleanTags, aspects, purposeLines } from '@
 import { resolveDirection } from '@/lib/directions'
 import { makeBrief } from '@/lib/brief'
 import { referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
-import { api, type State } from './client'
+import { api, mcpLibrary, type State } from './client'
 import { ActionButton, Artwork, ProjectSelect, useAction, CopyButton } from './shared'
 
 type Draft = Invite & { token?: string; file?: File }
@@ -609,7 +609,7 @@ export function Brief({
           <h3>
             {brief.direction.name} · {brief.origin}
           </h3>
-          <CopyButton value={brief.prompt} label="Copy prompt" />
+          <CopyButton value={brief.prompt(mcpLibrary)} label="Copy prompt" />
         </div>
         {brief.direction.prefer && <p>{brief.direction.prefer}</p>}
         {brief.direction.avoid && <p>Avoid — {brief.direction.avoid}</p>}
@@ -728,7 +728,7 @@ export function Brief({
         </p>
         <details>
           <summary>View prompt</summary>
-          <code className="block">{brief.prompt}</code>
+          <code className="block">{brief.prompt(mcpLibrary)}</code>
         </details>
       </div>
     )

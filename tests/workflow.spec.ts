@@ -592,8 +592,10 @@ test('project previews, deliberate selections and the MCP handoff agree', async 
   await button('Copy prompt').click()
   await expect(button('Copied')).toBeVisible()
   const prompt = await page.evaluate(() => navigator.clipboard.readText())
+  expect(prompt).toContain('local Slopless')
   const args = JSON.parse(prompt.slice(prompt.indexOf('{'), prompt.lastIndexOf('}') + 1))
   expect(args).toMatchObject({
+    expected_library: 'local',
     task,
     project: 'Studio site',
     reference_ids: ['example-offset', 'example-forma'],

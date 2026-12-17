@@ -47,6 +47,7 @@ export function localStore(
   if (token !== undefined && (!token || digest(token) !== hasKey()))
     throw new Problem(401, 'Connect an MCP key in Slopless.')
   return {
+    kind: 'local',
     async list(): Promise<Library> {
       return {
         projects: db

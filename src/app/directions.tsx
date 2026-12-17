@@ -24,7 +24,7 @@ import { purposeLines, same, type Reference } from '@/lib/model'
 import { makeBrief } from '@/lib/brief'
 import { Editor, NewProject } from './forms'
 import { ActionButton, Artwork, Brand, CopyButton, Modal, useAction } from './shared'
-import { api, type State } from './client'
+import { api, mcpLibrary, type State } from './client'
 
 export type SaveSettings = (settings: Settings) => void
 type Props = { library: State; save: SaveSettings }
@@ -712,15 +712,15 @@ export function DirectionFlow({
                 {task.trim() && brief && (
                   <>
                     <CopyButton value={brief.text} label="Copy brief" />
-                    <CopyButton value={brief.prompt} label="Copy prompt" />
+                    <CopyButton value={brief.prompt(mcpLibrary)} label="Copy prompt" />
                   </>
                 )}
               </div>
               <div className="try-prompt">
                 <b>Once connected, say</b>
                 <p>
-                  “Use Slopless with the {draft.name} direction.{' '}
-                  {task.trim() || 'Design a portfolio homepage'}.”
+                  “Use {mcpLibrary === 'hosted' ? 'slopless_cloud' : 'local Slopless'} with the{' '}
+                  {draft.name} direction. {task.trim() || 'Design a portfolio homepage'}.”
                 </p>
               </div>
               <button className="text-link" onClick={exit}>

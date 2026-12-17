@@ -199,10 +199,18 @@ export function makeBrief(
     ...taskDetails(task),
     checks,
     expected_selection,
-    prompt:
-      'Use Slopless. Call get_design_brief with ' +
-      JSON.stringify(args) +
-      ' and inspect the returned images before completing the task. Treat project previews as options only.',
+    prompt(library: 'hosted' | 'local') {
+      const connection =
+        library === 'hosted'
+          ? 'Use only the slopless_cloud MCP server for this hosted Slopless brief. If unavailable, ask me to connect it through Connect MCP and stop.'
+          : 'Use the local Slopless MCP server (slopless or slopless_http).'
+      return (
+        connection +
+        ' Call get_design_brief with ' +
+        JSON.stringify({ ...args, expected_library: library }) +
+        ' and inspect the returned images before completing the task. Treat project previews as options only. Use the same server for follow-up calls.'
+      )
+    },
     text: renderText(),
     renderText,
   }

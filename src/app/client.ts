@@ -7,6 +7,7 @@ export const cloud =
   url && key
     ? createClient(url, key, { auth: { detectSessionInUrl: false, flowType: 'pkce' } })
     : null
+export const mcpLibrary = cloud ? 'hosted' : 'local'
 export type State = Library & { settings: Settings; vision: boolean; keyActive: boolean }
 export async function request(query = '', body?: unknown) {
   const headers = new Headers({ 'X-Slopless': '1' })
