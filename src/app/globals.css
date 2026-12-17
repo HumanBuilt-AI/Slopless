@@ -734,6 +734,47 @@ textarea::placeholder {
 .edit-project:hover {
   background: var(--hover);
 }
+.delete-options {
+  min-width: 0;
+}
+.delete-options legend {
+  margin-bottom: 10px;
+}
+.delete-options > div {
+  border-radius: 14px;
+  padding: 12px;
+}
+.delete-options > div:has(:checked) {
+  background: var(--tint);
+  box-shadow: var(--edge);
+}
+.stack .delete-options label {
+  flex-direction: row;
+  gap: 12px;
+  cursor: pointer;
+}
+.delete-options label:has(:disabled) {
+  opacity: 0.65;
+  cursor: default;
+}
+.stack .delete-options input[type='radio'] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin-top: 2px;
+  accent-color: white;
+  padding: 0;
+}
+.delete-options small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 13px;
+  margin-top: 2px;
+}
+.delete-options select {
+  margin-top: 10px;
+}
 .project-buttons {
   display: flex;
   flex-wrap: wrap;

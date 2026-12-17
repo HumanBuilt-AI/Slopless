@@ -74,6 +74,10 @@ export class Problem extends Error {
     super(message)
   }
 }
+export function unfiledProject(projects: string[], source: string) {
+  const name = same(source, 'Unfiled') ? 'Unfiled 2' : 'Unfiled'
+  return projects.find((p) => same(p, name)) ?? name
+}
 export function requireProject(names: string[], name: string) {
   const found = names.find((x) => same(x, name))
   if (!found) throw new Problem(404, 'Project not found. Choose a project from your library.')

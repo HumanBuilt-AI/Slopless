@@ -6,7 +6,15 @@ import { z } from 'zod'
 import { access, failure } from '@/lib/server'
 import { ticket } from '@/lib/store'
 import { describe } from '@/lib/images'
-import { fields, projectName, requireProject, same, Problem, type Reference } from '@/lib/model'
+import {
+  fields,
+  projectName,
+  requireProject,
+  same,
+  unfiledProject,
+  Problem,
+  type Reference,
+} from '@/lib/model'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -37,6 +45,7 @@ export async function GET(req: Request) {
         headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' },
       })
     }
+    await store.cleanImages?.().catch(() => console.warn('Project image cleanup pending'))
     return json({
       ...library,
       settings: currentSettings(await store.settings(), library),
@@ -104,16 +113,25 @@ export async function POST(req: Request) {
       const rename = body.action === 'rename-project' ? projectName.parse(body.name) : null
       if (rename && projects.some((p) => p !== project && same(p, rename)))
         throw new Problem(409, 'That project already exists.')
+      const mode = rename ? null : z.enum(['keep', 'move', 'purge', 'empty']).parse(body.mode)
       const moveTo =
-        !rename && body.moveTo ? requireProject(projects, projectName.parse(body.moveTo)) : null
-      if (
-        !rename &&
-        (moveTo === project || (!moveTo && references.some((r) => r.project === project)))
-      )
-        throw new Problem(409, 'Choose another project for the references.')
-      await store.changeProject(project, rename, moveTo)
+        mode === 'keep'
+          ? unfiledProject(projects, project)
+          : mode === 'move'
+            ? requireProject(projects, projectName.parse(body.moveTo))
+            : null
+      if (moveTo === project) throw new Problem(409, 'Choose another project.')
+      const confirmedIds =
+        mode === 'purge' ? z.array(z.string().min(1)).min(1).parse(body.confirmedIds) : undefined
+      await store.changeProject(project, rename, moveTo, { keep: mode === 'keep', confirmedIds })
+      const cleanupPending =
+        confirmedIds && store.cleanImages ? await store.cleanImages().catch(() => true) : false
       const library = await store.list()
-      return json({ ...library, settings: currentSettings(await store.settings(), library) })
+      return json({
+        ...library,
+        cleanupPending,
+        settings: currentSettings(await store.settings(), library),
+      })
     }
     if (body.action === 'project') {
       const name = projectName.parse(body.name)

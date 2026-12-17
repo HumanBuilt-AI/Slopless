@@ -82,3 +82,23 @@ do $$begin
  delete from storage.objects;
  assert found;
 end$$;
+
+do $$declare ref_id uuid := gen_random_uuid();
+begin
+ insert into public.slo_refs(id,project,meta) values(ref_id,'Archive','{}');
+ perform public.slo_change_project('Archive',null,'Unfiled',true);
+ assert (select project from public.slo_refs)='Unfiled';
+ begin
+   perform public.slo_change_project('Unfiled',null,null,false,array[gen_random_uuid()]);
+   raise exception 'stale confirmation accepted' using errcode='22000';
+ exception when raise_exception then null;
+ end;
+ assert exists (select 1 from public.slo_refs where id=ref_id);
+ perform public.slo_change_project('Unfiled',null,null,false,array[ref_id]);
+ assert not exists(select 1 from public.slo_refs);
+ assert exists(select 1 from public.slo_pending_images where id=ref_id);
+end$$;
+set test.uid='20000000-0000-0000-0000-000000000002';
+do $$begin
+ assert not exists(select 1 from public.slo_pending_images);
+end$$;

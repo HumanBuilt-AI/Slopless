@@ -218,3 +218,23 @@ test('project changes preserve direction and upload links on rename and move ref
     rmSync(folder, { recursive: true, force: true })
   }
 })
+
+test('Unfiled is created on demand and a stale confirmation cannot erase new references', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'slo-unfiled-'))
+  try {
+    const db = localStore(folder)
+    const ids = (await db.list()).references.map((r) => r.id)
+    for (const project of (await db.list()).projects)
+      await db.changeProject(project, null, 'Unfiled', { keep: true })
+    assert.deepEqual((await db.list()).projects, ['Unfiled'])
+    await assert.rejects(db.changeProject('Unfiled', null, null, { confirmedIds: ids.slice(1) }))
+    assert.deepEqual(
+      (await db.list()).references.map((r) => r.id),
+      ids,
+    )
+    await db.changeProject('Unfiled', null, null, { confirmedIds: ids })
+    assert.deepEqual(await db.list(), { projects: [], references: [] })
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})

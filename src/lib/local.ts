@@ -84,10 +84,11 @@ export function localStore(
       if (!db.prepare('INSERT OR IGNORE INTO projects VALUES(?)').run(name).changes)
         throw new Problem(409, 'Project already exists.')
     },
-    async changeProject(project, rename, moveTo) {
+    async changeProject(project, rename, moveTo, { keep, confirmedIds } = {}) {
       db.exec('BEGIN IMMEDIATE')
       try {
         const exists = db.prepare('SELECT 1 FROM projects WHERE name=? COLLATE BINARY')
+        if (keep && moveTo) db.prepare('INSERT OR IGNORE INTO projects VALUES(?)').run(moveTo)
         if (!exists.get(project) || (moveTo && (!exists.get(moveTo) || moveTo === project)))
           throw conflict()
         if (rename) {
@@ -100,6 +101,18 @@ export function localStore(
             "UPDATE tickets SET json=json_set(json,'$.project',?) WHERE json_extract(json,'$.project')=?",
           ).run(rename, project)
         } else {
+          if (confirmedIds) {
+            const actual = db
+              .prepare("SELECT id FROM refs WHERE json_extract(meta,'$.project')=?")
+              .all(project)
+            const allowed = new Set(confirmedIds)
+            if (
+              actual.length !== confirmedIds.length ||
+              actual.some((r) => !allowed.has(String(r.id)))
+            )
+              throw new Problem(409, 'References changed. Reload to review them before deleting.')
+            db.prepare("DELETE FROM refs WHERE json_extract(meta,'$.project')=?").run(project)
+          }
           if (
             !moveTo &&
             db.prepare("SELECT 1 FROM refs WHERE json_extract(meta,'$.project')=?").get(project)

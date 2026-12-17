@@ -567,7 +567,7 @@ function Workspace({ user }: { user: string }) {
             project={project}
             save={(settings) => {
               updateSettings(settings)
-              say('Project direction saved')
+              say('Design direction saved')
             }}
           />
         )}
@@ -851,11 +851,17 @@ function Workspace({ user }: { user: string }) {
               project={project}
               library={lib}
               close={close}
-              done={(next, name) => {
+              done={({ cleanupPending, ...next }, name) => {
                 save({ ...lib, ...next })
                 if (name) go('project', name)
                 else go('all')
-                say(name ? 'Project renamed' : 'Project deleted')
+                say(
+                  cleanupPending
+                    ? 'Project deleted. Image cleanup will retry on reload.'
+                    : name
+                      ? 'Project renamed'
+                      : 'Project deleted',
+                )
               }}
             />
           )}

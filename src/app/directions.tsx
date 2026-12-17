@@ -36,9 +36,9 @@ export function ProjectDirection({ library, project, save }: { project: string }
   return (
     <div className="project-choice">
       <label>
-        Direction
+        Design direction
         <select
-          aria-label="Project direction"
+          aria-label="Design direction"
           value={assigned?.directionId ?? ''}
           disabled={pending}
           onChange={(e) => {
@@ -50,7 +50,7 @@ export function ProjectDirection({ library, project, save }: { project: string }
             )
           }}
         >
-          <option value="">Use default · {resolveDirection(s, '').direction.name}</option>
+          <option value="">Default · {resolveDirection(s, '').direction.name}</option>
           {s.directions.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
@@ -63,8 +63,8 @@ export function ProjectDirection({ library, project, save }: { project: string }
         {pending
           ? 'Saving…'
           : assigned
-            ? 'Saved for this project'
-            : 'Follows your workspace default'}
+            ? 'Briefs for this project use this direction.'
+            : 'Briefs use your workspace default.'}
       </span>
       {error && <p role="alert">{error}</p>}
     </div>
