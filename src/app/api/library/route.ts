@@ -1,3 +1,4 @@
+import { designFeed, designPreview } from '@/lib/feed'
 import { searchArt, artwork } from '@/lib/discovery'
 import { currentSettings, validateSettings } from '@/lib/directions'
 import { randomUUID } from 'node:crypto'
@@ -19,6 +20,8 @@ export async function GET(req: Request) {
   try {
     const store = await access(req)
     const query = new URL(req.url).searchParams
+    if (query.has('feed')) return json(await designFeed())
+    if (query.has('preview')) return await designPreview(query.get('preview')!)
     if (query.has('artwork'))
       return await artwork(
         z

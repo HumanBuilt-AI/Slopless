@@ -954,3 +954,96 @@ details pre {
     flex-basis: 100%;
   }
 }
+
+.feed-gallery .thumb {
+  aspect-ratio: 8 / 5;
+}
+.discover .feed-controls {
+  flex-wrap: wrap;
+}
+.feed-controls .search {
+  flex: 1 1 240px;
+  max-width: 390px;
+}
+.discover fieldset {
+  min-width: 0;
+}
+.discover fieldset .search {
+  max-width: 100%;
+}
+.feed-direction {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: min(260px, 75%);
+}
+.feed-direction select {
+  width: 100%;
+  appearance: none;
+  background: var(--pearl);
+  backdrop-filter: var(--frost);
+  box-shadow: var(--edge);
+  padding: 0 39px 0 17px;
+  height: 42px;
+  border-radius: 24px;
+  text-overflow: ellipsis;
+  font-size: 14px;
+  font-weight: 540;
+}
+.feed-direction svg.lucide {
+  width: 15px;
+  position: absolute;
+  right: 15px;
+  pointer-events: none;
+}
+.feed-controls > .icon {
+  background: var(--pearl);
+  box-shadow: var(--edge);
+  width: 42px;
+  height: 42px;
+}
+.feed-controls > .icon:hover {
+  background: var(--tint);
+}
+.feed-controls > .icon svg {
+  width: 17px;
+}
+.discover p[role] {
+  margin-bottom: 20px;
+}
+.more-designs {
+  display: flex;
+  justify-content: center;
+  margin-top: 28px;
+}
+@media (max-width: 640px) {
+  .discover .sources {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+  }
+  .discover .sources button {
+    font-size: 13px;
+    line-height: 1.2;
+    flex: 1 1 auto;
+    padding: 9px 8px;
+    min-height: 44px;
+    text-wrap: balance;
+  }
+  .discover .sources button:first-child {
+    white-space: nowrap;
+  }
+  .feed-controls .search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .feed-direction {
+    flex: 1;
+    max-width: none;
+  }
+  .feed-direction select {
+    height: 44px;
+    font-size: 16px;
+  }
+}
