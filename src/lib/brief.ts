@@ -1,3 +1,5 @@
+import { preferences } from './preferences'
+import { referenceScope } from './selection'
 import { initialSettings, resolveDirection, type Settings } from './directions'
 import { purposeLines, type Reference } from './model'
 import { selectReferences, type Selection } from './selection'
@@ -102,6 +104,21 @@ export function makeBrief(
   const { direction, origin } = resolveDirection(settings, project, override)
   const result = selectReferences(refs, project, direction, task, includeAnalysis, selection)
   const { matches, project_candidates: candidates } = result
+  const blocked = new Set(result.exclude_reference_ids)
+  const allowed = new Set(result.reference_ids)
+  const patterns = includeAnalysis
+    ? preferences(
+        referenceScope(refs, project, direction).filter(
+          (r) =>
+            !r.id.startsWith('starter-') &&
+            !blocked.has(r.id) &&
+            (result.reference_mode !== 'only' || allowed.has(r.id)) &&
+            !r.purpose?.inspirationOnly &&
+            !r.purpose?.avoid &&
+            !r.purpose?.focus.length,
+        ),
+      ).summary
+    : ''
   const checks = designChecks(task)
   const expected_selection = {
     direction_id: direction.id,
@@ -137,6 +154,13 @@ export function makeBrief(
         ? [
             'Approved decisions for this direction. Follow the current request if it differs.',
             ...direction.decisions.map((line) => '• ' + JSON.stringify(line)),
+          ]
+        : []),
+      ...(patterns
+        ? [
+            'Recurring in starred references — ' +
+              patterns +
+              '. Optional observations only. Defer to the brand, direction, approved decisions and image notes.',
           ]
         : []),
       ...(matches.length || candidates.length
