@@ -419,6 +419,9 @@ export function DirectionFlow({
                 (library.projects.length ? (
                   <Modal key="upload" title="Add reference" wide close={() => setUpload(false)}>
                     <Editor
+                      onProjectCreated={(name) =>
+                        updateLibrary({ ...library, projects: [...library.projects, name] })
+                      }
                       draft={{ project: library.projects[0], note: '', source: '' }}
                       library={library}
                       close={() => setUpload(false)}

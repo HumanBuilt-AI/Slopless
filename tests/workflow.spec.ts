@@ -28,7 +28,7 @@ test('glass actions and layout controls respect accessibility settings', async (
   await expect(list).toBeFocused()
   const moving = () =>
     page
-      .locator('.collection .thumb')
+      .locator('.collection .folder-stack')
       .first()
       .evaluate((el) => el.getAnimations().some((animation) => animation.id === 'reference-layout'))
   expect(await moving()).toBe(false)
@@ -59,6 +59,79 @@ test('glass actions and layout controls respect accessibility settings', async (
   expect(await edge()).toBe('none')
 })
 
+test('All references groups artwork by project and keeps search and stars at image level', async ({
+  page,
+}) => {
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const studio = button('Open Studio site folder')
+  const folders = page.locator('.folder')
+  await expect(folders).toHaveCount(3)
+  await expect(studio).toHaveAccessibleDescription('5 references')
+  await expect(folders.locator('img')).toHaveCount(3)
+  await expect(studio.locator('img')).toHaveAttribute('alt', 'Forma Studio')
+  await expect(button('Open Product UI folder')).toHaveAccessibleDescription('1 reference')
+  await page.getByLabel('Sort references').selectOption('Oldest first')
+  await expect(studio.locator('img')).toHaveAttribute('alt', 'North Office')
+  await page.getByLabel('Sort references').selectOption('Name A–Z')
+  await expect(folders.locator('h3')).toHaveText(['Field journal', 'Product UI', 'Studio site'])
+  await button('List view').click()
+  await expect(page.locator('.list .folder')).toHaveCount(3)
+  await studio.click()
+  await expect(page.getByRole('heading', { name: 'Studio site', exact: true })).toBeVisible()
+  await expect(page.locator('.list .ref')).toHaveCount(5)
+  await expect(button('Open Forma Studio')).toBeVisible()
+  const back = button('Back to all references')
+  await expect(back).toBeFocused()
+  await back.press('Enter')
+  await expect(studio).toBeFocused()
+  await page.getByLabel('Search references').fill('architecture')
+  await expect(folders).toHaveCount(0)
+  await expect(page.locator('.list .ref')).toHaveCount(2)
+  await button('Clear search').click()
+  await expect(folders).toHaveCount(3)
+  await page.getByRole('navigation').getByText('Starred').click()
+  await expect(page.locator('.list .ref')).toHaveCount(3)
+  await expect(button('Open Wildland Journal')).toBeVisible()
+})
+
+test('folder flip previews reset on exit, respect reduced motion and work by keyboard', async ({
+  page,
+}) => {
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.goto('/')
+  const journal = page.getByRole('button', { name: 'Open Field journal folder' })
+  const front = journal.locator('.front img')
+  await journal.hover()
+  await expect(front).toHaveAttribute('alt', 'Tidal Research')
+  await page.mouse.move(0, 0)
+  await expect(front).toHaveAttribute('alt', 'Wildland Journal')
+  await expect(journal.locator('img')).toHaveCount(1)
+  await journal.hover()
+  await expect(front).toHaveAttribute('alt', 'Tidal Research')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(front).toHaveAttribute('alt', 'Wildland Journal')
+  await page.mouse.move(0, 0)
+  await journal.hover()
+  await expect(journal.locator('img')).toHaveCount(1)
+  await expect(journal.locator('[data-turn]')).toHaveCount(0)
+  await page.mouse.move(0, 0)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.getByRole('button', { name: 'Open Studio site folder' }).focus()
+  await page.keyboard.press('Tab')
+  await expect(journal).toBeFocused()
+  await expect(front).toHaveAttribute('alt', 'Tidal Research')
+  await expect(front).toHaveAttribute('alt', 'Terrain Magazine')
+  await expect(front).toHaveAttribute('alt', 'Wildland Journal')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Open Wildland Journal' })).toBeVisible()
+})
+
 test('portrait references keep their framing and align with adjacent previews', async ({
   page,
 }) => {
@@ -70,6 +143,7 @@ test('portrait references keep their framing and align with adjacent previews', 
   ]
   const references = sizes.map(([width, height], index) => ({
     ...library.references[index],
+    project: 'Studio site',
     width,
     height,
   }))
@@ -79,6 +153,7 @@ test('portrait references keep their framing and align with adjacent previews', 
     }),
   )
   await page.goto('/')
+  await page.getByRole('button', { name: 'Open Studio site folder' }).click()
   const thumbs = page.locator('.library-grid .thumb')
   await expect(thumbs).toHaveCount(3)
   for (const width of [390, 1440]) {
@@ -106,7 +181,7 @@ test('Save, reload, search, star, edit, preview brief, delete', async ({ page })
   await page.goto('/')
   await page.getByText('Skip to library').click()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  await expect(button('Open Forma Studio')).toBeVisible()
+  await expect(button('Open Studio site folder')).toBeVisible()
   await page.screenshot({ path: 'test-results/library.jpg', quality: 90 })
   await button('Hide sidebar').click()
   await expect(page.getByRole('navigation')).toBeHidden()
@@ -146,6 +221,7 @@ test('Save, reload, search, star, edit, preview brief, delete', async ({ page })
   await button('Star Wildflowers').click()
   await expect(button('Unstar Wildflowers')).toBeVisible()
   await page.reload()
+  await expect(button('Open Garden folder')).toHaveAccessibleDescription('1 reference')
   await page.getByLabel('Search references').fill('botanical')
   await expect(page.locator('.ref')).toHaveCount(1)
   await button('List view').click()
@@ -318,7 +394,7 @@ test('phone navigation, layout and sample details', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await page.getByText('Skip to library').click()
-  await expect(page.getByRole('button', { name: 'Open Forma Studio' })).toBeAttached()
+  await expect(page.getByRole('button', { name: 'Open Studio site folder' })).toBeVisible()
   await expect(
     page.evaluate(() => document.documentElement.scrollWidth),
   ).resolves.toBeLessThanOrEqual(390)
@@ -344,7 +420,8 @@ test('workspace removes only starter content and works with an empty library', a
   await page.getByRole('button', { name: 'Workspace', exact: true }).click()
   await page.getByText('Clear starter examples').click()
   await page.getByRole('button', { name: 'Remove examples' }).click()
-  await expect(page.getByRole('button', { name: 'Open Forma Studio' })).toHaveCount(0)
+  await expect(page.locator('.folder')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Add your first reference' })).toBeVisible()
   await page
     .getByRole('navigation')
     .getByRole('button', { name: /Blank project/ })
@@ -430,7 +507,7 @@ test('first brief, new direction, project assignment, MCP override and replay', 
   await button('Save direction').click()
   await expect(page.locator('.direction-list')).toContainText('Travel')
   await page.screenshot({ path: 'test-results/directions.jpg', quality: 90 })
-  await button('New project').click()
+  await button('Create project from sidebar').click()
   await page.getByLabel('Project name').fill('Project overrides')
   await button('Create project').click()
   await page.getByLabel('Project direction').selectOption({ label: 'Travel' })
@@ -669,4 +746,89 @@ test('switching preview pages keeps chosen IDs and changing projects clears them
   await button('Generate brief').click()
   await expect(dialog).toContainText('No matching references')
   await expect(dialog.locator('img')).toHaveCount(0)
+})
+
+test('a single project stays flat until a second project is created', async ({ page }) => {
+  const library = examples()
+  const projects = ['Studio site']
+  const references = library.references.filter((r) => r.project === projects[0])
+  await page.route('**/api/library', async (route) => {
+    if (route.request().method() === 'POST') {
+      const { name } = route.request().postDataJSON()
+      projects.push(name)
+      return route.fulfill({ json: { name } })
+    }
+    return route.fulfill({
+      json: { projects, references, settings: { ...initialSettings(), revision: 1 } },
+    })
+  })
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await expect(button('Open Forma Studio')).toBeVisible()
+  await expect(page.locator('.folder')).toHaveCount(0)
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    await expect(button('New project')).toBeInViewport()
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+  }
+  await button('Hide sidebar').click()
+  await button('New project').click()
+  await page.getByLabel('Project name').fill('Empty')
+  await button('Create project').click()
+  await button('Back to all references').click()
+  await expect(button('Open Empty folder')).toHaveAccessibleDescription('0 references')
+  await expect(page.locator('.folder')).toHaveCount(2)
+  await button('Open Empty folder').click()
+  await expect(page.getByText('Add your first reference')).toBeVisible()
+})
+
+test('project creation preserves uploads and edits, including cancellation and retries', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const skip = page.getByText('Skip to library')
+  await skip
+    .or(page.getByRole('button', { name: 'New project', exact: true }))
+    .first()
+    .waitFor()
+  if (await skip.isVisible()) await skip.click()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Add reference').click()
+  await page.getByLabel('Choose screenshot').setInputFiles('public/examples/wilder.jpg')
+  const title = page.getByLabel('Title', { exact: true })
+  const note = page.getByLabel('Designer note')
+  await title.fill('Preserved upload')
+  await note.fill('Keep this note')
+  const project = page.getByRole('combobox', { name: 'Project', exact: true })
+  const previous = await project.inputValue()
+  const create = () => project.selectOption({ label: '+ New project…' })
+  await create()
+  const field = page.getByLabel('Project name')
+  await expect(field).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(project).toHaveValue(previous)
+  await create()
+  await field.fill(previous)
+  await button('Create project').click()
+  await expect(page.getByText('That project already exists.')).toBeVisible()
+  await field.fill('New collection')
+  await button('Create project').click()
+  await expect(project).toHaveValue('New collection')
+  await expect(title).toHaveValue('Preserved upload')
+  await expect(note).toHaveValue('Keep this note')
+  await button('Save reference').click()
+  await button('Open Preserved upload').click()
+  await note.fill('Changed note')
+  await create()
+  await field.fill('Moved collection')
+  await field.press('Enter')
+  await expect(project).toHaveValue('Moved collection')
+  await expect(note).toHaveValue('Changed note')
+  await button('Save changes').click()
+  await expect(page.getByText('Changes saved')).toBeVisible()
+  await page.reload()
+  await expect(button('Open New collection folder')).toHaveAccessibleDescription('0 references')
+  await button('Open Moved collection folder').click()
+  await button('Open Preserved upload').click()
+  await expect(note).toHaveValue('Changed note')
 })

@@ -5,22 +5,25 @@ import { resolveDirection } from '@/lib/directions'
 import { makeBrief } from '@/lib/brief'
 import { referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
 import { api, mcpLibrary, type State } from './client'
-import { ActionButton, Artwork, ProjectSelect, useAction, CopyButton } from './shared'
+import { ActionButton, Artwork, Modal, ProjectSelect, useAction, CopyButton } from './shared'
 
 export type Draft = Invite & { token?: string; file?: File; tags?: string[] }
 export function Editor({
+  onProjectCreated,
   item,
   library,
   draft,
   done,
   close,
 }: {
+  onProjectCreated: (name: string) => void
   item?: Reference
   library: State
   draft: Draft
   done: (r: Reference, deleted?: boolean) => void
   close: () => void
 }) {
+  const [creating, setCreating] = useState(false)
   const [focus, setFocus] = useState(item?.purpose?.focus ?? [])
   const [project, choose] = useState(item?.project || draft.project)
   const [file, setFile] = useState(draft.file),
@@ -51,12 +54,12 @@ export function Editor({
   }, [file])
   useEffect(() => {
     function paste(e: ClipboardEvent) {
-      if (e.clipboardData?.files[0]) attach(e.clipboardData.files[0])
+      if (!creating && e.clipboardData?.files[0]) attach(e.clipboardData.files[0])
     }
     window.addEventListener('paste', paste)
     return () => window.removeEventListener('paste', paste)
   })
-  return (
+  const editor = (
     <form
       onSubmit={(e) => {
         e.preventDefault()
@@ -173,6 +176,7 @@ export function Editor({
             projects={library.projects}
             name={project}
             onChange={choose}
+            onCreate={() => setCreating(true)}
             locked={!!draft.token}
           />
           <label>
@@ -349,6 +353,22 @@ export function Editor({
         )}
       </footer>
     </form>
+  )
+  return (
+    <>
+      {editor}
+      {creating && (
+        <Modal title="New project" close={() => setCreating(false)}>
+          <NewProject
+            done={(name) => {
+              onProjectCreated(name)
+              choose(name)
+              setCreating(false)
+            }}
+          />
+        </Modal>
+      )}
+    </>
   )
 }
 
