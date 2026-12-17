@@ -23,8 +23,13 @@ function SourceBar({ source, select }: { source: Source; select: (name: Source) 
     const node = bar.current!
     const active = node.querySelector<HTMLButtonElement>('[aria-pressed=true]')!
     function place() {
-      node.style.setProperty('--left', active.offsetLeft + 'px')
-      node.style.setProperty('--width', active.offsetWidth + 'px')
+      const left = active.offsetLeft
+      const end = left + active.offsetWidth
+      const previous = parseFloat(node.style.getPropertyValue('--left'))
+      // Keep the leading edge ahead of the trailing edge in either direction.
+      if (left !== previous) node.dataset.travel = left > previous ? 'right' : 'left'
+      node.style.setProperty('--left', left + 'px')
+      node.style.setProperty('--end', end + 'px')
       if (
         active.offsetLeft < node.scrollLeft ||
         active.offsetLeft + active.offsetWidth > node.scrollLeft + node.clientWidth
@@ -164,6 +169,7 @@ export function Discover({ add, references }: { add: Add; references: Reference[
         ) : (
           results?.length === 0 && <p role="status">No matches. Try a broader search.</p>
         )}
+        {web && <Capture term={term} add={add} compact={!!results?.length} />}
         {results && (
           <div className="collection gallery">
             {results.map((item) => (
@@ -171,7 +177,6 @@ export function Discover({ add, references }: { add: Add; references: Reference[
             ))}
           </div>
         )}
-        {web && <Capture term={term} add={add} />}
       </section>
     </div>
   )
@@ -217,7 +222,7 @@ function SearchBox({
   )
 }
 
-function Capture({ term, add }: { term: string; add: Add }) {
+function Capture({ term, add, compact }: { term: string; add: Add; compact: boolean }) {
   const [error, fail] = useState('')
   function review(file?: File) {
     if (!file) return fail('Copy an image first, or choose a file.')
@@ -247,32 +252,23 @@ function Capture({ term, add }: { term: string; add: Add }) {
     }
   }
   return (
-    <>
-      <div
-        className="capture"
-        onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => {
-          e.preventDefault()
-          review(e.dataTransfer.files[0])
-        }}
-      >
-        <div>
-          <h3>Save a reference</h3>
-          <p>
-            Paste or drop an image here, or{' '}
-            <button className="text-link" onClick={() => add()}>
-              choose a file
-            </button>
-            .
-          </p>
-        </div>
-        <ActionButton primary={false} onClick={paste}>
-          <ClipboardPaste />
-          Paste image
-        </ActionButton>
+    <section className={compact ? 'capture compact' : 'capture'} aria-label="Save a reference">
+      <div>
+        {!compact && <h3>Save a reference</h3>}
+        <p>
+          {compact ? <span>Drop an image here or </span> : 'Paste or drop an image here, or '}
+          <button className="text-link" onClick={() => add()}>
+            {compact ? 'Choose file' : 'choose a file'}
+          </button>
+          {!compact && '.'}
+        </p>
       </div>
+      <ActionButton primary={false} onClick={paste}>
+        <ClipboardPaste />
+        Paste image
+      </ActionButton>
       {error && <p role="alert">{error}</p>}
-    </>
+    </section>
   )
 }
 

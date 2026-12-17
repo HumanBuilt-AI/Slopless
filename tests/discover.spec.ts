@@ -145,3 +145,89 @@ test('one source bar defaults to Google and ranks local suggestions with reduced
   await expect(page.locator('.discover .caption h3').first()).toHaveText('Wildland Journal')
   expect(await bar.evaluate((el) => getComputedStyle(el, '::before').transitionDuration)).toBe('0s')
 })
+
+test('logo returns to the splash with motion controls and a classic view', async ({ page }) => {
+  await page.getByRole('button', { name: 'Slopless home' }).click()
+  await page.getByRole('button', { name: 'Pause animation' }).click()
+  await expect(page.locator('.reference-stream img').first()).toHaveCSS(
+    'animation-play-state',
+    'paused',
+  )
+  await page.screenshot({ path: 'test-results/transform.jpg' })
+  await page.getByRole('button', { name: 'Play animation' }).click()
+  await page.getByRole('button', { name: 'Skip to library' }).click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.getByRole('button', { name: 'Slopless home' }).click()
+  await expect(page.locator('.reference-stream img').first()).toHaveCSS('animation-name', 'none')
+  await expect(page.getByRole('button', { name: 'Get started' })).toBeInViewport()
+  await page.screenshot({ path: 'test-results/transform-phone.jpg' })
+  await page.goto('/?splash=classic')
+  await expect(page.locator('.fan')).toBeVisible()
+  await expect(page.locator('.reference-stream')).toHaveCount(0)
+})
+
+test('save controls stay above long image results and follow scrolling', async ({ page }) => {
+  await page.route('**/api/library?images', (route) =>
+    route.fulfill({
+      json: Array.from({ length: 24 }, (_, i) => ({
+        image: '?webPreview=' + i,
+        source: 'https://example.org',
+        title: 'Example ' + i,
+        author: 'Example',
+      })),
+    }),
+  )
+  await page.route('**/api/library?webPreview=*', (route) =>
+    route.fulfill({ path: 'public/examples/forma.jpg', contentType: 'image/jpeg' }),
+  )
+  await page.getByLabel('Search inspiration').fill('architecture')
+  await page.getByLabel('Search inspiration').press('Enter')
+  await expect(page.locator('.capture.compact')).toBeVisible()
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 720 })
+    await page.evaluate(() => window.scrollTo(0, 0))
+    const capture = page.getByRole('region', { name: 'Save a reference' })
+    await expect(capture).toBeInViewport()
+    expect((await capture.boundingBox())!.height).toBeLessThan(65)
+    await page.evaluate(() => window.scrollTo(0, 800))
+    await expect(page.getByRole('button', { name: 'Paste image' })).toBeInViewport()
+    await expect(page.getByRole('button', { name: /choose file/i })).toBeInViewport()
+    if (width === 390) await page.screenshot({ path: 'test-results/sticky.jpg' })
+  }
+})
+
+test('source glass stretches both ways and lands on the latest choice', async ({ page }) => {
+  const bar = page.getByRole('group', { name: 'Discover sources' })
+  await page.getByRole('button', { name: 'Mobbin' }).click()
+  await bar.evaluate((node) =>
+    Promise.all(node.getAnimations({ subtree: true }).map((a) => a.finished)),
+  )
+  for (const name of ['For You', 'Mobbin']) {
+    const widths = await bar.evaluate((node, name) => {
+      const pill = () => parseFloat(getComputedStyle(node, '::before').width)
+      const start = pill()
+      const target = node.querySelector<HTMLButtonElement>('button[aria-label="' + name + '"]')!
+      target.click()
+      return new Promise<number[]>((resolve) =>
+        requestAnimationFrame(() => {
+          const animations = node.getAnimations({ subtree: true })
+          for (const animation of animations) {
+            animation.pause()
+            animation.currentTime = 110
+          }
+          const middle = pill()
+          for (const animation of animations) animation.finish()
+          resolve([start, middle, target.offsetWidth, pill()])
+        }),
+      )
+    }, name)
+    expect(widths[1]).toBeGreaterThan(Math.max(widths[0], widths[2]) + 10)
+    expect(widths[3]).toBeCloseTo(widths[2], 0)
+  }
+  for (const name of ['For You', 'Cosmos', 'Google Images'])
+    await page.getByRole('button', { name, exact: true }).click()
+  await expect
+    .poll(() => bar.evaluate((node) => parseFloat(getComputedStyle(node, '::before').left)))
+    .toBe(4)
+})

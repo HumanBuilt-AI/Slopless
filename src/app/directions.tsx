@@ -1,3 +1,4 @@
+import { ReferenceTransform } from './reference-transform'
 import { useEffect, useState } from 'react'
 import {
   ArrowRight,
@@ -345,7 +346,20 @@ export function DirectionFlow({
   return (
     <div className={'flow ' + step}>
       <div className="flow-header">
-        <Brand />
+        <Brand
+          home={
+            step === 'welcome' || pending
+              ? undefined
+              : () => {
+                  if (final) {
+                    set({ id: crypto.randomUUID(), name: '', prefer: '', avoid: '', picks: [] })
+                    editMemory('')
+                    makeDefault(false)
+                  }
+                  show('welcome')
+                }
+          }
+        />
         {(isChoosing || step === 'refine') && (
           <span>
             Step {isChoosing ? '1' : '2'} of 2 <b>{isChoosing ? 'References' : 'Preferences'}</b>
@@ -359,7 +373,11 @@ export function DirectionFlow({
       <div id="flow-stage" tabIndex={-1}>
         {step === 'welcome' && (
           <div className="intro">
-            <Fan />
+            {new URLSearchParams(window.location.search).get('splash') === 'classic' ? (
+              <Fan />
+            ) : (
+              <ReferenceTransform />
+            )}
             <h1>Show AI what you like.</h1>
             <p>Choose designs you like and tell Slopless why. Preview the brief Codex will use.</p>
             <div className="actions">

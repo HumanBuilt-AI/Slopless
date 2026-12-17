@@ -164,7 +164,13 @@ function Workspace({ user }: { user: string }) {
       save(library)
       fail('')
       const token = new URLSearchParams(location.hash.slice(1)).get('upload')
-      if (!token && !library.settings.revision && !localStorage.getItem(seen))
+      const splash = new URLSearchParams(location.search).get('splash')
+      if (
+        !token &&
+        (splash === 'classic' ||
+          splash === 'transform' ||
+          (!library.settings.revision && !localStorage.getItem(seen)))
+      )
         setFlow({ tour: true })
       if (token) {
         setFlow(undefined)
@@ -451,7 +457,7 @@ function Workspace({ user }: { user: string }) {
       )}
       <aside id="library-sidebar">
         <div className="rail-top">
-          <Brand />
+          <Brand home={() => begin(true)} />
           <button
             className="icon"
             aria-label="Hide sidebar"
@@ -467,7 +473,7 @@ function Workspace({ user }: { user: string }) {
         {navigation}
       </aside>
       <div className="mobile">
-        <Brand />
+        <Brand home={() => begin(true)} />
         <button className="icon" aria-label="Open navigation" onClick={() => open('menu')}>
           <Menu />
         </button>
