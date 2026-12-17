@@ -10,6 +10,7 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "test:e2e": "playwright test",
     "test:auth": "playwright test -c playwright.auth.config.ts",
+    "review:page": "node --import tsx scripts/review-page.ts",
     "mcp:stdio": "node --import tsx src/mcp/stdio.ts",
     "mcp:connect": "node scripts/connect-codex.mjs",
     "mcp:check": "node scripts/check-mcp.mjs"

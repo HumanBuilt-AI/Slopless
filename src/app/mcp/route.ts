@@ -11,7 +11,8 @@ export async function POST(req: Request) {
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
-      maxRequestBodySize: 32768,
+      // Two bounded JPEG/PNG captures plus evidence and a prior snapshot.
+      maxRequestBodySize: 320 * 1024,
     })
     await server.connect(transport)
     try {

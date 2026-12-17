@@ -97,7 +97,7 @@ Try “Use Slopless with my Master direction to design a portfolio homepage.” 
 | --- | --- |
 | `list_library` | No arguments. Returns project names, reference counts, direction names, the default and project assignments without notes or images. |
 | `get_design_brief` | Supply `task` and optional `project` and `direction`. Omit `project` for available names and a direction-only brief. Set `include_images` to false for text only. Set `include_analysis` to false to omit observations and colors. |
-| `review_design` | Supply the same `task`, a render `revision` and `evidence` using the brief’s `review_plan` IDs. Optionally include intentional choices to `preserve` and a `previous` snapshot for a recheck. |
+| `review_design` | Supply the same `task`, a render `revision` and `evidence` using the brief’s `review_plan` IDs. Add `captures` for [measured checks](#advanced-guardrails), `preserve` for design intent and `previous` for a recheck. |
 | `report_reference_usage` | Repeat the task, project, direction, selection, page and analysis settings from the brief. Pass its `brief_id` and a `used` array of reference IDs and influences. Returns the agent’s account of what shaped the design. |
 | `add_reference` | Supply `project` and optional `note` and `source_url`. The designer completes the upload using a 15-minute single-use link. |
 
@@ -159,7 +159,46 @@ For example, a partial call to `review_design` might include the following obser
 }
 ```
 
-After an authorized change, pass the returned `snapshot` as `previous` with a different revision and fresh evidence. Only an explicit `pass` with an observation clears an open finding. Missing or unavailable checks prevent a `checked` result. The server checks coverage of agent reports, cannot verify their truth and stores no reviews. Leave private content out of observations.
+After an authorized change, pass the returned `snapshot` as `previous` with the same task, a new revision and fresh evidence. Only an explicit `pass` with an observation clears an agent finding. Missing or unavailable checks prevent a `checked` result. Leave private content out of observations.
+
+### Advanced guardrails
+
+Run this from the Slopless checkout with Node 24, dependencies installed and Chrome available. Point it at your own running local preview with sample data. Change the URL and optional readiness selector to fit the page.
+
+```sh
+npm run --silent review:page -- http://127.0.0.1:3000/ --task "Review the pricing page" --ready h1
+```
+
+The command opens fresh Chrome contexts at 1440 × 900 and 390 × 844, takes viewport screenshots and measures the main content, including content below the fold. It uses the local stdio MCP server. The page can load its usual network resources. Use `TEST_BROWSER=chromium` for an installed Playwright Chromium. Add `--strict` to require a decision on every suggestion.
+
+Read `audit.findings` for each affected width, observation, source and proposed fix. A browser reading can flag a centered badge hero with two actions, repeated three-column grids, icon cards, competing effects, identical heading levels, repeated stock phrases, continuous animation or horizontal overflow. Pixel checks identify nearly blank renders and large areas of blue and violet. These are prompts for design review. They cannot determine who made a design or whether a style is appropriate.
+
+- **Balanced** is the default. Strong patterns such as six repeated icon cards become issues. Weaker signals stay suggestions. Using a particular font or a frosted control alone raises no issue.
+- **Intentional choices** can be recorded by rule with the designer's reason. They stay visible in the report and carry forward on rechecks. Blank captures, overflow and placeholder copy cannot be waived. The server cannot verify approvals.
+- **Measured results** appear under `audit.status`. The overall status stays `incomplete` without all manual evidence, even when the measured checks find nothing. The CLI exits with 1 for open issues, 2 for command errors and 0 otherwise. A review never edits the page.
+
+Use `--input review.json` for additional `review_design` arguments. For example, a team that approved recurring grid layouts for plan comparison could use the following file.
+
+```json
+{
+  "task": "Review the pricing page",
+  "revision": "pricing-2",
+  "strictness": "strict",
+  "intentional": [{ "rule": "rhythm", "reason": "Keep plan features aligned across tiers." }],
+  "evidence": []
+}
+```
+
+The CLI supplies the captures. Fill `evidence` using only the IDs in the brief's `review_plan`. The separate `guardrails` keys name style rules. For a recheck, copy the last result's complete `snapshot` into `previous`, update the revision and collect fresh observations. Keep the widths, browser measurement coverage, strictness and any comparison unchanged. A manual pass cannot clear measured issues. Check `audit.removed` for signals that disappeared and `audit.findings` for those still visible, including accepted choices.
+
+**Reference comparison.** To compare against one of the current brief's `matches`, add `compare` to the input. Repeat the project, direction, selection, paging and analysis arguments used for that brief, plus its `brief_id` and the chosen image's `id`. The task stays at the top level. Use a brief from the same library. Stale briefs, previews outside the focused selection, disabled analysis and inspiration-only images are rejected. Check the designer's Borrow and Avoid notes before interpreting the numbers.
+
+- A color comparison returns approximate swatches, palette overlap across quantized RGB bins and changes in light and dark area.
+- A layout or spacing comparison reports the share of edge contrast in the left, center and right thirds. Deltas are capture minus reference in percentage points. With no focus specified, both comparisons are available. Different crops or aspect ratios can change these values. Matching a reference more closely is never a pass condition.
+
+**Capture handling.** Direct MCP clients may supply one or two `captures`, each with original CSS `width`, a raw base64 `screenshot` and optional `measurements` from [the browser helper](scripts/capture.ts). Use PNG or JPEG up to 96 KiB per image, at least 48 pixels per side and at most 12 megapixels. The HTTP request limit is 320 KiB. Pixel-only captures cannot check CSS, copy or interactions. Omitting captures entirely keeps the agent-only workflow.
+
+Only submit authorized, non-sensitive pages. A capture may contain private pixels and up to 20 excerpts from headings and paragraphs. The MCP server analyzes submitted pixels with Sharp, evaluates supplied measurements and never opens a URL or file from the capture. It cannot authenticate how the client captured the page. This review stores no screenshots or reports and invokes no external model. Hosted MCP sends the inputs to your Slopless server. Your client may retain tool inputs and output.
 
 ## Image analysis
 

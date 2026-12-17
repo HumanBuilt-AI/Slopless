@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { designChecks, guidelines } from '../lib/brief'
+import { auditState, instructions } from './guardrails'
 
 const baseline = [
   {
@@ -35,6 +36,8 @@ export function reviewPlan(task: string) {
 }
 
 export const reviewInstructions =
+  instructions +
+  ' ' +
   'Inspect the rendered result when possible. Preserve deliberate choices and the user’s requirements. ' +
   'Report concrete observations against each ID with review_design. Mark unavailable checks honestly. ' +
   'Only fix issues within the requested scope. After a change inspect again with a new revision and the prior snapshot.'
@@ -53,6 +56,7 @@ const snapshot = z.strictObject({
   revision,
   open: z.array(finding).max(8),
   preserve: choices,
+  audit: auditState.optional(),
 })
 export const reviewInput = {
   task: task.describe('Use the same task as get_design_brief.'),
@@ -76,7 +80,12 @@ export const reviewInput = {
     .describe('Pass the previous result snapshot unchanged to recheck a new revision.'),
 }
 
-export function reviewDesign(input: z.infer<z.ZodObject<typeof reviewInput>>) {
+export function reviewDesign(
+  input: z.infer<z.ZodObject<typeof reviewInput>>,
+  audit?: z.infer<typeof auditState>,
+) {
+  if (input.previous?.audit && !audit)
+    throw Error('Recheck the measured renders before resolving issues.')
   const { task, revision, evidence, previous, preserve = previous?.preserve ?? [] } = input
   if (previous && (previous.task !== task || previous.revision === revision))
     throw Error('Recheck the same task on a different revision with fresh observations.')
@@ -98,12 +107,19 @@ export function reviewDesign(input: z.infer<z.ZodObject<typeof reviewInput>>) {
     if (row.status === 'pass' && open.delete(row.id)) resolved.push(row.id)
   }
   return {
-    source: 'Agent observations. Slopless did not inspect the render independently.',
-    status: open.size ? 'issues' : missing.length || unavailable.length ? 'incomplete' : 'checked',
+    source: audit
+      ? 'Agent observations plus Slopless pixel analysis and any supplied browser measurements. Capture provenance is unverified.'
+      : 'Agent observations only. No measured checks were run.',
+    status:
+      open.size || audit?.open.length
+        ? 'issues'
+        : missing.length || unavailable.length
+          ? 'incomplete'
+          : 'checked',
     passed: evidence.filter((r) => r.status === 'pass').map((r) => r.id),
     missing,
     unavailable,
     resolved,
-    snapshot: { task, revision, preserve, open: [...open.values()] },
+    snapshot: { task, revision, preserve, open: [...open.values()], ...(audit && { audit }) },
   }
 }
