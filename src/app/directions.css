@@ -958,7 +958,39 @@ details pre {
 .feed-gallery .thumb {
   aspect-ratio: 8 / 5;
 }
+.gallery-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 18px;
+}
+.gallery-filters button {
+  padding: 8px 14px;
+  border-radius: 22px;
+  font-size: 14px;
+  font-weight: 540;
+  color: var(--muted);
+}
+.gallery-filters button:hover {
+  background: var(--tint);
+}
+.gallery-filters button[aria-pressed='true'] {
+  background: var(--pearl);
+  color: inherit;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+@media (max-width: 640px) {
+  .gallery-filters {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .gallery-filters button {
+    padding: 0 4px;
+    min-height: 44px;
+  }
+}
 .discover .feed-controls {
+  margin-top: 12px;
   flex-wrap: wrap;
 }
 .feed-controls .search {

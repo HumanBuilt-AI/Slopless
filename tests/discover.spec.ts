@@ -23,7 +23,13 @@ test('For you ranks locally, lets me change directions, and prepares an attribut
     author: 'Siteinspire',
     published: 1000 - i,
   }))
-  const latest = { ...items[3], title: 'Latest', published: 9000, source: items[3].source + '-new' }
+  const latest = {
+    ...items[3],
+    title: 'Latest',
+    author: 'One Page Love',
+    published: 9000,
+    source: items[3].source + '-new',
+  }
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const posts: string[] = []
   let loads = 0
@@ -65,9 +71,23 @@ test('For you ranks locally, lets me change directions, and prepares an attribut
   expect(posts).toEqual([])
   expect(loads).toBe(1)
   await button('Clear search').click()
+  await button('One Page Love').click()
+  await expect(first).toHaveText('Latest')
+  await expect(page.locator('.feed-gallery article')).toHaveCount(1)
+  await page.getByLabel('Search inspiration').fill('Forma')
+  await expect(page.getByText(/No matches/)).toBeVisible()
+  await button('Siteinspire').click()
+  await expect(first).toHaveText('Forma Studio')
+  await button('Clear search').click()
+  await button('All sites').click()
+  await expect(page.locator('.feed-gallery article')).toHaveCount(items.length + 1)
+  expect(loads).toBe(1)
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    for (const gallery of ['One Page Love', 'Awwwards', 'Siteinspire']) {
+      await expect(button(gallery)).toBeInViewport()
+    }
     await expect(button('Art Institute of Chicago')).toBeInViewport()
   }
   await button('Art Institute of Chicago').click()
