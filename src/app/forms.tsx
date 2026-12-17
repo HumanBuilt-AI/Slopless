@@ -1,26 +1,36 @@
 import { useEffect, useRef, useState } from 'react'
 import { Upload, Trash2, ArrowUpRight, ArrowRight, Plus } from 'lucide-react'
-import { type Invite, type Reference, cleanTags, aspects, purposeLines } from '@/lib/model'
+import {
+  type Invite,
+  type Reference,
+  cleanTags,
+  aspects,
+  purposeLines,
+  unfiledProject,
+} from '@/lib/model'
 import { resolveDirection } from '@/lib/directions'
 import { makeBrief } from '@/lib/brief'
 import { referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
 import { api, mcpLibrary, type State } from './client'
-import { ActionButton, Artwork, ProjectSelect, useAction, CopyButton } from './shared'
+import { ActionButton, Artwork, Modal, ProjectSelect, useAction, CopyButton } from './shared'
 
-export type Draft = Invite & { token?: string; file?: File; tags?: string[] }
+export type Draft = Invite & { token?: string; file?: File; showSource?: boolean }
 export function Editor({
+  onProjectCreated,
   item,
   library,
   draft,
   done,
   close,
 }: {
+  onProjectCreated: (name: string) => void
   item?: Reference
   library: State
   draft: Draft
   done: (r: Reference, deleted?: boolean) => void
   close: () => void
 }) {
+  const [creating, setCreating] = useState(false)
   const [focus, setFocus] = useState(item?.purpose?.focus ?? [])
   const [project, choose] = useState(item?.project || draft.project)
   const [file, setFile] = useState(draft.file),
@@ -51,12 +61,12 @@ export function Editor({
   }, [file])
   useEffect(() => {
     function paste(e: ClipboardEvent) {
-      if (e.clipboardData?.files[0]) attach(e.clipboardData.files[0])
+      if (!creating && e.clipboardData?.files[0]) attach(e.clipboardData.files[0])
     }
     window.addEventListener('paste', paste)
     return () => window.removeEventListener('paste', paste)
   })
-  return (
+  const editor = (
     <form
       onSubmit={(e) => {
         e.preventDefault()
@@ -173,6 +183,7 @@ export function Editor({
             projects={library.projects}
             name={project}
             onChange={choose}
+            onCreate={() => setCreating(true)}
             locked={!!draft.token}
           />
           <label>
@@ -244,7 +255,7 @@ export function Editor({
             onInvalid={(event) => {
               event.currentTarget.open = true
             }}
-            open={Boolean(item?.source || item?.tags.length || draft.source)}
+            open={Boolean(item?.source || item?.tags.length || draft.source || draft.showSource)}
           >
             <summary>Tags and source link</summary>
             <div className="stack">
@@ -252,7 +263,7 @@ export function Editor({
                 Tags
                 <input
                   name="tags"
-                  defaultValue={(item?.tags ?? draft.tags)?.join(', ')}
+                  defaultValue={item?.tags?.join(', ')}
                   placeholder="Portfolio, editorial, type"
                 />
               </label>
@@ -348,6 +359,230 @@ export function Editor({
           </>
         )}
       </footer>
+    </form>
+  )
+  return (
+    <>
+      {editor}
+      {creating && (
+        <Modal title="New project" close={() => setCreating(false)}>
+          <NewProject
+            done={(name) => {
+              onProjectCreated(name)
+              choose(name)
+              setCreating(false)
+            }}
+          />
+        </Modal>
+      )}
+    </>
+  )
+}
+
+export function EditProject({
+  project,
+  library,
+  close,
+  done,
+}: {
+  project: string
+  library: State
+  close: () => void
+  done: (
+    next: Pick<State, 'projects' | 'references' | 'settings'> & { cleanupPending?: boolean },
+    name: string | null,
+  ) => void
+}) {
+  const [name, setName] = useState(project)
+  const [deleting, setDeleting] = useState(false)
+  const [moveTo, move] = useState('')
+  const { run, error, pending, clearError } = useAction()
+  const [mode, setMode] = useState<'keep' | 'move' | 'purge'>('keep')
+  const [confirming, confirm] = useState(false)
+  const ids = library.references.filter((r) => r.project === project).map((r) => r.id)
+  const count = ids.length
+  const others = library.projects.filter((p) => p !== project)
+  const unfiled = unfiledProject(library.projects, project)
+  const purge = deleting && count > 0 && mode === 'purge'
+  const label = count === 1 ? '1 reference' : count + ' references'
+  return (
+    <form
+      className="pad stack project-editor"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (purge && !confirming) {
+          confirm(true)
+          return
+        }
+        run(async () => {
+          const next = await api(
+            deleting
+              ? {
+                  action: 'delete-project',
+                  project,
+                  mode: count ? mode : 'empty',
+                  moveTo: mode === 'move' ? moveTo : undefined,
+                  confirmedIds: purge ? ids : undefined,
+                }
+              : { action: 'rename-project', project, name: name.trim() },
+          )
+          done(next, deleting ? null : name.trim())
+        })
+      }}
+    >
+      {deleting ? (
+        <>
+          <h3>
+            {confirming ? 'Permanently delete' : 'Delete'} “{project}”?
+          </h3>
+          {confirming ? (
+            <p role="alert">
+              The project and all its images and notes will be permanently deleted ({label}). This
+              can’t be undone.
+            </p>
+          ) : count ? (
+            <fieldset className="delete-options" disabled={pending}>
+              <legend>
+                {count === 1
+                  ? 'What should happen to this reference?'
+                  : 'What should happen to these ' + label + '?'}
+              </legend>
+              {(['keep', 'move', 'purge'] as const).map((value) => {
+                const title = {
+                  keep: 'Keep references',
+                  move: 'Move references',
+                  purge: 'Delete everything',
+                }[value]
+                const detail = {
+                  keep: 'Save images and notes in ' + unfiled + '.',
+                  move: others.length
+                    ? 'Choose another project.'
+                    : 'Create a second project to move them.',
+                  purge: 'Permanently remove images and notes.',
+                }[value]
+                return (
+                  <div key={value}>
+                    <label>
+                      <input
+                        type="radio"
+                        name="disposition"
+                        aria-label={title}
+                        checked={mode === value}
+                        disabled={value === 'move' && !others.length}
+                        onChange={() => {
+                          clearError()
+                          setMode(value)
+                        }}
+                      />
+                      <span>
+                        {title}
+                        <small>{detail}</small>
+                      </span>
+                    </label>
+                    {value === 'move' && mode === 'move' && (
+                      <select
+                        aria-label={'Move ' + label + ' to'}
+                        required
+                        value={moveTo}
+                        onChange={(e) => move(e.target.value)}
+                      >
+                        <option disabled value="">
+                          Choose a project
+                        </option>
+                        {others.map((p) => (
+                          <option key={p}>{p}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )
+              })}
+            </fieldset>
+          ) : (
+            <p>This project is empty. Deleting it can’t be undone.</p>
+          )}
+          <p className="helper">Pending upload links will expire.</p>
+        </>
+      ) : (
+        <>
+          <label>
+            Project name
+            <input
+              required
+              autoFocus
+              onFocus={(e) => e.target.select()}
+              maxLength={60}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <p className="helper">{label} · Renaming keeps your references and design direction.</p>
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <div className="project-buttons">
+        {deleting ? (
+          <>
+            <button
+              type="button"
+              className="btn"
+              key="back"
+              disabled={pending}
+              onClick={() => {
+                clearError()
+                if (confirming) confirm(false)
+                else {
+                  setDeleting(false)
+                  setMode('keep')
+                  move('')
+                }
+              }}
+            >
+              Back
+            </button>
+            <button
+              key={confirming ? 'confirm' : 'review'}
+              className={confirming || !count ? 'btn primary danger-bg' : 'btn primary'}
+              type="submit"
+              disabled={pending || (!!count && mode === 'move' && !moveTo)}
+            >
+              {confirming
+                ? 'Permanently delete'
+                : purge
+                  ? 'Review deletion'
+                  : !count
+                    ? 'Delete project'
+                    : mode === 'move'
+                      ? 'Move and delete project'
+                      : 'Delete project, keep references'}
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              className="danger"
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                clearError()
+                setDeleting(true)
+              }}
+            >
+              <Trash2 />
+              Delete project
+            </button>
+            <button className="btn" type="button" onClick={close}>
+              Cancel
+            </button>
+            <ActionButton
+              type="submit"
+              disabled={pending || !name.trim() || name.trim() === project}
+            >
+              Save changes
+            </ActionButton>
+          </>
+        )}
+      </div>
     </form>
   )
 }

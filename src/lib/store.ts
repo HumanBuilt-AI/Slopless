@@ -9,6 +9,12 @@ export interface Store {
   list(): Promise<Library>
   settings(): Promise<unknown>
   saveSettings(settings: Settings): Promise<void>
+  changeProject(
+    project: string,
+    rename: string | null,
+    moveTo: string | null,
+    options?: { keep?: boolean; confirmedIds?: string[] },
+  ): Promise<void>
   addProject(name: string): Promise<void>
   create(ref: Reference, bytes: Buffer): Promise<void>
   update(ref: Reference): Promise<void>
@@ -16,6 +22,7 @@ export interface Store {
   image(ref: Reference): Promise<Buffer>
   issue(hash: string, data: Ticket): Promise<void>
   lookup(hash: string, consume: boolean): Promise<Ticket | null>
+  cleanImages?: () => Promise<boolean>
   clearExamples?: () => void
   key?: (change: 'state' | 'create' | 'revoke') => string | boolean
 }

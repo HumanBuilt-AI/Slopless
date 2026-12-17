@@ -40,7 +40,18 @@ export async function cloudStore(
     throw new Problem(401, 'Use a valid Slopless connection.')
   const bucket = db.storage.from('slopless')
   const path = (id: string) => user.id + '/' + id + '.jpg'
+  // The Storage API runs after the database transaction. Retry pending files on the next library load.
+  async function cleanImages() {
+    const { data, error } = await db.from('slo_pending_images').select('id').limit(501)
+    check(error)
+    if (!data?.length) return false
+    const ids = data.slice(0, 500).map((row) => row.id as string)
+    check((await bucket.remove(ids.map(path))).error)
+    check((await db.from('slo_pending_images').delete().in('id', ids)).error)
+    return data.length > ids.length
+  }
   return {
+    cleanImages,
     kind: 'hosted',
     async list() {
       const [projects, refs] = await Promise.all([
@@ -89,6 +100,21 @@ export async function cloudStore(
     },
     async addProject(name) {
       check((await db.from('slo_projects').insert({ name })).error)
+    },
+    async changeProject(project, rename, moveTo, { keep, confirmedIds } = {}) {
+      const { error } = await db.rpc('slo_change_project', {
+        original: project,
+        new_name: rename,
+        move_to: moveTo,
+        keep_refs: !!keep,
+        confirmed_ids: confirmedIds ?? null,
+      })
+      if (error?.code === 'P0001' || error?.code === '23503')
+        throw new Problem(
+          409,
+          'This project changed. Reload and review its references before trying again.',
+        )
+      check(error)
     },
     async create({ id, project, ...meta }, bytes) {
       check((await bucket.upload(path(id), bytes, { contentType: 'image/jpeg' })).error)

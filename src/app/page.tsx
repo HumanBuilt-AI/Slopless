@@ -9,6 +9,7 @@ import {
   Star,
   Plus,
   Search,
+  ArrowLeft,
   ArrowUpDown,
   LayoutGrid,
   Rows3,
@@ -18,6 +19,7 @@ import {
   X,
   Check,
   ChevronDown,
+  Pencil,
   FolderPlus,
   ArrowDownToLine,
   LoaderCircle,
@@ -32,20 +34,22 @@ import {
 } from 'lucide-react'
 import { purposeLines, type Reference } from '@/lib/model'
 import { DirectionFlow, Directions, ProjectDirection } from './directions'
+import { ProjectFolders } from './project-folders'
 import { Discover } from './discover'
 import { currentSettings, resolveDirection, type Direction, type Settings } from '@/lib/directions'
 import { guidelines } from '@/lib/brief'
 import { ActionButton, Brand, Modal, Artwork, ProjectDot } from './shared'
 import { AuthGate } from './auth'
 import { api, cloud, message, type State } from './client'
-import { Brief, Editor, NewProject, type Draft } from './forms'
+import { Brief, Editor, EditProject, NewProject, type Draft } from './forms'
 import { Connection, Consent } from './connection'
 
-type Panel = 'upload' | 'edit' | 'project' | 'brief' | 'connect' | 'settings' | 'menu'
+type Panel = 'manage' | 'upload' | 'edit' | 'project' | 'brief' | 'connect' | 'settings' | 'menu'
 const titles = {
   upload: 'Add reference',
   edit: 'Reference details',
   project: 'New project',
+  manage: 'Edit project',
   brief: 'Build a brief',
   connect: 'Connect MCP',
   settings: 'Workspace',
@@ -83,6 +87,7 @@ function Workspace({ user }: { user: string }) {
     [query, search] = useState(''),
     [sort, order] = useState('Newest first'),
     [list, rows] = useState(false)
+  const backButton = useRef<HTMLButtonElement>(null)
   const collection = useRef<HTMLDivElement>(null)
   function switchLayout(next: boolean) {
     if (next === list) return
@@ -98,7 +103,7 @@ function Workspace({ user }: { user: string }) {
     }
 
     // Capture the current visual position even when reversing mid-transition.
-    const thumbs = Array.from(root.querySelectorAll<HTMLElement>('.thumb'))
+    const thumbs = Array.from(root.querySelectorAll<HTMLElement>('.thumb, .folder-stack'))
     const before = thumbs.map((thumb) => thumb.getBoundingClientRect())
     root.getAnimations({ subtree: true }).forEach((animation) => {
       if (animation.id === 'reference-layout') animation.cancel()
@@ -159,7 +164,13 @@ function Workspace({ user }: { user: string }) {
       save(library)
       fail('')
       const token = new URLSearchParams(location.hash.slice(1)).get('upload')
-      if (!token && !library.settings.revision && !localStorage.getItem(seen))
+      const splash = new URLSearchParams(location.search).get('splash')
+      if (
+        !token &&
+        (splash === 'classic' ||
+          splash === 'transform' ||
+          (!library.settings.revision && !localStorage.getItem(seen)))
+      )
         setFlow({ tour: true })
       if (token) {
         setFlow(undefined)
@@ -201,7 +212,7 @@ function Workspace({ user }: { user: string }) {
     window.scrollTo(0, 0)
   }
   function add(file?: File) {
-    prepare({ project: current, note: '', source: '', file })
+    prepare({ project: current, note: '', source: '', file, showSource: view === 'discover' })
     open(current ? 'upload' : 'project')
   }
   useEffect(() => {
@@ -286,6 +297,7 @@ function Workspace({ user }: { user: string }) {
             : view === 'rules'
               ? 'Design rules'
               : 'All references'
+  const folders = view === 'all' && projects.length > 1 && !query.trim()
   const refs = references.filter((r) =>
     view === 'starred' ? r.starred : view === 'project' ? r.project === project : true,
   )
@@ -372,7 +384,7 @@ function Workspace({ user }: { user: string }) {
       <div className="group-title">
         Projects
         <button
-          aria-label="New project"
+          aria-label="Create project from sidebar"
           title="New project"
           className="icon"
           onClick={() => open('project')}
@@ -445,7 +457,7 @@ function Workspace({ user }: { user: string }) {
       )}
       <aside id="library-sidebar">
         <div className="rail-top">
-          <Brand />
+          <Brand home={() => begin(true)} />
           <button
             className="icon"
             aria-label="Hide sidebar"
@@ -461,7 +473,7 @@ function Workspace({ user }: { user: string }) {
         {navigation}
       </aside>
       <div className="mobile">
-        <Brand />
+        <Brand home={() => begin(true)} />
         <button className="icon" aria-label="Open navigation" onClick={() => open('menu')}>
           <Menu />
         </button>
@@ -482,8 +494,42 @@ function Workspace({ user }: { user: string }) {
                 <PanelLeft />
               </button>
             )}
+            {view === 'project' && (
+              <button
+                className="icon back-to-folders"
+                ref={backButton}
+                aria-label="Back to all references"
+                title="All references"
+                onClick={() => {
+                  go('all')
+                  requestAnimationFrame(() => {
+                    const target =
+                      document.getElementById(`project-folder-${projects.indexOf(project)}`) ??
+                      input.current
+                    target?.focus()
+                  })
+                }}
+              >
+                <ArrowLeft />
+              </button>
+            )}
             <h1>{title}</h1>
+            {view === 'project' && (
+              <button
+                className="icon edit-project"
+                title="Edit project"
+                aria-label="Edit project"
+                onClick={() => open('manage')}
+              >
+                <Pencil />
+              </button>
+            )}
           </div>
+          {view === 'all' && (
+            <button className="btn new-project" onClick={() => open('project')}>
+              <FolderPlus /> New project
+            </button>
+          )}
           <div className="actions">
             <button className="btn" onClick={() => open('brief')}>
               <FileText />
@@ -527,7 +573,7 @@ function Workspace({ user }: { user: string }) {
             project={project}
             save={(settings) => {
               updateSettings(settings)
-              say('Project direction saved')
+              say('Design direction saved')
             }}
           />
         )}
@@ -542,9 +588,9 @@ function Workspace({ user }: { user: string }) {
           />
         ) : view === 'discover' ? (
           <Discover
-            library={lib}
-            add={(file, source = '', tags) => {
-              prepare({ project: current, note: '', source, file, tags })
+            references={lib.references}
+            add={(file, source = '') => {
+              prepare({ project: current, note: '', source, file, showSource: true })
               open(current ? 'upload' : 'project')
             }}
           />
@@ -566,7 +612,7 @@ function Workspace({ user }: { user: string }) {
           </div>
         ) : (
           <>
-            <div className="controls" hidden={!refs.length && !query}>
+            <div className="controls" hidden={!folders && !refs.length && !query}>
               <div className="search">
                 <Search />
                 <input
@@ -620,51 +666,65 @@ function Workspace({ user }: { user: string }) {
                 </button>
               </div>
             </div>
-            <div
-              ref={collection}
-              className={list ? 'collection list' : 'collection gallery library-grid'}
-            >
-              {visible.map((r) => (
-                <article key={r.id} style={list ? undefined : previewSize(r)}>
-                  <button
-                    className="ref"
-                    title={r.title}
-                    aria-label={'Open ' + r.title}
-                    onClick={() => {
-                      select(r)
-                      open('edit')
-                    }}
-                  >
-                    <div className="thumb">
-                      <Artwork item={r} />
-                    </div>
-                    <div className="caption">
-                      <h3>{r.title}</h3>
-                      <div className="metadata">
-                        {project && r.note ? (
-                          r.note
-                        ) : (
-                          <>
-                            <ProjectDot i={projects.indexOf(r.project)} />
-                            {r.project}
-                          </>
-                        )}
+            {folders ? (
+              <ProjectFolders
+                ref={collection}
+                references={visible}
+                projects={projects}
+                alphabetical={sort === 'Name A–Z'}
+                list={list}
+                open={(name) => {
+                  go('project', name)
+                  requestAnimationFrame(() => backButton.current?.focus())
+                }}
+              />
+            ) : (
+              <div
+                ref={collection}
+                className={list ? 'collection list' : 'collection gallery library-grid'}
+              >
+                {visible.map((r) => (
+                  <article key={r.id} style={list ? undefined : previewSize(r)}>
+                    <button
+                      className="ref"
+                      title={r.title}
+                      aria-label={'Open ' + r.title}
+                      onClick={() => {
+                        select(r)
+                        open('edit')
+                      }}
+                    >
+                      <div className="thumb">
+                        <Artwork item={r} />
                       </div>
-                    </div>
-                    {list && <span className="tags">{r.tags.slice(0, 2).join(' · ')}</span>}
-                  </button>
-                  <button
-                    aria-label={(r.starred ? 'Unstar ' : 'Star ') + r.title}
-                    aria-pressed={r.starred}
-                    className="icon favorite"
-                    onClick={() => star(r)}
-                  >
-                    <Star fill={r.starred ? 'currentColor' : 'none'} />
-                  </button>
-                </article>
-              ))}
-            </div>
-            {!visible.length && (
+                      <div className="caption">
+                        <h3>{r.title}</h3>
+                        <div className="metadata">
+                          {project && r.note ? (
+                            r.note
+                          ) : (
+                            <>
+                              <ProjectDot i={projects.indexOf(r.project)} />
+                              {r.project}
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      {list && <span className="tags">{r.tags.slice(0, 2).join(' · ')}</span>}
+                    </button>
+                    <button
+                      aria-label={(r.starred ? 'Unstar ' : 'Star ') + r.title}
+                      aria-pressed={r.starred}
+                      className="icon favorite"
+                      onClick={() => star(r)}
+                    >
+                      <Star fill={r.starred ? 'currentColor' : 'none'} />
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
+            {!folders && !visible.length && (
               <div className="empty">
                 {query ? <SearchX /> : view === 'starred' ? <Star /> : <Images />}
                 <h2>
@@ -792,6 +852,25 @@ function Workspace({ user }: { user: string }) {
               )}
             </div>
           )}
+          {panel === 'manage' && (
+            <EditProject
+              project={project}
+              library={lib}
+              close={close}
+              done={({ cleanupPending, ...next }, name) => {
+                save({ ...lib, ...next })
+                if (name) go('project', name)
+                else go('all')
+                say(
+                  cleanupPending
+                    ? 'Project deleted. Image cleanup will retry on reload.'
+                    : name
+                      ? 'Project renamed'
+                      : 'Project deleted',
+                )
+              }}
+            />
+          )}
           {panel === 'project' && (
             <NewProject
               done={(name) => {
@@ -814,7 +893,16 @@ function Workspace({ user }: { user: string }) {
             />
           )}
           {(panel === 'edit' || panel === 'upload') && (
-            <Editor draft={draft} item={selected} library={lib} done={done} close={close} />
+            <Editor
+              onProjectCreated={(name) =>
+                save((prev) => prev && { ...prev, projects: [...prev.projects, name] })
+              }
+              draft={draft}
+              item={selected}
+              library={lib}
+              done={done}
+              close={close}
+            />
           )}
         </Modal>
       )}

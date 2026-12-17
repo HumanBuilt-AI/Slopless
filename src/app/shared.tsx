@@ -23,22 +23,34 @@ export function ActionButton({
   )
 }
 
-export function Brand() {
+export function BrandMark() {
   return (
-    <div className="brand">
-      <svg width="32" height="32" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
-        <path d="M98 4H34A30 30 0 0 0 34 64H66A2 2 0 0 1 66 68H24.96L19.4933 74.6667H66A8.6667 8.6667 0 0 0 66 57.3333H34A23.3333 23.3333 0 0 1 34 10.6667H92.5333Z" />
-        <path
-          fillOpacity="0.84"
-          d="M89.2533 14.6667H34A19.3333 19.3333 0 0 0 34 53.3333H66A12.6667 12.6667 0 0 1 66 78.6667H16.2133L10.7467 85.3333H66A19.3333 19.3333 0 0 0 66 46.6667H34A12.6667 12.6667 0 0 1 34 21.3333H83.7867Z"
-        />
-        <path
-          fillOpacity="0.68"
-          d="M80.5067 25.3333H34A8.6667 8.6667 0 0 0 34 42.6667H66A23.3333 23.3333 0 0 1 66 89.3333H7.4667L2 96H66A30 30 0 0 0 66 36H34A2 2 0 0 1 34 32H75.04Z"
-        />
-      </svg>
+    <svg width="32" height="32" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
+      <path d="M98 4H34A30 30 0 0 0 34 64H66A2 2 0 0 1 66 68H24.96L19.4933 74.6667H66A8.6667 8.6667 0 0 0 66 57.3333H34A23.3333 23.3333 0 0 1 34 10.6667H92.5333Z" />
+      <path
+        fillOpacity="0.84"
+        d="M89.2533 14.6667H34A19.3333 19.3333 0 0 0 34 53.3333H66A12.6667 12.6667 0 0 1 66 78.6667H16.2133L10.7467 85.3333H66A19.3333 19.3333 0 0 0 66 46.6667H34A12.6667 12.6667 0 0 1 34 21.3333H83.7867Z"
+      />
+      <path
+        fillOpacity="0.68"
+        d="M80.5067 25.3333H34A8.6667 8.6667 0 0 0 34 42.6667H66A23.3333 23.3333 0 0 1 66 89.3333H7.4667L2 96H66A30 30 0 0 0 66 36H34A2 2 0 0 1 34 32H75.04Z"
+      />
+    </svg>
+  )
+}
+export function Brand({ home }: { home?: () => void }) {
+  const wordmark = (
+    <>
+      <BrandMark />
       Slopless
-    </div>
+    </>
+  )
+  return home ? (
+    <button type="button" className="brand" aria-label="Slopless home" onClick={home}>
+      {wordmark}
+    </button>
+  ) : (
+    <div className="brand">{wordmark}</div>
   )
 }
 export function Modal({
@@ -64,6 +76,7 @@ export function Modal({
       ref={ref}
       className={wide ? 'wide' : ''}
       onCancel={(e) => {
+        e.stopPropagation()
         e.preventDefault()
         close()
       }}
@@ -83,18 +96,14 @@ export function Modal({
     </dialog>
   )
 }
-export function ProjectDot({ i }: { i: number }) {
-  return (
-    <i
-      aria-hidden="true"
-      style={{
-        backgroundColor: ['#ff9b69', '#62e0ff', '#a6ee93', '#ffcd53', '#cfb2ff', '#ff9fbc'][i % 6],
-      }}
-      className="dot"
-    />
-  )
+const projectColors = ['#ff9b69', '#62e0ff', '#a6ee93', '#ffcd53', '#cfb2ff', '#ff9fbc']
+export function projectColor(i: number) {
+  return projectColors[i % projectColors.length]
 }
-export function Artwork({ item }: { item: Reference }) {
+export function ProjectDot({ i }: { i: number }) {
+  return <i aria-hidden="true" style={{ backgroundColor: projectColor(i) }} className="dot" />
+}
+export function Artwork({ item, onReady }: { item: Reference; onReady?: () => void }) {
   const [src, set] = useState(''),
     [failed, fail] = useState(false)
   const direct = item.example ? '/examples/' + item.example + '.jpg' : ''
@@ -118,9 +127,12 @@ export function Artwork({ item }: { item: Reference }) {
       if (url) URL.revokeObjectURL(url)
     }
   }, [item.id, direct])
+  useEffect(() => {
+    if (failed) onReady?.()
+  }, [failed, onReady])
   if (failed) return <ImageOff aria-label="Image unavailable" />
   return direct || src ? (
-    <img alt={item.title} src={direct || src} onError={() => fail(true)} />
+    <img alt={item.title} src={direct || src} onLoad={onReady} onError={() => fail(true)} />
   ) : (
     <LoaderCircle className="spin" />
   )
@@ -171,20 +183,28 @@ export function ProjectSelect({
   projects,
   name,
   onChange,
+  onCreate,
   locked = false,
 }: {
   projects: string[]
   name: string
   onChange: (name: string) => void
+  onCreate: () => void
   locked?: boolean
 }) {
   return (
     <label>
       Project
-      <select required disabled={locked} value={name} onChange={(e) => onChange(e.target.value)}>
+      <select
+        required
+        disabled={locked}
+        value={name}
+        onChange={(e) => (e.target.value ? onChange(e.target.value) : onCreate())}
+      >
         {projects.map((p) => (
           <option key={p}>{p}</option>
         ))}
+        {!locked && <option value="">+ New project…</option>}
       </select>
     </label>
   )

@@ -27,7 +27,7 @@
 }
 body {
   margin: 0;
-  background-color: #252653;
+  background-color: #050609;
   color: var(--ink);
   font:
     15px/1.45 -apple-system,
@@ -38,7 +38,8 @@ body {
   letter-spacing: -0.012em;
   -webkit-font-smoothing: antialiased;
 }
-/* A single fixed surface keeps the same lighting behind the library and its sheets. */
+/* One second of the sampled 8⅓-second cycle spans the viewport.
+   Stops run in reverse because the ribbon moves from left to right. */
 body::before {
   content: '';
   position: fixed;
@@ -46,41 +47,45 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    linear-gradient(rgb(13 17 58 / 21%), rgb(16 15 55 / 40%)),
-    url('/slopless-sky.svg') center / cover no-repeat;
+    linear-gradient(to bottom, transparent, #05060966 15%, #050609db 32%, #050609fa 61%, #050609),
+    linear-gradient(
+      to right,
+      #2043a0 0%,
+      #20419a 7%,
+      #323f95 10%,
+      #553789 13%,
+      #77307f 16%,
+      #90335f 19%,
+      #976122 22%,
+      #a37712 28%,
+      #a4840e 31%,
+      #86860b 34%,
+      #558309 37%,
+      #357d19 40%,
+      #19762e 43%,
+      #0f7530 46%,
+      #016d39 52%,
+      #006553 55%,
+      #0b5c6e 58%,
+      #185289 61%,
+      #1a4a98 67%,
+      #2043a0 73%
+    );
+  background-size:
+    100% 100%,
+    833.333333% 100%;
+  background-repeat: no-repeat, repeat-x;
 }
 @media (prefers-reduced-motion: no-preference) {
   body::before {
-    animation:
-      sky-color 84s ease-in-out infinite,
-      sky-drift 84s ease-in-out infinite;
-  }
-}
-/* Mirror the easing at the loop boundary so the color keeps moving through indigo. */
-@keyframes sky-color {
-  0%,
-  100% {
-    filter: hue-rotate(0deg) saturate(1);
-    animation-timing-function: cubic-bezier(0.32, 0.55, 0.63, 1);
-  }
-  25% {
-    filter: hue-rotate(-62deg) saturate(0.74);
-  }
-  75% {
-    filter: hue-rotate(62deg) saturate(0.72);
-    animation-timing-function: cubic-bezier(0.37, 0, 0.68, 0.45);
+    animation: sky-drift 8.333333s linear infinite;
   }
 }
 @keyframes sky-drift {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
-  }
-  36% {
-    transform: translate(-3%, 2%) scale(1.09);
-  }
-  70% {
-    transform: translate(2%, -2.5%) scale(1.08);
+  to {
+    background-position:
+      0 0,
+      -113.636364% 0;
   }
 }
 button,
@@ -385,6 +390,25 @@ footer,
 .toast {
   display: flex;
   align-items: center;
+}
+.heading:has(.new-project) {
+  flex-wrap: wrap;
+  gap: 12px 10px;
+}
+.heading .new-project {
+  margin-left: auto;
+}
+@media (max-width: 640px) {
+  .heading:has(.new-project) {
+    flex-direction: row;
+    align-items: center;
+  }
+  .heading .new-project {
+    padding-inline: 12px;
+  }
+  .heading:has(.new-project) h1 {
+    font-size: clamp(23px, 6.8vw, 32px);
+  }
 }
 .actions {
   gap: 10px;
@@ -701,6 +725,174 @@ textarea::placeholder {
 }
 .list .favorite {
   position: static;
+}
+.edit-project {
+  background: var(--tint);
+  box-shadow: var(--edge);
+  flex: none;
+}
+.edit-project:hover {
+  background: var(--hover);
+}
+.delete-options {
+  min-width: 0;
+}
+.delete-options legend {
+  margin-bottom: 10px;
+}
+.delete-options > div {
+  border-radius: 14px;
+  padding: 12px;
+}
+.delete-options > div:has(:checked) {
+  background: var(--tint);
+  box-shadow: var(--edge);
+}
+.stack .delete-options label {
+  flex-direction: row;
+  gap: 12px;
+  cursor: pointer;
+}
+.delete-options label:has(:disabled) {
+  opacity: 0.65;
+  cursor: default;
+}
+.stack .delete-options input[type='radio'] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin-top: 2px;
+  accent-color: white;
+  padding: 0;
+}
+.delete-options small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 13px;
+  margin-top: 2px;
+}
+.delete-options select {
+  margin-top: 10px;
+}
+.project-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.project-buttons .danger {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+}
+.project-buttons .danger:hover {
+  text-decoration: underline;
+}
+@media (max-width: 490px) {
+  .project-buttons .danger {
+    width: 100%;
+  }
+  .project-buttons .btn {
+    padding-inline: 12px;
+  }
+}
+.back-to-folders {
+  background: var(--tint);
+  box-shadow: var(--edge);
+}
+.gallery.folders {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(235px, 21vw, 320px)), 1fr));
+}
+.folder {
+  position: relative;
+}
+.folder-stack {
+  display: block;
+  position: relative;
+  aspect-ratio: 9/7;
+  pointer-events: none;
+}
+.folder-stack > svg {
+  position: absolute;
+  width: 100%;
+  height: 23%;
+}
+.folder-paper {
+  position: absolute;
+  inset: 10% 4% 50%;
+  background: #eef0f8;
+  border-radius: 6% 6% 0 0 / 18% 18% 0 0;
+  box-shadow: 0 -1px 5px #10153221;
+}
+.folder-art,
+.folder-sheet {
+  position: absolute;
+  inset: 0;
+}
+.folder-art {
+  inset-block-start: 14%;
+  border-radius: 6% / 9%;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: 0 -2px 7px #10153221;
+}
+.folder-sheet {
+  display: grid;
+  place-items: center;
+  background: #242644;
+  transform-origin: center bottom;
+}
+.folder-sheet.front {
+  z-index: 1;
+}
+.folder-sheet img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  position: absolute;
+}
+.folder > svg {
+  color: var(--muted);
+}
+.gallery .folder > svg {
+  position: absolute;
+  right: 2px;
+  bottom: 12px;
+}
+.list .folder-stack {
+  flex: none;
+  width: 100px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .folder-stack,
+  .folder-paper {
+    transition: transform 240ms cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+  .folder:is(:hover, :focus-visible) .folder-stack {
+    transform: translateY(-3px);
+  }
+  .folder:is(:hover, :focus-visible) .folder-paper {
+    transform: translateY(-4%);
+  }
+  .folder-sheet[data-turn] {
+    animation: flip-sheet 380ms cubic-bezier(0.45, 0, 0.25, 1) 750ms both;
+  }
+  .folder-sheet[data-turn='first'] {
+    animation-delay: 300ms;
+  }
+}
+@keyframes flip-sheet {
+  from {
+    transform: perspective(800px) rotateX(0);
+  }
+  to {
+    transform: perspective(800px) rotateX(-90deg);
+    filter: brightness(0.7);
+  }
 }
 .empty,
 .center,
@@ -1281,9 +1473,6 @@ dialog header {
   }
 }
 @media (max-width: 640px) {
-  body::before {
-    background-position: 65% 50%;
-  }
   .heading {
     align-items: start;
     flex-direction: column;
@@ -1325,6 +1514,20 @@ dialog header {
     grid-template-columns: 1fr;
     gap: 22px 14px;
   }
+  .gallery.folders {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .gallery .folder .caption {
+    padding-right: 0;
+  }
+  .gallery .folder > svg {
+    display: none;
+  }
+  .gallery .folder h3 {
+    white-space: normal;
+    text-wrap: wrap;
+    font-size: 15px;
+  }
   .library-grid {
     --row-min: max(162px, 45%);
     --row-max: 100%;
@@ -1335,7 +1538,8 @@ dialog header {
   .gallery .caption {
     padding: 10px 33px 0 1px;
   }
-  .list .thumb {
+  .list .thumb,
+  .list .folder-stack {
     width: 75px;
   }
   .list .ref {

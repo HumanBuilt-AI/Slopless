@@ -1,4 +1,4 @@
-import { conflict } from './directions'
+import { conflict, settingsSchema } from './directions'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -84,11 +84,82 @@ export function localStore(
       if (!db.prepare('INSERT OR IGNORE INTO projects VALUES(?)').run(name).changes)
         throw new Problem(409, 'Project already exists.')
     },
+    async changeProject(project, rename, moveTo, { keep, confirmedIds } = {}) {
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        const exists = db.prepare('SELECT 1 FROM projects WHERE name=? COLLATE BINARY')
+        if (keep && moveTo) db.prepare('INSERT OR IGNORE INTO projects VALUES(?)').run(moveTo)
+        if (!exists.get(project) || (moveTo && (!exists.get(moveTo) || moveTo === project)))
+          throw conflict()
+        if (rename) {
+          if (
+            !db.prepare('UPDATE OR IGNORE projects SET name=? WHERE name=?').run(rename, project)
+              .changes
+          )
+            throw new Problem(409, 'That project already exists.')
+          db.prepare(
+            "UPDATE tickets SET json=json_set(json,'$.project',?) WHERE json_extract(json,'$.project')=?",
+          ).run(rename, project)
+        } else {
+          if (confirmedIds) {
+            const actual = db
+              .prepare("SELECT id FROM refs WHERE json_extract(meta,'$.project')=?")
+              .all(project)
+            const allowed = new Set(confirmedIds)
+            if (
+              actual.length !== confirmedIds.length ||
+              actual.some((r) => !allowed.has(String(r.id)))
+            )
+              throw new Problem(409, 'References changed. Reload to review them before deleting.')
+            db.prepare("DELETE FROM refs WHERE json_extract(meta,'$.project')=?").run(project)
+          }
+          if (
+            !moveTo &&
+            db.prepare("SELECT 1 FROM refs WHERE json_extract(meta,'$.project')=?").get(project)
+          )
+            throw new Problem(409, 'Choose where to move the references first.')
+          db.prepare("DELETE FROM tickets WHERE json_extract(json,'$.project')=?").run(project)
+          db.prepare('DELETE FROM projects WHERE name=?').run(project)
+        }
+        if (rename || moveTo)
+          db.prepare(
+            "UPDATE refs SET meta=json_set(meta,'$.project',?) WHERE json_extract(meta,'$.project')=?",
+          ).run(rename || moveTo, project)
+        const row = db.prepare("SELECT value FROM settings WHERE name='directions'").get()
+        if (row) {
+          const settings = settingsSchema.parse(JSON.parse(String(row.value)))
+          settings.assignments = settings.assignments.flatMap((a) =>
+            a.project !== project ? [a] : rename ? [{ ...a, project: rename }] : [],
+          )
+          settings.revision++
+          db.prepare("UPDATE settings SET value=? WHERE name='directions'").run(
+            JSON.stringify(settings),
+          )
+        }
+        db.exec('COMMIT')
+      } catch (error) {
+        db.exec('ROLLBACK')
+        throw error
+      }
+    },
     async create(r, data) {
-      db.prepare('INSERT INTO refs VALUES(?,?,?)').run(r.id, JSON.stringify(r), data)
+      if (
+        !db
+          .prepare(
+            'INSERT INTO refs SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM projects WHERE name=? COLLATE BINARY)',
+          )
+          .run(r.id, JSON.stringify(r), data, r.project).changes
+      )
+        throw conflict()
     },
     async update(r) {
-      if (!db.prepare('UPDATE refs SET meta=? WHERE id=?').run(JSON.stringify(r), r.id).changes)
+      if (
+        !db
+          .prepare(
+            'UPDATE refs SET meta=? WHERE id=? AND EXISTS (SELECT 1 FROM projects WHERE name=? COLLATE BINARY)',
+          )
+          .run(JSON.stringify(r), r.id, r.project).changes
+      )
         throw new Problem(404, 'Reference no longer exists.')
     },
     async remove(r) {

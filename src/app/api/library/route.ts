@@ -1,4 +1,4 @@
-import { designFeed, designPreview } from '@/lib/feed'
+import { searchImages, webPreview } from '@/lib/web-images'
 import { searchArt, artwork } from '@/lib/discovery'
 import { currentSettings, validateSettings } from '@/lib/directions'
 import { randomUUID } from 'node:crypto'
@@ -6,7 +6,15 @@ import { z } from 'zod'
 import { access, failure } from '@/lib/server'
 import { ticket } from '@/lib/store'
 import { describe } from '@/lib/images'
-import { fields, projectName, requireProject, same, Problem, type Reference } from '@/lib/model'
+import {
+  fields,
+  projectName,
+  requireProject,
+  same,
+  unfiledProject,
+  Problem,
+  type Reference,
+} from '@/lib/model'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -20,8 +28,7 @@ export async function GET(req: Request) {
   try {
     const store = await access(req)
     const query = new URL(req.url).searchParams
-    if (query.has('feed')) return json(await designFeed())
-    if (query.has('preview')) return await designPreview(query.get('preview')!)
+    if (query.has('webPreview')) return await webPreview(query.get('webPreview'))
     if (query.has('artwork'))
       return await artwork(
         z
@@ -37,6 +44,7 @@ export async function GET(req: Request) {
         headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' },
       })
     }
+    await store.cleanImages?.().catch(() => console.warn('Project image cleanup pending'))
     return json({
       ...library,
       settings: currentSettings(await store.settings(), library),
@@ -52,6 +60,8 @@ export async function POST(req: Request) {
     const store = await access(req)
     const size = Number(req.headers.get('content-length'))
     if (size > 4_400_000) throw new Problem(413, 'Choose a screenshot up to 4 MB.')
+    if (new URL(req.url).searchParams.has('images'))
+      return json(await searchImages(await req.json()))
     const { projects, references } = await store.list()
     if (req.headers.get('content-type')?.startsWith('multipart/form-data')) {
       const data = await req.formData()
@@ -99,6 +109,31 @@ export async function POST(req: Request) {
     }
     if (body.action === 'upload-info')
       return json(await ticket(store, z.string().length(43).parse(body.token)))
+    if (body.action === 'rename-project' || body.action === 'delete-project') {
+      const project = requireProject(projects, projectName.parse(body.project))
+      const rename = body.action === 'rename-project' ? projectName.parse(body.name) : null
+      if (rename && projects.some((p) => p !== project && same(p, rename)))
+        throw new Problem(409, 'That project already exists.')
+      const mode = rename ? null : z.enum(['keep', 'move', 'purge', 'empty']).parse(body.mode)
+      const moveTo =
+        mode === 'keep'
+          ? unfiledProject(projects, project)
+          : mode === 'move'
+            ? requireProject(projects, projectName.parse(body.moveTo))
+            : null
+      if (moveTo === project) throw new Problem(409, 'Choose another project.')
+      const confirmedIds =
+        mode === 'purge' ? z.array(z.string().min(1)).min(1).parse(body.confirmedIds) : undefined
+      await store.changeProject(project, rename, moveTo, { keep: mode === 'keep', confirmedIds })
+      const cleanupPending =
+        confirmedIds && store.cleanImages ? await store.cleanImages().catch(() => true) : false
+      const library = await store.list()
+      return json({
+        ...library,
+        cleanupPending,
+        settings: currentSettings(await store.settings(), library),
+      })
+    }
     if (body.action === 'project') {
       const name = projectName.parse(body.name)
       if (projects.some((p) => same(name, p)))

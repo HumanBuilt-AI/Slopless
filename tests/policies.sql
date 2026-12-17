@@ -15,6 +15,7 @@ grant usage on schema auth,storage to authenticated;
 grant select,insert,delete on storage.objects to authenticated;
 \ir ../supabase/migrations/20261216142039_slopless_library.sql
 \ir ../supabase/migrations/20261216161841_slopless_directions.sql
+\ir ../supabase/migrations/20261217140500_project_changes.sql
 insert into auth.users values ('10000000-0000-0000-0000-000000000001'),('20000000-0000-0000-0000-000000000002');
 set role authenticated;
 set test.uid='10000000-0000-0000-0000-000000000001';
@@ -27,6 +28,11 @@ insert into storage.objects values('slopless','10000000-0000-0000-0000-000000000
 set test.claims='{"client_id":"tool"}';
 insert into public.slo_tickets(digest,expires,project,note,source) values(repeat('a',64),189,'Garden','','');
 do $$begin
+ begin
+   perform public.slo_change_project('Garden','Hidden',null);
+   raise exception 'OAuth rename succeeded';
+ exception when insufficient_privilege then null;
+ end;
  assert (select revision from public.slo_directions)=2;
  update public.slo_directions set revision=3;
  assert not found;
@@ -53,10 +59,46 @@ do $$begin
 end$$;
 set test.uid='10000000-0000-0000-0000-000000000001';
 do $$begin
+ update public.slo_directions set settings='{"assignments":[{"project":"Garden","directionId":"a"}]}';
+ perform public.slo_change_project('Garden','Yard',null);
+ assert (select project from public.slo_tickets)='Yard';
+ assert (select project from public.slo_refs)='Yard';
+ assert (select settings #>> '{assignments,0,project}' from public.slo_directions)='Yard';
+ begin
+   perform public.slo_change_project('Yard',null,null);
+   raise exception 'Nonempty project deleted';
+ exception when foreign_key_violation then null;
+ end;
+ insert into public.slo_projects(name) values ('Archive');
+ perform public.slo_change_project('Yard',null,'Archive');
+ assert (select project from public.slo_refs)='Archive';
+ assert (select settings->'assignments' from public.slo_directions)='[]'::jsonb;
+ assert not exists (select 1 from public.slo_tickets);
+ insert into public.slo_tickets(digest,expires,project,note,source) values(repeat('a',64),189,'Archive','','');
  delete from public.slo_tickets where digest=repeat('a',64);
  assert found;
  delete from public.slo_refs;
  assert found;
  delete from storage.objects;
  assert found;
+end$$;
+
+do $$declare ref_id uuid := gen_random_uuid();
+begin
+ insert into public.slo_refs(id,project,meta) values(ref_id,'Archive','{}');
+ perform public.slo_change_project('Archive',null,'Unfiled',true);
+ assert (select project from public.slo_refs)='Unfiled';
+ begin
+   perform public.slo_change_project('Unfiled',null,null,false,array[gen_random_uuid()]);
+   raise exception 'stale confirmation accepted' using errcode='22000';
+ exception when raise_exception then null;
+ end;
+ assert exists (select 1 from public.slo_refs where id=ref_id);
+ perform public.slo_change_project('Unfiled',null,null,false,array[ref_id]);
+ assert not exists(select 1 from public.slo_refs);
+ assert exists(select 1 from public.slo_pending_images where id=ref_id);
+end$$;
+set test.uid='20000000-0000-0000-0000-000000000002';
+do $$begin
+ assert not exists(select 1 from public.slo_pending_images);
 end$$;

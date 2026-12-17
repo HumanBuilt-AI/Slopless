@@ -1,3 +1,4 @@
+import { ReferenceTransform } from './reference-transform'
 import { useEffect, useState } from 'react'
 import {
   ArrowRight,
@@ -36,9 +37,9 @@ export function ProjectDirection({ library, project, save }: { project: string }
   return (
     <div className="project-choice">
       <label>
-        Direction
+        Design direction
         <select
-          aria-label="Project direction"
+          aria-label="Design direction"
           value={assigned?.directionId ?? ''}
           disabled={pending}
           onChange={(e) => {
@@ -50,7 +51,7 @@ export function ProjectDirection({ library, project, save }: { project: string }
             )
           }}
         >
-          <option value="">Use default · {resolveDirection(s, '').direction.name}</option>
+          <option value="">Default · {resolveDirection(s, '').direction.name}</option>
           {s.directions.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
@@ -63,8 +64,8 @@ export function ProjectDirection({ library, project, save }: { project: string }
         {pending
           ? 'Saving…'
           : assigned
-            ? 'Saved for this project'
-            : 'Follows your workspace default'}
+            ? 'Briefs for this project use this direction.'
+            : 'Briefs use your workspace default.'}
       </span>
       {error && <p role="alert">{error}</p>}
     </div>
@@ -345,7 +346,20 @@ export function DirectionFlow({
   return (
     <div className={'flow ' + step}>
       <div className="flow-header">
-        <Brand />
+        <Brand
+          home={
+            step === 'welcome' || pending
+              ? undefined
+              : () => {
+                  if (final) {
+                    set({ id: crypto.randomUUID(), name: '', prefer: '', avoid: '', picks: [] })
+                    editMemory('')
+                    makeDefault(false)
+                  }
+                  show('welcome')
+                }
+          }
+        />
         {(isChoosing || step === 'refine') && (
           <span>
             Step {isChoosing ? '1' : '2'} of 2 <b>{isChoosing ? 'References' : 'Preferences'}</b>
@@ -359,7 +373,11 @@ export function DirectionFlow({
       <div id="flow-stage" tabIndex={-1}>
         {step === 'welcome' && (
           <div className="intro">
-            <Fan />
+            {new URLSearchParams(window.location.search).get('splash') === 'classic' ? (
+              <Fan />
+            ) : (
+              <ReferenceTransform />
+            )}
             <h1>Show AI what you like.</h1>
             <p>Choose designs you like and tell Slopless why. Preview the brief Codex will use.</p>
             <div className="actions">
@@ -419,6 +437,9 @@ export function DirectionFlow({
                 (library.projects.length ? (
                   <Modal key="upload" title="Add reference" wide close={() => setUpload(false)}>
                     <Editor
+                      onProjectCreated={(name) =>
+                        updateLibrary({ ...library, projects: [...library.projects, name] })
+                      }
                       draft={{ project: library.projects[0], note: '', source: '' }}
                       library={library}
                       close={() => setUpload(false)}

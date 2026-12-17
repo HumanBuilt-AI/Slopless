@@ -64,3 +64,9 @@ Use three different tasks, such as a portfolio homepage, a dense comparison tabl
 Randomize left and right in adjacent comparisons. Hide the condition names. Ask the designer which version they would ship, allow a tie or neither, and record why. Track first-pass acceptance, revision time and task failures separately from visual preference. Report counts by task. Thirty outputs make an exploratory pilot.
 
 Comparing conditions 4 and 5 tests whether a profile adds value beyond annotated references. A learned system for choosing among drafts is a separate experiment. If a profile adds little, keep it out of onboarding. If the whole workflow ties a strong prompt, measure whether reusing the brief saves enough time to justify the product.
+
+## Future PR — Learn from starred references
+
+Use recurring design traits across references the designer stars as a preference signal for Discover and brief recommendations. Compare results against the current relevance tie-breaker. Exclude pre-starred samples and remove a reference’s influence when it is unstarred.
+
+Keep explicit selections and project directions in control. Explain which favorites influenced a suggestion and ask before saving an inferred preference to Design memory.
