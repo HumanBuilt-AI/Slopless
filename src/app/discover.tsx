@@ -71,8 +71,10 @@ function SearchBox({
   )
 }
 
+const galleries = ['All sites', 'One Page Love', 'Awwwards', 'Siteinspire'] as const
 const batch = 12
 function ForYou({ library, add }: { library: State; add: Add }) {
+  const [gallery, setGallery] = useState<(typeof galleries)[number]>('All sites')
   const [feed, setFeed] = useState<Feed>()
   const [error, fail] = useState('')
   const [pending, busy] = useState(true)
@@ -111,7 +113,9 @@ function ForYou({ library, add }: { library: State; add: Add }) {
     () => recommend(feed?.items ?? [], references, direction),
     [feed, references, direction],
   )
-  const visible = ranked.filter(({ item }) =>
+  const all = gallery === 'All sites'
+  const sites = all ? ranked : ranked.filter(({ item }) => item.author === gallery)
+  const visible = sites.filter(({ item }) =>
     [item.title, item.author, ...item.tags]
       .join(' ')
       .toLowerCase()
@@ -126,10 +130,26 @@ function ForYou({ library, add }: { library: State; add: Add }) {
             ? 'Websites matched to your preferences and selected references.'
             : 'Showing recent websites. Set your preferences in Directions to personalize this feed.'}
       </p>
+      <div className="gallery-filters" role="group" aria-label="Filter by website gallery">
+        {galleries.map((name) => (
+          <button
+            key={name}
+            aria-pressed={gallery === name}
+            onClick={() => {
+              setGallery(name)
+              show(batch)
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
       <div className="controls feed-controls">
         <SearchBox
           query={query}
-          placeholder="Search sites, styles or sources"
+          placeholder={
+            all ? 'Search recent sites, styles or sources' : 'Search recent ' + gallery + ' sites'
+          }
           change={(q) => {
             search(q)
             show(batch)
@@ -178,11 +198,13 @@ function ForYou({ library, add }: { library: State; add: Add }) {
           <p role="status">Temporarily unavailable — {feed.unavailable.join(', ')}</p>
         )
       )}
-      {feed && !visible.length && (
+      {feed && !visible.length && !feed.unavailable.includes(gallery) && (
         <p role="status">
-          {ranked.length
+          {sites.length
             ? 'No matches. Try a different style or source.'
-            : 'You’ve saved every site in this feed. Check back for new designs.'}
+            : all
+              ? 'You’ve saved every site in this feed. Check back for new designs.'
+              : 'No new sites from ' + gallery + '. Try another gallery.'}
         </p>
       )}
       <div className="collection gallery feed-gallery" aria-busy={pending}>

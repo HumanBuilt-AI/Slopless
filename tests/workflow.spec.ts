@@ -26,6 +26,19 @@ test('glass actions and layout controls respect accessibility settings', async (
   await page.keyboard.press('Enter')
   await expect(list).toHaveAttribute('aria-pressed', 'true')
   await expect(list).toBeFocused()
+  const moving = () =>
+    page
+      .locator('.collection .thumb')
+      .first()
+      .evaluate((el) => el.getAnimations().some((animation) => animation.id === 'reference-layout'))
+  expect(await moving()).toBe(false)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.getByRole('button', { name: 'Grid view' }).click()
+  expect(await moving()).toBe(true)
+  await list.click()
+  expect(await moving()).toBe(true)
+  await expect.poll(moving).toBe(false)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   const segment = page.getByRole('group', { name: 'Reference layout' })
   expect(await segment.evaluate((el) => getComputedStyle(el, '::before').transitionDuration)).toBe(
     '0s',

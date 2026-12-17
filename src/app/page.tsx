@@ -1,4 +1,5 @@
 'use client'
+import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
   LibraryBig,
@@ -82,6 +83,59 @@ function Workspace({ user }: { user: string }) {
     [query, search] = useState(''),
     [sort, order] = useState('Newest first'),
     [list, rows] = useState(false)
+  const collection = useRef<HTMLDivElement>(null)
+  function switchLayout(next: boolean) {
+    if (next === list) return
+    const root = collection.current
+    if (
+      !root ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      !root.getAnimations ||
+      !Element.prototype.animate
+    ) {
+      rows(next)
+      return
+    }
+
+    // Capture the current visual position even when reversing mid-transition.
+    const thumbs = Array.from(root.querySelectorAll<HTMLElement>('.thumb'))
+    const before = thumbs.map((thumb) => thumb.getBoundingClientRect())
+    root.getAnimations({ subtree: true }).forEach((animation) => {
+      if (animation.id === 'reference-layout') animation.cancel()
+    })
+    flushSync(() => rows(next))
+    const after = thumbs.map((thumb) => thumb.getBoundingClientRect())
+    const onScreen = (box: DOMRect) => box.bottom > 0 && box.top < innerHeight
+    thumbs.forEach((thumb, index) => {
+      const from = before[index]
+      const to = after[index]
+      if (!to.width || !to.height || (!onScreen(from) && !onScreen(to))) return
+      const dx = from.left - to.left + (from.width - to.width) / 2
+      const dy = from.top - to.top + (from.height - to.height) / 2
+      // Scale uniformly so portrait and landscape artwork never stretches.
+      const image = thumb.querySelector('img')
+      const ratio = image?.naturalWidth ? image.naturalWidth / image.naturalHeight : 1
+      const fittedWidth = (box: DOMRect) => Math.min(box.width, box.height * ratio)
+      const scale = fittedWidth(from) / fittedWidth(to)
+      const transform = `translate(${dx}px, ${dy}px) scale(${scale})`
+      thumb.animate([{ transform }, { transform: 'none' }], {
+        id: 'reference-layout',
+        duration: 310,
+        easing: 'cubic-bezier(.22, 1, .36, 1)',
+      })
+      thumb
+        .closest('article')
+        ?.querySelectorAll('.caption, .tags, .favorite')
+        .forEach((el) => {
+          el.animate([{ opacity: 0 }, {}], {
+            id: 'reference-layout',
+            delay: 70,
+            duration: 190,
+            fill: 'backwards',
+          })
+        })
+    })
+  }
   const [hideSidebar, setHideSidebar] = useState(false)
   const railButton = useRef<HTMLButtonElement>(null)
   const expandButton = useRef<HTMLButtonElement>(null)
@@ -551,7 +605,7 @@ function Workspace({ user }: { user: string }) {
                   title="Grid view"
                   aria-label="Grid view"
                   aria-pressed={!list}
-                  onClick={() => rows(false)}
+                  onClick={() => switchLayout(false)}
                 >
                   <LayoutGrid />
                 </button>
@@ -560,13 +614,16 @@ function Workspace({ user }: { user: string }) {
                   title="List view"
                   aria-label="List view"
                   aria-pressed={list}
-                  onClick={() => rows(true)}
+                  onClick={() => switchLayout(true)}
                 >
                   <Rows3 />
                 </button>
               </div>
             </div>
-            <div className={list ? 'collection list' : 'collection gallery library-grid'}>
+            <div
+              ref={collection}
+              className={list ? 'collection list' : 'collection gallery library-grid'}
+            >
               {visible.map((r) => (
                 <article key={r.id} style={list ? undefined : previewSize(r)}>
                   <button
