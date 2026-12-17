@@ -3,7 +3,7 @@ import { ArrowUpRight, ClipboardPaste, LoaderCircle, Plus, Search, X } from 'luc
 import type { Result } from '@/lib/discovery'
 import { api, request } from './client'
 import { starters } from '@/lib/directions'
-import { ActionButton, useAction } from './shared'
+import { ActionButton, Modal, useAction } from './shared'
 
 const designs = starters.map((r) => ({
   title: r.title,
@@ -63,36 +63,17 @@ function SearchBox({
   )
 }
 
-function imageSearch(query: string) {
-  return 'https://www.google.com/search?' + new URLSearchParams({ udm: '2', q: query })
-}
-
 function WebSearch({ add }: { add: Add }) {
   const [query, change] = useState('')
   const [error, fail] = useState('')
   const term = query.trim()
-  const links = [
-    {
-      name: 'Google Images',
-      detail: 'Images from across the web',
-      url: term ? imageSearch(term) : 'https://images.google.com/',
-    },
-    {
-      name: 'Cosmos',
-      detail: 'Art direction, branding and typography',
-      url:
-        term && !/^\.{1,2}$/.test(term)
-          ? 'https://www.cosmos.so/search/elements/' + encodeURIComponent(term)
-          : 'https://www.cosmos.so/explore/ui-ux',
-    },
-    {
-      name: 'Mobbin',
-      detail: term ? 'Public Mobbin screens via Google Images' : 'Mobile screens and app flows',
-      url: term
-        ? imageSearch('site:mobbin.com/explore/ ' + term)
-        : 'https://mobbin.com/explore/mobile/screens',
-    },
-  ]
+  const [scope, select] = useState('Google Images')
+  const [results, setResults] = useState<Result[]>()
+  const search = useAction()
+  function reset() {
+    setResults(undefined)
+    search.clearError()
+  }
   function review(file?: File) {
     if (!file) return fail('Copy an image first, or choose a file.')
     if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 4194304)
@@ -121,35 +102,72 @@ function WebSearch({ add }: { add: Add }) {
     }
   }
   return (
-    <section className="web-search" aria-label="Search outside Slopless">
+    <section className="web-search" aria-label="Image search">
+      <fieldset className="web-scopes" disabled={search.pending} aria-label="Search source">
+        {['Google Images', 'Mobbin', 'Cosmos'].map((name) => (
+          <button
+            key={name}
+            aria-pressed={scope === name}
+            onClick={() => {
+              if (scope !== name) {
+                select(name)
+                reset()
+              }
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </fieldset>
       <form
+        className="controls"
         onSubmit={(e) => {
           e.preventDefault()
-          window.open(links[0].url, '_blank', 'noopener,noreferrer')
+          if (!term) return
+          search.run(async () => {
+            setResults(undefined)
+            setResults(await api({ query: term, scope }, '?images'))
+          })
         }}
       >
-        <SearchBox
-          query={query}
-          change={change}
-          placeholder="Try editorial layouts or app onboarding"
-        />
+        <fieldset disabled={search.pending}>
+          <SearchBox
+            query={query}
+            change={(value) => {
+              change(value)
+              reset()
+            }}
+            placeholder="Try editorial layouts or app onboarding"
+          />
+        </fieldset>
+        <ActionButton disabled={!term || search.pending}>
+          {search.pending ? 'Searching…' : 'Search'}
+        </ActionButton>
       </form>
-      <p>Choose where to {term ? 'search' : 'browse'}. Each site opens in a new tab.</p>
-      <div className="search-links">
-        {links.map((link) => (
-          <a
-            key={link.name}
-            href={link.url}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={link.name}
-          >
-            <strong>{link.name}</strong>
-            <span>{link.detail}</span>
-            <ArrowUpRight />
-          </a>
-        ))}
-      </div>
+      {search.error ? (
+        <p role="alert">{search.error}</p>
+      ) : results?.length === 0 ? (
+        <p role="status">
+          No matches.{' '}
+          {scope === 'Google Images'
+            ? 'Try a broader search.'
+            : 'Try Google Images for more results.'}
+        </p>
+      ) : (
+        <p role="status">
+          {scope === 'Google Images'
+            ? 'Search the web with Google Images.'
+            : 'Search public ' + scope + ' pages indexed by Google Images.'}{' '}
+          {results && 'Save a preview with its source using +.'}
+        </p>
+      )}
+      {results && (
+        <div className="collection gallery">
+          {results.map((item) => (
+            <Suggestion key={item.image} item={item} add={add} web />
+          ))}
+        </div>
+      )}
       <div
         className="capture"
         onDragOver={(e) => e.preventDefault()}
@@ -168,7 +186,7 @@ function WebSearch({ add }: { add: Add }) {
             .
           </p>
         </div>
-        <ActionButton onClick={paste}>
+        <ActionButton primary={false} onClick={paste}>
           <ClipboardPaste />
           Paste image
         </ActionButton>
@@ -235,7 +253,8 @@ function Browse({ museum, add }: { museum: boolean; add: Add }) {
   )
 }
 
-function Suggestion({ item, add }: { item: Result; add: Add }) {
+function Suggestion({ item, add, web = false }: { item: Result; add: Add; web?: boolean }) {
+  const [expanded, expand] = useState(false)
   const card = useRef<HTMLElement>(null)
   const [file, set] = useState<File>()
   const [preview, show] = useState('')
@@ -277,8 +296,8 @@ function Suggestion({ item, add }: { item: Result; add: Add }) {
       <button
         className="ref"
         disabled={!file || failed}
-        aria-label={'Add ' + item.title}
-        onClick={() => file && add(file, item.source)}
+        aria-label={(web ? 'Preview ' : 'Add ') + item.title}
+        onClick={() => (web ? expand(true) : file && add(file, item.source))}
       >
         <div className={'thumb ' + (item.source ? 'art' : '')}>
           {failed ? (
@@ -286,9 +305,11 @@ function Suggestion({ item, add }: { item: Result; add: Add }) {
           ) : preview ? (
             <>
               <img alt={item.title} src={preview} onError={() => fail(true)} />
-              <i>
-                <Plus />
-              </i>
+              {!web && (
+                <i>
+                  <Plus />
+                </i>
+              )}
             </>
           ) : (
             <LoaderCircle className="spin" />
@@ -299,6 +320,35 @@ function Suggestion({ item, add }: { item: Result; add: Add }) {
           <p className="metadata">{item.author}</p>
         </div>
       </button>
+      {web && file && !failed && (
+        <button
+          className="icon web-add"
+          aria-label={'Add ' + item.title}
+          onClick={() => add(file, item.source)}
+        >
+          <Plus />
+        </button>
+      )}
+      {expanded && file && (
+        <Modal title="Image preview" close={() => expand(false)}>
+          <div className="web-detail">
+            <img src={preview} alt={item.title} />
+            <h3>{item.title}</h3>
+            <a href={item.source} target="_blank" rel="noreferrer">
+              {item.author} ↗
+            </a>
+            <ActionButton
+              onClick={() => {
+                expand(false)
+                add(file, item.source)
+              }}
+            >
+              <Plus />
+              Add preview
+            </ActionButton>
+          </div>
+        </Modal>
+      )}
       {item.source && (
         <a
           href={item.source}

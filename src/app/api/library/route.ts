@@ -1,3 +1,4 @@
+import { searchImages, webPreview } from '@/lib/web-images'
 import { searchArt, artwork } from '@/lib/discovery'
 import { currentSettings, validateSettings } from '@/lib/directions'
 import { randomUUID } from 'node:crypto'
@@ -27,6 +28,7 @@ export async function GET(req: Request) {
   try {
     const store = await access(req)
     const query = new URL(req.url).searchParams
+    if (query.has('webPreview')) return await webPreview(query.get('webPreview'))
     if (query.has('artwork'))
       return await artwork(
         z
@@ -58,6 +60,8 @@ export async function POST(req: Request) {
     const store = await access(req)
     const size = Number(req.headers.get('content-length'))
     if (size > 4_400_000) throw new Problem(413, 'Choose a screenshot up to 4 MB.')
+    if (new URL(req.url).searchParams.has('images'))
+      return json(await searchImages(await req.json()))
     const { projects, references } = await store.list()
     if (req.headers.get('content-type')?.startsWith('multipart/form-data')) {
       const data = await req.formData()

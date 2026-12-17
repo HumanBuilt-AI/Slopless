@@ -20,12 +20,12 @@ A **direction** is a reusable set of preferences, avoidances and up to 12 select
 1. **Directions** starts with **Master**. Rename it, edit it or make a different direction your default. A quick start replay creates a separate draft after your first save.
 2. Open any project and choose **Design direction** to pin a direction. Select **Default** to follow future changes to the workspace default.
 3. In **Build brief**, a named direction applies once. The brief shows which setting won, what was selected and why. The optional project expands the search beyond your chosen examples.
-4. In **Discover → Web search**, enter a phrase and choose Google Images, Cosmos or Mobbin. Each opens in a new tab. Return to Slopless and paste or drop a PNG or JPEG up to 4 MB. Review the project and add the original source URL before saving. Only save images you have permission to use.
+4. In **Discover → Web search**, choose Google Images, Mobbin or Cosmos and submit a phrase. Open an image to preview it or use **+** to review the thumbnail with its source URL before saving. Only save images you have permission to use. For a higher-resolution copy, paste or drop a PNG or JPEG up to 4 MB.
 
 ### Discover sources and privacy
 
-- Google Images and Cosmos open keyword results directly. With keywords, Mobbin searches public Mobbin pages via Google Images. Leave the field blank to open Mobbin’s screen library. Pressing Enter searches Google Images.
-- Typing stays local until you open a search. Slopless sends no private references, directions or notes to these sites. **Paste image** requests clipboard access on click. You can also use the keyboard paste shortcut or choose a file.
+- Set `SERPAPI_API_KEY` in the server’s private `.env.local` or hosting environment and restart. Each submitted search can use a SerpApi credit. Mobbin and Cosmos restrict Google Images to publicly indexed pages on those domains. Coverage varies.
+- Typing stays local. Only the submitted search and site restriction go to SerpApi for Google Images. No private library data is included. The server loads previews from Google or SerpApi. **Paste image** requests clipboard access on click.
 - **Starter designs** searches nine bundled examples. **Art Institute of Chicago** sends your query to the [museum](https://api.artic.edu/docs/) for public-domain artwork.
 
 [Desktop preview](docs/discover/desktop.jpg) · [Phone preview](docs/discover/phone.jpg)

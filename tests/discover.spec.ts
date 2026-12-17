@@ -10,26 +10,26 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole('button', { name: 'Discover', exact: true }).click()
 })
 
-test('web search links open separately and carry only the typed search', async ({ page }) => {
-  const link = (name: string) => page.getByRole('link', { name, exact: true })
-  const search = page.getByLabel('Search inspiration')
-  await expect(link('Mobbin')).toHaveAttribute('href', 'https://mobbin.com/explore/mobile/screens')
-  await expect(link('Cosmos')).toHaveAttribute('href', 'https://www.cosmos.so/explore/ui-ux')
-  await expect(link('Google Images')).toHaveAttribute('href', 'https://images.google.com/')
-  await expect(page.getByText(/Awwwards|Siteinspire|One Page Love/)).toHaveCount(0)
-  const term = 'UI & type / café #3'
-  await search.fill(term)
-  const url = async (name: string) => new URL((await link(name).getAttribute('href'))!)
-  expect((await url('Google Images')).searchParams.get('q')).toBe(term)
-  expect((await url('Google Images')).searchParams.get('udm')).toBe('2')
-  expect((await url('Mobbin')).searchParams.get('q')).toBe('site:mobbin.com/explore/ ' + term)
-  expect((await url('Cosmos')).href).toBe(
-    'https://www.cosmos.so/search/elements/' + encodeURIComponent(term),
+test('search, preview and add without leaving Discover', async ({ page }) => {
+  const searches: unknown[] = []
+  await page.route('**/api/library?images', (route) => {
+    searches.push(route.request().postDataJSON())
+    return route.fulfill({
+      json: [
+        {
+          title: 'Music player',
+          author: 'mobbin.com',
+          image: '?webPreview=test',
+          source: 'https://mobbin.com/example',
+        },
+      ],
+    })
+  })
+  await page.route('**/api/library?webPreview=test', (route) =>
+    route.fulfill({ path: 'public/examples/forma.jpg', contentType: 'image/jpeg' }),
   )
-  for (const name of ['Google Images', 'Mobbin', 'Cosmos']) {
-    await expect(link(name)).toHaveAttribute('target', '_blank')
-    await expect(link(name)).toHaveAttribute('rel', 'noreferrer')
-  }
+  await page.getByRole('button', { name: 'Mobbin' }).click()
+  const search = page.getByLabel('Search inspiration')
   await search.fill('Music player controls')
   await page.screenshot({ path: 'test-results/discover-web.jpg', quality: 90 })
   for (const width of [390, 320]) {
@@ -39,6 +39,16 @@ test('web search links open separately and carry only the typed search', async (
     if (width === 390)
       await page.screenshot({ path: 'test-results/discover-phone.jpg', quality: 90 })
   }
+  expect(searches).toEqual([])
+  await search.press('Enter')
+  await page.getByRole('button', { name: 'Preview Music player' }).click()
+  await page.getByRole('button', { name: 'Add preview' }).click()
+  await expect(page.getByLabel('Source URL')).toHaveValue('https://mobbin.com/example')
+  await expect(page.getByAltText('Selected screenshot')).toBeVisible()
+  expect(searches).toEqual([{ query: 'Music player controls', scope: 'Mobbin' }])
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Cosmos' }).click()
+  await expect(page.getByRole('button', { name: 'Preview Music player' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Art Institute of Chicago' }).click()
   await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeDisabled()
 })
