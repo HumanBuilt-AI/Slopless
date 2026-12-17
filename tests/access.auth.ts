@@ -124,6 +124,28 @@ test('closed signup still supports password login and a canceled callback', asyn
   await expect(page.getByText('Skip to library')).toBeVisible()
 })
 
+test('a signed-in brief points Codex to the hosted library', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await setup(page)
+  await page.getByText('Continue with Google').click()
+  await page.getByText('Skip to library').click()
+  await page.getByRole('button', { name: 'Build brief' }).click()
+  const dialog = page.getByRole('dialog')
+  const task = 'A quiet product photograph'
+  await dialog.getByLabel('What are you designing?').fill(task)
+  await dialog.getByRole('button', { name: 'Generate brief' }).click()
+  await dialog.getByRole('button', { name: 'Copy prompt' }).click()
+  await expect(dialog.getByRole('button', { name: 'Copied' })).toBeVisible()
+  const prompt = await page.evaluate(() => navigator.clipboard.readText())
+  expect(prompt).toContain('slopless_cloud')
+  expect(prompt).not.toContain(session.refresh_token)
+  expect(JSON.parse(prompt.slice(prompt.indexOf('{'), prompt.lastIndexOf('}') + 1))).toMatchObject({
+    task,
+    expected_library: 'hosted',
+    expected_selection: { direction_id: 'master', match_ids: [], candidate_ids: [] },
+  })
+})
+
 test('a link with no browser verifier cannot open a session', async ({ page }) => {
   const calls = await setup(page)
   await page.goto('/?code=unknown')

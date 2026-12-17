@@ -41,6 +41,7 @@ export async function cloudStore(
   const bucket = db.storage.from('slopless')
   const path = (id: string) => user.id + '/' + id + '.jpg'
   return {
+    kind: 'hosted',
     async list() {
       const [projects, refs] = await Promise.all([
         db.from('slo_projects').select('name').order('created'),
