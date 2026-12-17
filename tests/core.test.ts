@@ -187,3 +187,34 @@ test('museum search and image retrieval reject restricted works and arbitrary im
   await assert.rejects(artwork('43'), /unavailable/)
   assert.equal(requests.length, 2)
 })
+
+test('project changes preserve direction and upload links on rename and move references safely', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'slo-project-'))
+  try {
+    const db = localStore(folder)
+    const raw = initialSettings()
+    raw.revision = 1
+    raw.assignments = [{ project: 'Studio site', directionId: raw.defaultId }]
+    await db.saveSettings(raw)
+    const key = await invite(db, { project: 'Studio site', note: '', source: '' })
+    const before = await db.list()
+    await db.changeProject('Studio site', 'New studio', null)
+    assert.equal((await ticket(db, key)).project, 'New studio')
+    assert.deepEqual(((await db.settings()) as typeof raw).assignments, [
+      { project: 'New studio', directionId: raw.defaultId },
+    ])
+    await assert.rejects(db.changeProject('New studio', null, null))
+    await assert.rejects(db.changeProject('New studio', 'Product UI', null))
+    await db.changeProject('New studio', null, 'Product UI')
+    const after = await db.list()
+    assert.equal(after.references.length, before.references.length)
+    assert.ok(after.references.every((r) => after.projects.includes(r.project)))
+    assert.deepEqual(((await db.settings()) as typeof raw).assignments, [])
+    await assert.rejects(ticket(db, key))
+    await db.addProject('Empty')
+    await db.changeProject('Empty', null, null)
+    assert.deepEqual((await db.list()).projects, after.projects)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})

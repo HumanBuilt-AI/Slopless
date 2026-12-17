@@ -9,6 +9,7 @@ export interface Store {
   list(): Promise<Library>
   settings(): Promise<unknown>
   saveSettings(settings: Settings): Promise<void>
+  changeProject(project: string, rename: string | null, moveTo: string | null): Promise<void>
   addProject(name: string): Promise<void>
   create(ref: Reference, bytes: Buffer): Promise<void>
   update(ref: Reference): Promise<void>

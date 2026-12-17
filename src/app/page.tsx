@@ -19,6 +19,7 @@ import {
   X,
   Check,
   ChevronDown,
+  Pencil,
   FolderPlus,
   ArrowDownToLine,
   LoaderCircle,
@@ -40,14 +41,15 @@ import { guidelines } from '@/lib/brief'
 import { ActionButton, Brand, Modal, Artwork, ProjectDot } from './shared'
 import { AuthGate } from './auth'
 import { api, cloud, message, type State } from './client'
-import { Brief, Editor, NewProject, type Draft } from './forms'
+import { Brief, Editor, EditProject, NewProject, type Draft } from './forms'
 import { Connection, Consent } from './connection'
 
-type Panel = 'upload' | 'edit' | 'project' | 'brief' | 'connect' | 'settings' | 'menu'
+type Panel = 'manage' | 'upload' | 'edit' | 'project' | 'brief' | 'connect' | 'settings' | 'menu'
 const titles = {
   upload: 'Add reference',
   edit: 'Reference details',
   project: 'New project',
+  manage: 'Edit project',
   brief: 'Build a brief',
   connect: 'Connect MCP',
   settings: 'Workspace',
@@ -506,6 +508,16 @@ function Workspace({ user }: { user: string }) {
               </button>
             )}
             <h1>{title}</h1>
+            {view === 'project' && (
+              <button
+                className="icon edit-project"
+                title="Edit project"
+                aria-label="Edit project"
+                onClick={() => open('manage')}
+              >
+                <Pencil />
+              </button>
+            )}
           </div>
           {view === 'all' && (
             <button className="btn new-project" onClick={() => open('project')}>
@@ -833,6 +845,19 @@ function Workspace({ user }: { user: string }) {
                 </button>
               )}
             </div>
+          )}
+          {panel === 'manage' && (
+            <EditProject
+              project={project}
+              library={lib}
+              close={close}
+              done={(next, name) => {
+                save({ ...lib, ...next })
+                if (name) go('project', name)
+                else go('all')
+                say(name ? 'Project renamed' : 'Project deleted')
+              }}
+            />
           )}
           {panel === 'project' && (
             <NewProject

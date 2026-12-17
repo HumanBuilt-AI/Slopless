@@ -372,6 +372,138 @@ export function Editor({
   )
 }
 
+export function EditProject({
+  project,
+  library,
+  close,
+  done,
+}: {
+  project: string
+  library: State
+  close: () => void
+  done: (next: Pick<State, 'projects' | 'references' | 'settings'>, name: string | null) => void
+}) {
+  const [name, setName] = useState(project)
+  const [deleting, setDeleting] = useState(false)
+  const [moveTo, move] = useState('')
+  const { run, error, pending, clearError } = useAction()
+  const count = library.references.filter((r) => r.project === project).length
+  const others = library.projects.filter((p) => p !== project)
+  const blocked = count > 0 && !others.length
+  const label = count === 1 ? '1 reference' : count + ' references'
+  return (
+    <form
+      className="pad stack project-editor"
+      onSubmit={(e) => {
+        e.preventDefault()
+        run(async () => {
+          const next = await api(
+            deleting
+              ? { action: 'delete-project', project, moveTo }
+              : { action: 'rename-project', project, name: name.trim() },
+          )
+          done(next, deleting ? null : name.trim())
+        })
+      }}
+    >
+      {deleting ? (
+        <>
+          <h3>Delete “{project}”?</h3>
+          {blocked ? (
+            <p>Create another project first so you can keep your {label}.</p>
+          ) : (
+            <>
+              {count > 0 && (
+                <label>
+                  Move {label} to
+                  <select required autoFocus value={moveTo} onChange={(e) => move(e.target.value)}>
+                    <option disabled value="">
+                      Choose a project
+                    </option>
+                    {others.map((p) => (
+                      <option key={p}>{p}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <p className="helper">
+                {count ? 'Your references and notes will be kept.' : 'This project is empty.'} Any
+                pending upload links will expire. This can’t be undone.
+              </p>
+            </>
+          )}
+        </>
+      ) : (
+        <>
+          <label>
+            Project name
+            <input
+              required
+              autoFocus
+              onFocus={(e) => e.target.select()}
+              maxLength={60}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
+          <p className="helper">{label} · Renaming keeps your references and project direction.</p>
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <div className="project-buttons">
+        {deleting ? (
+          <>
+            <button
+              type="button"
+              className="btn"
+              disabled={pending}
+              onClick={() => {
+                clearError()
+                setDeleting(false)
+              }}
+            >
+              Back
+            </button>
+            {!blocked && (
+              <button
+                className="btn primary danger-bg"
+                type="submit"
+                disabled={pending || (!!count && !moveTo)}
+              >
+                {count ? 'Move and delete project' : 'Delete project'}
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <button
+              className="danger"
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                clearError()
+                setDeleting(true)
+              }}
+            >
+              <Trash2 />
+              Delete project
+            </button>
+            <button className="btn" type="button" onClick={close}>
+              Cancel
+            </button>
+            <ActionButton
+              type="submit"
+              disabled={pending || !name.trim() || name.trim() === project}
+            >
+              Save changes
+            </ActionButton>
+          </>
+        )}
+      </div>
+    </form>
+  )
+}
+
 export function NewProject({ done }: { done: (name: string) => void }) {
   const { run, error, pending } = useAction()
   return (

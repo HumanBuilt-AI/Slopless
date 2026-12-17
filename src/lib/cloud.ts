@@ -90,6 +90,15 @@ export async function cloudStore(
     async addProject(name) {
       check((await db.from('slo_projects').insert({ name })).error)
     },
+    async changeProject(project, rename, moveTo) {
+      const { error } = await db.rpc('slo_change_project', {
+        original: project,
+        new_name: rename,
+        move_to: moveTo,
+      })
+      if (error?.code === 'P0001' || error?.code === '23503') throw conflict()
+      check(error)
+    },
     async create({ id, project, ...meta }, bytes) {
       check((await bucket.upload(path(id), bytes, { contentType: 'image/jpeg' })).error)
       const { error } = await db

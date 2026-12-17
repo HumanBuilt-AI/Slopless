@@ -27,7 +27,7 @@
 }
 body {
   margin: 0;
-  background-color: #252653;
+  background-color: #050609;
   color: var(--ink);
   font:
     15px/1.45 -apple-system,
@@ -38,7 +38,8 @@ body {
   letter-spacing: -0.012em;
   -webkit-font-smoothing: antialiased;
 }
-/* A single fixed surface keeps the same lighting behind the library and its sheets. */
+/* One second of the sampled 8⅓-second cycle spans the viewport.
+   Stops run in reverse because the ribbon moves from left to right. */
 body::before {
   content: '';
   position: fixed;
@@ -46,41 +47,45 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    linear-gradient(rgb(13 17 58 / 21%), rgb(16 15 55 / 40%)),
-    url('/slopless-sky.svg') center / cover no-repeat;
+    linear-gradient(to bottom, transparent, #05060966 15%, #050609db 32%, #050609fa 61%, #050609),
+    linear-gradient(
+      to right,
+      #2043a0 0%,
+      #20419a 7%,
+      #323f95 10%,
+      #553789 13%,
+      #77307f 16%,
+      #90335f 19%,
+      #976122 22%,
+      #a37712 28%,
+      #a4840e 31%,
+      #86860b 34%,
+      #558309 37%,
+      #357d19 40%,
+      #19762e 43%,
+      #0f7530 46%,
+      #016d39 52%,
+      #006553 55%,
+      #0b5c6e 58%,
+      #185289 61%,
+      #1a4a98 67%,
+      #2043a0 73%
+    );
+  background-size:
+    100% 100%,
+    833.333333% 100%;
+  background-repeat: no-repeat, repeat-x;
 }
 @media (prefers-reduced-motion: no-preference) {
   body::before {
-    animation:
-      sky-color 84s ease-in-out infinite,
-      sky-drift 84s ease-in-out infinite;
-  }
-}
-/* Mirror the easing at the loop boundary so the color keeps moving through indigo. */
-@keyframes sky-color {
-  0%,
-  100% {
-    filter: hue-rotate(0deg) saturate(1);
-    animation-timing-function: cubic-bezier(0.32, 0.55, 0.63, 1);
-  }
-  25% {
-    filter: hue-rotate(-62deg) saturate(0.74);
-  }
-  75% {
-    filter: hue-rotate(62deg) saturate(0.72);
-    animation-timing-function: cubic-bezier(0.37, 0, 0.68, 0.45);
+    animation: sky-drift 8.333333s linear infinite;
   }
 }
 @keyframes sky-drift {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
-  }
-  36% {
-    transform: translate(-3%, 2%) scale(1.09);
-  }
-  70% {
-    transform: translate(2%, -2.5%) scale(1.08);
+  to {
+    background-position:
+      0 0,
+      -113.636364% 0;
   }
 }
 button,
@@ -720,6 +725,39 @@ textarea::placeholder {
 }
 .list .favorite {
   position: static;
+}
+.edit-project {
+  background: var(--tint);
+  box-shadow: var(--edge);
+  flex: none;
+}
+.edit-project:hover {
+  background: var(--hover);
+}
+.project-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.project-buttons .danger {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+}
+.project-buttons .danger:hover {
+  text-decoration: underline;
+}
+@media (max-width: 490px) {
+  .project-buttons .danger {
+    width: 100%;
+  }
+  .project-buttons .btn {
+    padding-inline: 12px;
+  }
 }
 .back-to-folders {
   background: var(--tint);
@@ -1394,9 +1432,6 @@ dialog header {
   }
 }
 @media (max-width: 640px) {
-  body::before {
-    background-position: 65% 50%;
-  }
   .heading {
     align-items: start;
     flex-direction: column;
