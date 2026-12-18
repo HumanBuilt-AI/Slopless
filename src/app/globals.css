@@ -1747,3 +1747,77 @@ dialog header {
     left: 12px;
   }
 }
+
+/* Account settings */
+.account b,
+.account em {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.account-address {
+  overflow-wrap: anywhere;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.settings-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--pearl);
+  padding: 4px;
+  border-radius: 14px;
+}
+.settings-tabs button {
+  flex: 1;
+  padding: 10px 2px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.settings-tabs button:hover {
+  color: var(--ink);
+}
+.settings-tabs button[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--hover);
+  box-shadow: var(--edge);
+}
+.profile-photo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.profile-photo .avatar {
+  width: 72px;
+  height: 72px;
+  font-size: 24px;
+  font-weight: 600;
+}
+.profile-photo .text-link {
+  font-size: 14px;
+  text-decoration: underline;
+}
+.account-delete {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+@media (max-height: 790px) {
+  .settings-body {
+    padding-block: 16px;
+  }
+  .settings-body,
+  .settings-body .stack {
+    gap: 12px;
+  }
+  .profile-photo .avatar {
+    width: 56px;
+    height: 56px;
+  }
+}

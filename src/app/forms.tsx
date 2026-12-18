@@ -11,10 +11,31 @@ import {
 import { resolveDirection } from '@/lib/directions'
 import { makeBrief } from '@/lib/brief'
 import { referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
-import { api, mcpLibrary, type State } from './client'
+import { api, mcpLibrary, message, type State } from './client'
 import { ActionButton, Artwork, Modal, ProjectSelect, useAction, CopyButton } from './shared'
 
-export type Draft = Invite & { token?: string; file?: File; showSource?: boolean }
+export type Draft = Invite & { token?: string; files?: File[]; showSource?: boolean }
+function basename(file?: File) {
+  return (
+    file?.name
+      .replace(/\.[^.]+$/, '')
+      .trim()
+      .slice(0, 100) || (file ? 'Untitled' : '')
+  )
+}
+
+function selection(files: File[]) {
+  const valid = files.filter(
+    (file) =>
+      ['image/png', 'image/jpeg'].includes(file.type) && file.size > 0 && file.size <= 4_194_304,
+  )
+  const skipped = files.length - valid.length
+  return {
+    files: valid,
+    warning: skipped ? `Skipped ${skipped}. Choose PNG or JPEG files up to 4 MB each.` : '',
+  }
+}
+
 export function Editor({
   onProjectCreated,
   item,
@@ -27,31 +48,39 @@ export function Editor({
   item?: Reference
   library: State
   draft: Draft
-  done: (r: Reference, deleted?: boolean) => void
+  done: (refs: Reference[], result?: 'deleted' | 'partial') => void
   close: () => void
 }) {
   const [creating, setCreating] = useState(false)
   const [focus, setFocus] = useState(item?.purpose?.focus ?? [])
   const [project, choose] = useState(item?.project || draft.project)
-  const [file, setFile] = useState(draft.file),
-    [preview, url] = useState(''),
-    [title, name] = useState(item?.title || basename(draft.file))
+  const [{ files, warning }, setSelection] = useState(() => selection(draft.files ?? []))
+  const file = files[0]
+  const batch = files.length > 1
+  const [preview, url] = useState(''),
+    [title, name] = useState(item?.title || basename(file))
   const [remove, confirm] = useState(false),
-    [zoom, expand] = useState(false),
-    [warning, warn] = useState('')
-  const { error, pending, run } = useAction()
-  function basename(f?: File) {
-    return f?.name.replace(/\.[^.]+$/, '').slice(0, 100) || ''
-  }
-  function attach(f?: File) {
-    if (!f || item) return
-    if (!['image/png', 'image/jpeg'].includes(f.type) || f.size > 4194304) {
-      warn('Choose a PNG or JPEG up to 4 MB.')
+    [zoom, expand] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const { error, pending, run, clearError } = useAction()
+  const closed = useRef(false)
+  useEffect(() => {
+    closed.current = false
+    return () => {
+      closed.current = true
+    }
+  }, [])
+  function attach(list?: FileList | null) {
+    if (!list?.length || item || pending || creating) return
+    clearError()
+    if (draft.token && list.length > 1) {
+      setSelection({ files: [], warning: 'This link accepts one image.' })
       return
     }
-    warn('')
-    setFile(f)
-    if (!title || title === basename(file)) name(basename(f))
+    const next = selection(Array.from(list))
+    setSelection(next)
+    if (batch || next.files.length > 1 || !title || title === basename(file))
+      name(basename(next.files[0]))
   }
   useEffect(() => {
     if (!file) return
@@ -61,11 +90,17 @@ export function Editor({
   }, [file])
   useEffect(() => {
     function paste(e: ClipboardEvent) {
-      if (!creating && e.clipboardData?.files[0]) attach(e.clipboardData.files[0])
+      attach(e.clipboardData?.files)
     }
     window.addEventListener('paste', paste)
     return () => window.removeEventListener('paste', paste)
   })
+  const saveLabel = item
+    ? 'Save changes'
+    : batch
+      ? `Save ${files.length} references`
+      : 'Save reference'
+  const pendingLabel = batch ? `Saving ${progress} of ${files.length}…` : 'Saving…'
   const editor = (
     <form
       onSubmit={(e) => {
@@ -95,21 +130,44 @@ export function Editor({
                 description: data.get('description'),
               },
             })
-            done(next)
+            done([next])
           } else {
             if (!file) throw Error('Choose a screenshot first.')
             if (purposeLines(purpose).length) data.set('purpose', JSON.stringify(purpose))
-            data.set('image', file)
-            data.set('title', title)
             data.set('project', project)
             data.set('tags', JSON.stringify(tags))
             if (draft.token) data.set('upload', draft.token)
-            done(await api(data))
+            // Keep each request within the per-image limit, even for Select All.
+            const saved: Reference[] = []
+            const failed: File[] = []
+            let failure = ''
+            for (const [index, image] of files.entries()) {
+              if (closed.current) break
+              setProgress(index + 1)
+              data.set('image', image)
+              data.set('title', batch ? basename(image) : title)
+              try {
+                saved.push(await api(data))
+              } catch (err) {
+                failed.push(image)
+                failure ||= message(err)
+              }
+            }
+            if (saved.length) done(saved, failed.length || closed.current ? 'partial' : undefined)
+            if (failed.length) {
+              setSelection({ files: failed, warning: '' })
+              if (batch) name(basename(failed[0]))
+              throw Error(
+                batch
+                  ? `${saved.length} saved. ${failed.length} failed. ${failed[0].name} — ${failure}`
+                  : failure,
+              )
+            }
           }
         })
       }}
     >
-      <div className="editor">
+      <div className="editor" inert={pending}>
         <div className="viewer">
           {item ? (
             <button
@@ -126,25 +184,29 @@ export function Editor({
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault()
-                attach(e.dataTransfer.files[0])
+                attach(e.dataTransfer.files)
               }}
             >
               <input
                 aria-label="Choose screenshot"
                 type="file"
                 accept="image/png,image/jpeg"
-                onChange={(e) => attach(e.target.files?.[0])}
+                multiple={!draft.token}
+                onChange={(e) => {
+                  attach(e.currentTarget.files)
+                  e.currentTarget.value = ''
+                }}
               />
-              {preview ? (
+              {file && preview ? (
                 <>
                   <img alt="Selected screenshot" src={preview} />
-                  <span>Choose another image</span>
+                  <span>{batch ? 'Change selection' : 'Choose another image'}</span>
                 </>
               ) : (
                 <>
                   <Upload size={28} />
-                  <b>Choose a screenshot</b>
-                  <span>Click, drop or paste a PNG or JPEG up to 4 MB.</span>
+                  <b>{draft.token ? 'Choose a screenshot' : 'Choose one or more images'}</b>
+                  <span>Click, drop or paste PNG or JPEG files up to 4 MB each.</span>
                 </>
               )}
             </label>
@@ -168,17 +230,26 @@ export function Editor({
           )}
         </div>
         <div className="stack details">
-          <label>
-            Title
-            <input
-              name="title"
-              value={title}
-              maxLength={100}
-              placeholder="Name this reference"
-              required
-              onChange={(e) => name(e.target.value)}
-            />
-          </label>
+          {batch ? (
+            <div>
+              <b>{files.length} images selected</b>
+              <p className="helper">
+                Each filename becomes a title. The details below apply to all selected images.
+              </p>
+            </div>
+          ) : (
+            <label>
+              Title
+              <input
+                name="title"
+                value={title}
+                maxLength={100}
+                placeholder="Name this reference"
+                required
+                onChange={(e) => name(e.target.value)}
+              />
+            </label>
+          )}
           <ProjectSelect
             projects={library.projects}
             name={project}
@@ -301,8 +372,14 @@ export function Editor({
             <>
               {library.vision && (
                 <label className="opt">
-                  <input type="checkbox" name="vision" value="true" />
-                  Send this screenshot to OpenAI for layout and type analysis
+                  <input
+                    key={batch ? 'batch' : 'single'}
+                    type="checkbox"
+                    name="vision"
+                    value="true"
+                  />
+                  Send {batch ? 'all selected images' : 'this screenshot'} to OpenAI for layout and
+                  type analysis
                 </label>
               )}
               <p className="helper">
@@ -313,7 +390,7 @@ export function Editor({
               </p>
             </>
           )}
-          {(warning || error) && <p role="alert">{warning || error}</p>}
+          {(error || warning) && <p role="alert">{error || warning}</p>}
         </div>
       </div>
       <footer>
@@ -341,7 +418,7 @@ export function Editor({
               onClick={() =>
                 run(async () => {
                   await api({ action: 'delete', id: item.id })
-                  done(item, true)
+                  done([item], 'deleted')
                 })
               }
             >
@@ -354,7 +431,7 @@ export function Editor({
               Cancel
             </button>
             <ActionButton type="submit" disabled={pending || (!item && !file)}>
-              {pending ? 'Saving…' : item ? 'Save changes' : 'Save reference'}
+              {pending ? pendingLabel : saveLabel}
             </ActionButton>
           </>
         )}

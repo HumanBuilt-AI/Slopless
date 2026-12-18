@@ -28,10 +28,8 @@ import {
   Settings2,
   PanelLeft,
   BookOpen,
-  LogOut,
   Images,
   Monitor,
-  UserRound,
   SearchX,
 } from 'lucide-react'
 import { purposeLines, type Reference } from '@/lib/model'
@@ -43,6 +41,7 @@ import { Discover } from './discover'
 import { currentSettings, resolveDirection, type Direction, type Settings } from '@/lib/directions'
 import { guidelines } from '@/lib/brief'
 import { ActionButton, Brand, Modal, Artwork, ProjectDot } from './shared'
+import { AccountSettings, Avatar, useProfile } from './account'
 import { AuthGate } from './auth'
 import { api, cloud, message, type State } from './client'
 import { Brief, Editor, EditProject, NewProject, type Draft } from './forms'
@@ -58,7 +57,7 @@ const titles = {
   manage: 'Edit project',
   brief: 'Build a brief',
   connect: 'Connect MCP',
-  settings: 'Workspace',
+  settings: cloud ? 'Settings' : 'Workspace',
   menu: 'Navigation',
 }
 type View = 'guide' | 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
@@ -82,6 +81,7 @@ export default function Page() {
 }
 
 function Workspace({ user }: { user: string }) {
+  const account = useProfile()
   const [flow, setFlow] = useState<{ tour: boolean; editing?: Direction }>()
   const [override, prefer] = useState('')
   const seen = 'slopless-guide-v1-' + user
@@ -217,8 +217,8 @@ function Workspace({ user }: { user: string }) {
     close()
     window.scrollTo(0, 0)
   }
-  function add(file?: File) {
-    prepare({ project: current, note: '', source: '', file, showSource: view === 'discover' })
+  function add(files?: File[], source = '') {
+    prepare({ project: current, note: '', source, files, showSource: view === 'discover' })
     open(current ? 'upload' : 'project')
   }
   useEffect(() => {
@@ -235,7 +235,7 @@ function Workspace({ user }: { user: string }) {
       }
     }
     function paste(e: ClipboardEvent) {
-      if (!panel && e.clipboardData?.files[0]) add(e.clipboardData.files[0])
+      if (!panel && e.clipboardData?.files.length) add(Array.from(e.clipboardData.files))
     }
     window.addEventListener('keydown', key)
     window.addEventListener('paste', paste)
@@ -346,17 +346,28 @@ function Workspace({ user }: { user: string }) {
           ? a.created.localeCompare(b.created)
           : b.created.localeCompare(a.created),
     )
-  function done(r: Reference, deleted = false) {
+  function done(refs: Reference[], result?: 'deleted' | 'partial') {
+    const deleted = result === 'deleted'
+    const ids = new Set(refs.map((r) => r.id))
     save((prev) => {
       if (!prev) return prev
-      const rest = prev.references.filter((x) => x.id !== r.id)
-      const next = { ...prev, references: deleted ? rest : [r, ...rest] }
+      const rest = prev.references.filter((x) => !ids.has(x.id))
+      const next = { ...prev, references: deleted ? rest : [...refs, ...rest] }
       return { ...next, settings: currentSettings(prev.settings, next) }
     })
+    if (result === 'partial') return
     if (panel === 'upload') {
-      go('project', r.project)
+      go('project', refs[0].project)
     } else close()
-    say(deleted ? 'Reference deleted' : panel === 'edit' ? 'Changes saved' : 'Reference saved')
+    say(
+      deleted
+        ? 'Reference deleted'
+        : panel === 'edit'
+          ? 'Changes saved'
+          : refs.length > 1
+            ? `${refs.length} references saved`
+            : 'Reference saved',
+    )
   }
   async function star(r: Reference) {
     try {
@@ -370,6 +381,25 @@ function Workspace({ user }: { user: string }) {
       fail(message(e))
     }
   }
+  const exportNotes = (
+    <button
+      className="btn"
+      onClick={() => {
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(
+          new Blob([JSON.stringify({ projects, references, settings: lib.settings }, null, 2)], {
+            type: 'application/json',
+          }),
+        )
+        link.download = 'slopless-notes.json'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+      }}
+    >
+      <ArrowDownToLine />
+      Export notes and metadata
+    </button>
+  )
   const navigation = (
     <nav aria-label="Library">
       <button aria-current={view === 'all' ? 'page' : undefined} onClick={() => go('all')}>
@@ -450,14 +480,20 @@ function Workspace({ user }: { user: string }) {
         </button>
       </div>
       <button
-        aria-label="Workspace"
-        title="Workspace settings"
+        aria-label={cloud ? 'Account settings' : 'Workspace'}
+        title={cloud ? 'Account settings' : 'Workspace settings'}
         className="account"
         onClick={() => open('settings')}
       >
-        <span className="avatar">{cloud ? <UserRound /> : <Monitor />}</span>
+        {cloud ? (
+          <Avatar profile={account.profile} email={user} />
+        ) : (
+          <span className="avatar">
+            <Monitor />
+          </span>
+        )}
         <b>
-          Workspace
+          {cloud ? account.profile?.display_name || 'My account' : 'Workspace'}
           <em>{cloud ? user : 'On this device'}</em>
         </b>
         <Settings2 />
@@ -476,7 +512,7 @@ function Workspace({ user }: { user: string }) {
       onDrop={(e) => {
         e.preventDefault()
         over(false)
-        if (!panel && e.dataTransfer.files[0]) add(e.dataTransfer.files[0])
+        if (!panel && e.dataTransfer.files.length) add(Array.from(e.dataTransfer.files))
       }}
     >
       {drag && (
@@ -624,10 +660,7 @@ function Workspace({ user }: { user: string }) {
         ) : view === 'discover' ? (
           <Discover
             references={lib.references}
-            add={(file, source = '') => {
-              prepare({ project: current, note: '', source, file, showSource: true })
-              open(current ? 'upload' : 'project')
-            }}
+            add={(file, source) => add(file ? [file] : undefined, source)}
           />
         ) : view === 'rules' ? (
           <div className="rules">
@@ -812,21 +845,31 @@ function Workspace({ user }: { user: string }) {
         >
           {panel === 'gut' && gut}
           {panel === 'menu' && navigation}
-          {panel === 'settings' && (
+          {panel === 'settings' && cloud && (
+            <AccountSettings
+              account={account}
+              email={user}
+              onSaved={() => {
+                close()
+                say('Profile saved')
+              }}
+            >
+              {exportNotes}
+            </AccountSettings>
+          )}
+          {panel === 'settings' && !cloud && (
             <div className="pad stack">
-              <h3>{cloud ? user : 'Local workspace'}</h3>
+              <h3>Local workspace</h3>
               <p>
-                {cloud
-                  ? 'Your project library is stored in your signed-in Supabase account.'
-                  : 'Your uploads and edits are saved on this Mac. You can browse sample designs in Discover.'}
+                Your uploads and edits are saved on this Mac. You can browse sample designs in
+                Discover.
               </p>
               <p className="helper">
                 {lib.vision
                   ? 'OpenAI analysis is available when you opt in during upload.'
                   : 'Local color analysis is active. Configure OPENAI_API_KEY to enable optional visual analysis.'}
               </p>
-              {!cloud &&
-                references.some((r) => r.example) &&
+              {references.some((r) => r.example) &&
                 (confirmClear ? (
                   <div className="stack">
                     <p>
@@ -860,32 +903,7 @@ function Workspace({ user }: { user: string }) {
                     Clear starter examples
                   </button>
                 ))}
-              <button
-                className="btn"
-                onClick={() => {
-                  const link = document.createElement('a')
-                  link.href = URL.createObjectURL(
-                    new Blob(
-                      [JSON.stringify({ projects, references, settings: lib.settings }, null, 2)],
-                      {
-                        type: 'application/json',
-                      },
-                    ),
-                  )
-                  link.download = 'slopless-notes.json'
-                  link.click()
-                  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-                }}
-              >
-                <ArrowDownToLine />
-                Export notes and metadata
-              </button>
-              {cloud && (
-                <button className="btn" onClick={() => cloud?.auth.signOut()}>
-                  <LogOut />
-                  Sign out
-                </button>
-              )}
+              {exportNotes}
             </div>
           )}
           {panel === 'manage' && (
@@ -911,7 +929,7 @@ function Workspace({ user }: { user: string }) {
             <NewProject
               done={(name) => {
                 save({ ...lib, projects: [...projects, name] })
-                if (!current || draft.file) {
+                if (!current || draft.files?.length) {
                   choose(name)
                   show('project')
                   prepare({ ...draft, project: name })
