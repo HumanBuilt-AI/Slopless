@@ -241,6 +241,7 @@ function Walkthrough({ start }: { start: () => void }) {
 }
 
 export function DirectionFlow({
+  gutCheck,
   library,
   save,
   editing,
@@ -249,6 +250,7 @@ export function DirectionFlow({
   exit,
   connect,
 }: {
+  gutCheck: () => void
   editing?: Direction
   updateLibrary: (library: State) => void
   tour: boolean
@@ -390,6 +392,9 @@ export function DirectionFlow({
               <button className="text-link" onClick={() => show('demo')}>
                 <CirclePlay />
                 How it works
+              </button>
+              <button className="text-link" onClick={gutCheck}>
+                Try Gut Check
               </button>
             </div>
           </div>

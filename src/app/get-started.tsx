@@ -14,9 +14,11 @@ function Snippet({ label, value }: { label: string; value: string }) {
 export function GetStarted({
   connect,
   directions,
+  gutCheck,
 }: {
   connect: () => void
   directions: () => void
+  gutCheck: () => void
 }) {
   const [agent, select] = useState('Claude Code')
   const claude = agent === 'Claude Code'
@@ -52,6 +54,13 @@ export function GetStarted({
         </p>
         <button className="btn" onClick={directions}>
           View Directions
+        </button>
+        <p>
+          Want a quick warm-up? Swipe through 12 sample designs in Gut Check. Your reactions stay in
+          this browser and won’t change your brief.
+        </p>
+        <button className="btn" onClick={gutCheck}>
+          Try Gut Check
         </button>
       </section>
       <section>
