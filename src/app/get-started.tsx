@@ -56,8 +56,8 @@ export function GetStarted({
           View Directions
         </button>
         <p>
-          Want a quick warm-up? Swipe through 12 sample designs in Gut Check. Your reactions stay in
-          this browser and won’t change your brief.
+          Rate 12 designs in Gut Check, then choose whether to use recurring preferences in your
+          briefs. Your project instructions come first.
         </p>
         <button className="btn" onClick={gutCheck}>
           Try Gut Check

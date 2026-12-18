@@ -22,6 +22,7 @@ import {
   resolveDirection,
 } from '@/lib/directions'
 import { purposeLines, same, type Reference } from '@/lib/model'
+import { gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
 import { Editor, NewProject } from './forms'
 import { ActionButton, Artwork, Brand, CopyButton, Modal, useAction } from './shared'
@@ -774,6 +775,7 @@ export function DirectionFlow({
                   {draft.decisions?.map((decision) => (
                     <p key={decision}>Approved — {decision}</p>
                   ))}
+                  {brief.gut && <p>Gut Check · {gutSummary(brief.gut)}</p>}
                   {brief.matches.map((r) => (
                     <div className="match-row" key={r.id}>
                       <Artwork item={r} />

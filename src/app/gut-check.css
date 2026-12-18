@@ -83,6 +83,9 @@
   font-size: 12px;
   margin: 8px auto 0;
 }
+dialog.wide:has(.gut-results) {
+  width: min(640px, 95vw);
+}
 .gut-results {
   max-width: 520px;
   margin: auto;
@@ -92,8 +95,35 @@
   border-bottom: 1px solid var(--line);
   padding: 16px 0;
 }
-.gut-results .btn {
-  margin: 18px 4px 0;
+.gut-summary {
+  margin: 20px auto;
+  text-align: left;
+  line-height: 1.5;
+}
+.gut-summary p {
+  margin: 8px 0;
+  font-size: 15px;
+}
+.gut-summary p:last-child {
+  color: var(--muted);
+  font-size: 14px;
+}
+.gut-summary strong {
+  display: block;
+}
+.gut-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 14px auto;
+}
+.gut-results > .btn {
+  margin: 12px 4px;
+}
+.gut [role='status'] {
+  max-width: 480px;
+  line-height: 1.5;
 }
 .gut-zoom {
   overflow: auto;

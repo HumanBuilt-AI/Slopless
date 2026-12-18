@@ -1,3 +1,4 @@
+import { gutDraftKey } from '@/lib/gut-check'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LogOut } from 'lucide-react'
 import { cloud } from './client'
@@ -373,14 +374,19 @@ function Access({ email, children }: { email: string; children: ReactNode }) {
                   (await response.json().catch(() => null))?.error ||
                     'Could not delete this account.',
                 )
+              try {
+                localStorage.removeItem(gutDraftKey(email))
+              } catch {
+                /* Browser storage may be unavailable. */
+              }
               await cloud!.auth.signOut({ scope: 'local' })
               location.replace('/')
             })
           }}
         >
           <p>
-            This permanently deletes your profile, feedback, projects, images and directions. You
-            must have signed in within the last 10 minutes.
+            This permanently deletes your profile, feedback, projects, images, Directions and saved
+            Gut Check reactions. You must have signed in within the last 10 minutes.
           </p>
           <label>
             Type DELETE to confirm

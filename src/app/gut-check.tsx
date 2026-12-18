@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Undo2, Maximize2 } from 'lucide-react'
-import { Modal } from './shared'
+import { Modal, useAction } from './shared'
+import { api, cloud } from './client'
+import type { Settings } from '@/lib/directions'
+import { designIds as ids, gutDraftKey, gutPreferences, type GutResult } from '@/lib/gut-check'
 import './gut-check.css'
 
 const labels = ['👎 Not for me', '😐 Neutral', '❤️ Love it']
 const tasks = ['Portfolio', 'Print plans', 'Notifications']
-const ids = Array.from({ length: 12 }, (_, i) => i + 1)
 type Round = { order: number[]; votes: number[] }
 function start(): Round {
   const order = [...ids]
@@ -15,7 +17,10 @@ function start(): Round {
   }
   return { order, votes: [] }
 }
-function restore(key: string) {
+function savedRound(saved: GutResult): Round {
+  return { order: ids, votes: saved.votes }
+}
+function restore(key: string, saved?: GutResult) {
   try {
     const r: Round = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (
@@ -29,7 +34,7 @@ function restore(key: string) {
     )
       return r
   } catch {}
-  return start()
+  return saved ? savedRound(saved) : start()
 }
 const image = (id: number) => '/gut-check/' + id + '.webp'
 const task = (id: number) => tasks[(id - 1) % 3]
@@ -37,16 +42,48 @@ const pose = (x: number, y: number) =>
   'translate3d(' + x + 'px,' + y + 'px,0) rotate(' + Math.max(-16, Math.min(16, x / 28)) + 'deg)'
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 type Drag = { id: number; x: number; y: number; limit: number; samples: number[][] }
-export function GutCheck({ user, close }: { user: string; close: () => void }) {
-  const key = 'slopless-gut-v1-' + user
-  const [round, set] = useState(() => restore(key)),
+export function GutCheck({
+  user,
+  settings,
+  save,
+  close,
+}: {
+  user: string
+  settings: Settings
+  save: (next: Settings) => void
+  close: () => void
+}) {
+  const saved = settings.gutCheck
+  const { run, pending, error, clearError } = useAction()
+  const key = gutDraftKey(user)
+  const [round, set] = useState(() => restore(key, saved)),
     [inspect, zoom] = useState(false),
-    [restart, ask] = useState(false),
+    [restart, ask] = useState<false | 'replace' | 'clear'>(false),
     [temporary, warn] = useState(false)
   const { votes, order } = round,
     n = votes.length,
     id = order[n],
     next = order[n + 1]
+  const complete = n === ids.length
+  const result: GutResult = {
+    version: 1,
+    enabled: true,
+    votes: ids.map((design) => votes[order.indexOf(design)]),
+  }
+  const matchesSaved = complete && !!saved && result.votes.every((v, i) => saved.votes[i] === v)
+  const prefs = complete ? gutPreferences(result) : null
+  function persist(value: GutResult | null) {
+    run(async () => {
+      const next: Settings = await api({
+        action: 'gut-check',
+        revision: settings.revision,
+        result: value,
+      })
+      save(next)
+      if (!value) set(start())
+      ask(false)
+    })
+  }
   const front = useRef<HTMLDivElement>(null),
     back = useRef<HTMLImageElement>(null),
     stamp = useRef<HTMLSpanElement>(null)
@@ -54,13 +91,15 @@ export function GutCheck({ user, close }: { user: string; close: () => void }) {
     busy = useRef(false)
   useEffect(() => {
     try {
-      localStorage.setItem(key, JSON.stringify(round))
+      if (matchesSaved) localStorage.removeItem(key)
+      else localStorage.setItem(key, JSON.stringify(round))
     } catch {
       warn(true)
     }
-  }, [key, round])
+  }, [key, round, matchesSaved])
   function undo() {
-    if (!busy.current && !drag.current && n) {
+    if (!pending && !busy.current && !drag.current && n) {
+      clearError()
       ask(false)
       set({ order, votes: votes.slice(0, -1) })
     }
@@ -195,7 +234,7 @@ export function GutCheck({ user, close }: { user: string; close: () => void }) {
     <div className="gut">
       <div className="gut-top">
         <span aria-live="polite">{id ? n + 1 + ' / 12 · ' + task(id) : 'Your reactions'}</span>
-        <button className="text-link" disabled={!n} onClick={undo}>
+        <button className="text-link" disabled={!n || pending} onClick={undo}>
           <Undo2 /> Undo
         </button>
       </div>
@@ -248,41 +287,129 @@ export function GutCheck({ user, close }: { user: string; close: () => void }) {
               <strong>{votes.filter((v) => v === i).length}</strong>
             </div>
           ))}
+          <section className="gut-summary" aria-label="Brief preferences">
+            <h3>{prefs ? 'Suggested preferences' : 'No clear pattern yet'}</h3>
+            {prefs ? (
+              <>
+                {prefs.favor.length > 0 && (
+                  <p>
+                    <strong>Favor</strong> {prefs.favor.join(' · ')}
+                  </p>
+                )}
+                {prefs.avoid.length > 0 && (
+                  <p>
+                    <strong>Use less of</strong> {prefs.avoid.join(' · ')}
+                  </p>
+                )}
+                <p>
+                  These suggestions guide open choices. Your instructions and references come first.
+                </p>
+              </>
+            ) : (
+              <p>
+                We only suggest a preference after a pattern repeats. This round won’t add guidance
+                to briefs.
+              </p>
+            )}
+          </section>
           {restart ? (
             <>
-              <p>Replace this round and its reactions?</p>
-              <button className="btn" onClick={() => ask(false)}>
+              <p>
+                {restart === 'clear'
+                  ? 'Remove your saved reactions and stop using them in briefs?'
+                  : saved
+                    ? 'Start over? Your saved round stays in place until you save a new one.'
+                    : 'Replace this round and its reactions?'}
+              </p>
+              <button className="btn" disabled={pending} onClick={() => ask(false)}>
                 Cancel
               </button>
               <button
                 className="btn"
+                disabled={pending}
                 onClick={() => {
+                  if (restart === 'clear') return persist(null)
                   ask(false)
+                  clearError()
                   set(start())
                 }}
               >
-                Replace round
+                {restart === 'clear' ? 'Remove saved round' : 'Replace round'}
               </button>
             </>
           ) : (
             <>
-              <button className="btn" onClick={download}>
-                Save results
-              </button>
-              <button className="btn" onClick={() => ask(true)}>
-                New round
-              </button>
-              <button className="btn primary" onClick={close}>
-                Done
-              </button>
+              <div className="gut-actions">
+                {!matchesSaved && (
+                  <button
+                    className="btn primary"
+                    disabled={pending}
+                    onClick={() => persist({ ...result, enabled: !!prefs })}
+                  >
+                    {pending ? 'Saving…' : prefs ? 'Save and use in briefs' : 'Save round'}
+                  </button>
+                )}
+                {matchesSaved && prefs && (
+                  <button
+                    className="btn"
+                    disabled={pending}
+                    onClick={() => persist({ ...result, enabled: !saved.enabled })}
+                  >
+                    {saved.enabled ? 'Pause in briefs' : 'Use in briefs'}
+                  </button>
+                )}
+                {matchesSaved && (
+                  <button className="btn primary" disabled={pending} onClick={close}>
+                    Done
+                  </button>
+                )}
+              </div>
+              <div className="gut-actions">
+                <button className="text-link" onClick={download}>
+                  Download JSON
+                </button>
+                <button className="text-link" disabled={pending} onClick={() => ask('replace')}>
+                  New round
+                </button>
+                {matchesSaved && (
+                  <button className="text-link" disabled={pending} onClick={() => ask('clear')}>
+                    Remove round
+                  </button>
+                )}
+              </div>
             </>
           )}
         </div>
       )}
+      {saved && !matchesSaved && (
+        <button
+          className="text-link"
+          disabled={pending}
+          onClick={() => {
+            clearError()
+            ask(false)
+            set(savedRound(saved))
+          }}
+        >
+          Return to saved round
+        </button>
+      )}
+      {error && <p role="alert">{error}</p>}
       <p role="status">
-        {temporary
-          ? 'Browser storage unavailable. Save results before closing.'
-          : 'Reactions stay in this browser. They won’t change your stars or briefs.'}
+        {matchesSaved
+          ? saved.enabled
+            ? 'Saved. Gut Check is active in automatic briefs.'
+            : 'Saved. Gut Check is off for briefs.'
+          : complete
+            ? (cloud
+                ? 'Your account saves these reactions with Directions. Connected apps with access to Directions can read them.'
+                : 'Saving stores your reactions in this local library.') +
+              (saved ? ' This replaces your previous round.' : '') +
+              ' Only the summary appears in briefs.'
+            : 'This round stays in this browser until you save it.'}
+        {temporary &&
+          !matchesSaved &&
+          ' Browser storage unavailable. Keep this window open to finish.'}
       </p>
     </div>
   )

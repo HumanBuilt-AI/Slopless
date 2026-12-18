@@ -1,6 +1,7 @@
 import { searchImages, webPreview } from '@/lib/web-images'
 import { searchArt, artwork } from '@/lib/discovery'
-import { currentSettings, validateSettings } from '@/lib/directions'
+import { gutCheckSchema } from '@/lib/gut-check'
+import { conflict, currentSettings, validateSettings } from '@/lib/directions'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { access, failure } from '@/lib/server'
@@ -101,8 +102,19 @@ export async function POST(req: Request) {
     const body = await req.json()
     if (body.action === 'discover')
       return json(await searchArt(z.string().trim().min(1).max(100).parse(body.query)))
-    if (body.action === 'directions') {
-      const settings = validateSettings(body.settings, { projects, references })
+    if (body.action === 'gut-check' || body.action === 'directions') {
+      const library = { projects, references }
+      const current = currentSettings(await store.settings(), library)
+      const settings =
+        body.action === 'directions' ? validateSettings(body.settings, library) : current
+      if (body.action === 'gut-check') {
+        if (body.revision !== current.revision) throw conflict()
+        if (body.result === null) delete settings.gutCheck
+        else settings.gutCheck = gutCheckSchema.parse(body.result)
+      } else {
+        // An older Directions editor may omit Gut Check. Never let it clear a round.
+        settings.gutCheck = current.gutCheck
+      }
       settings.revision++
       await store.saveSettings(settings)
       return json(settings)
