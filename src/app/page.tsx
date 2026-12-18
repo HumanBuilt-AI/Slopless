@@ -27,10 +27,8 @@ import {
   Settings2,
   PanelLeft,
   BookOpen,
-  LogOut,
   Images,
   Monitor,
-  UserRound,
   SearchX,
 } from 'lucide-react'
 import { purposeLines, type Reference } from '@/lib/model'
@@ -41,6 +39,7 @@ import { Discover } from './discover'
 import { currentSettings, resolveDirection, type Direction, type Settings } from '@/lib/directions'
 import { guidelines } from '@/lib/brief'
 import { ActionButton, Brand, Modal, Artwork, ProjectDot } from './shared'
+import { AccountSettings, Avatar, useProfile } from './account'
 import { AuthGate } from './auth'
 import { api, cloud, message, type State } from './client'
 import { Brief, Editor, EditProject, NewProject, type Draft } from './forms'
@@ -54,7 +53,7 @@ const titles = {
   manage: 'Edit project',
   brief: 'Build a brief',
   connect: 'Connect MCP',
-  settings: 'Workspace',
+  settings: cloud ? 'Settings' : 'Workspace',
   menu: 'Navigation',
 }
 type View = 'guide' | 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
@@ -78,6 +77,7 @@ export default function Page() {
 }
 
 function Workspace({ user }: { user: string }) {
+  const account = useProfile()
   const [flow, setFlow] = useState<{ tour: boolean; editing?: Direction }>()
   const [override, prefer] = useState('')
   const seen = 'slopless-guide-v1-' + user
@@ -368,6 +368,25 @@ function Workspace({ user }: { user: string }) {
       fail(message(e))
     }
   }
+  const exportNotes = (
+    <button
+      className="btn"
+      onClick={() => {
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(
+          new Blob([JSON.stringify({ projects, references, settings: lib.settings }, null, 2)], {
+            type: 'application/json',
+          }),
+        )
+        link.download = 'slopless-notes.json'
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+      }}
+    >
+      <ArrowDownToLine />
+      Export notes and metadata
+    </button>
+  )
   const navigation = (
     <nav aria-label="Library">
       <button aria-current={view === 'all' ? 'page' : undefined} onClick={() => go('all')}>
@@ -444,14 +463,20 @@ function Workspace({ user }: { user: string }) {
         </button>
       </div>
       <button
-        aria-label="Workspace"
-        title="Workspace settings"
+        aria-label={cloud ? 'Account settings' : 'Workspace'}
+        title={cloud ? 'Account settings' : 'Workspace settings'}
         className="account"
         onClick={() => open('settings')}
       >
-        <span className="avatar">{cloud ? <UserRound /> : <Monitor />}</span>
+        {cloud ? (
+          <Avatar profile={account.profile} email={user} />
+        ) : (
+          <span className="avatar">
+            <Monitor />
+          </span>
+        )}
         <b>
-          Workspace
+          {cloud ? account.profile?.display_name || 'My account' : 'Workspace'}
           <em>{cloud ? user : 'On this device'}</em>
         </b>
         <Settings2 />
@@ -798,21 +823,24 @@ function Workspace({ user }: { user: string }) {
           wide={panel === 'upload' || panel === 'edit'}
         >
           {panel === 'menu' && navigation}
-          {panel === 'settings' && (
+          {panel === 'settings' && cloud && (
+            <AccountSettings account={account} email={user}>
+              {exportNotes}
+            </AccountSettings>
+          )}
+          {panel === 'settings' && !cloud && (
             <div className="pad stack">
-              <h3>{cloud ? user : 'Local workspace'}</h3>
+              <h3>Local workspace</h3>
               <p>
-                {cloud
-                  ? 'Your project library is stored in your signed-in Supabase account.'
-                  : 'Your uploads and edits are saved on this Mac. You can browse sample designs in Discover.'}
+                Your uploads and edits are saved on this Mac. You can browse sample designs in
+                Discover.
               </p>
               <p className="helper">
                 {lib.vision
                   ? 'OpenAI analysis is available when you opt in during upload.'
                   : 'Local color analysis is active. Configure OPENAI_API_KEY to enable optional visual analysis.'}
               </p>
-              {!cloud &&
-                references.some((r) => r.example) &&
+              {references.some((r) => r.example) &&
                 (confirmClear ? (
                   <div className="stack">
                     <p>
@@ -846,32 +874,7 @@ function Workspace({ user }: { user: string }) {
                     Clear starter examples
                   </button>
                 ))}
-              <button
-                className="btn"
-                onClick={() => {
-                  const link = document.createElement('a')
-                  link.href = URL.createObjectURL(
-                    new Blob(
-                      [JSON.stringify({ projects, references, settings: lib.settings }, null, 2)],
-                      {
-                        type: 'application/json',
-                      },
-                    ),
-                  )
-                  link.download = 'slopless-notes.json'
-                  link.click()
-                  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
-                }}
-              >
-                <ArrowDownToLine />
-                Export notes and metadata
-              </button>
-              {cloud && (
-                <button className="btn" onClick={() => cloud?.auth.signOut()}>
-                  <LogOut />
-                  Sign out
-                </button>
-              )}
+              {exportNotes}
             </div>
           )}
           {panel === 'manage' && (

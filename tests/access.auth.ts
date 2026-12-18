@@ -14,6 +14,16 @@ const session = {
 
 async function setup(page: Page, enabled = true) {
   const calls: string[] = []
+  let profile: unknown
+  await page.route('https://slopless-test.invalid/rest/v1/slo_profiles**', (route) => {
+    const req = route.request()
+    expect(req.headers().authorization).toBe('Bearer access')
+    if (req.method() === 'POST') {
+      profile = req.postDataJSON()
+      return route.fulfill({ status: 201, body: '' })
+    }
+    return route.fulfill({ json: profile ? [profile] : [] })
+  })
   await page.route('**/api/library', async (route) => {
     calls.push('library')
     expect(route.request().headers().authorization).toBe('Bearer access')
@@ -176,4 +186,97 @@ test('social sign-in keeps the MCP consent request and never automatically appro
   await expect(page.getByText('Connect Test client?')).toBeVisible()
   await expect(page.getByText('Allow access')).toBeVisible()
   expect(calls).not.toContain('library')
+})
+
+test('private profile persists, updates the sidebar, and supports avatar removal', async ({
+  page,
+}, info) => {
+  await setup(page)
+  await page.getByText('Continue with Google').click()
+  await page.getByText('Skip to library').click()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Account settings').click()
+  await page.getByLabel('Display name').fill('Alex Parker')
+  await page.getByLabel('What do you design?').fill('Editorial websites')
+  await page.getByRole('textbox', { name: 'Bio', exact: true }).fill('Designer in Detroit')
+  const photo = page.getByLabel('Profile photo')
+  await photo.setInputFiles('src/app/icon.svg')
+  await expect(page.locator('dialog [role=alert]')).toContainText('Choose a PNG')
+  await photo.setInputFiles('public/examples/forma.jpg')
+  await expect(button('Remove')).toBeVisible()
+  await button('Save profile').click()
+  await expect(page.getByText('Profile saved')).toBeVisible()
+  await page.getByRole('dialog').screenshot({ path: info.outputPath('profile.png') })
+  await button('Close').click()
+  await expect(button('Account settings')).toContainText('Alex Parker')
+  await expect(button('Account settings').locator('img')).toHaveAttribute(
+    'src',
+    /^data:image\/jpeg;base64,/,
+  )
+  await page.reload()
+  await button('Account settings').click()
+  await expect(page.getByRole('textbox', { name: 'Bio', exact: true })).toHaveValue(
+    'Designer in Detroit',
+  )
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect(
+    page.getByRole('dialog').evaluate((e) => e.scrollWidth <= e.clientWidth),
+  ).resolves.toBe(true)
+  await page.screenshot({ path: info.outputPath('phone.png') })
+  await button('Remove').click()
+  await button('Save profile').click()
+  await expect(page.getByText('Profile saved')).toBeVisible()
+  await button('Close').click()
+  await button('Open navigation').click()
+  await expect(button('Account settings').locator('.avatar')).toHaveText('AP')
+})
+
+test('feedback is explicit, preserves failed drafts and only submits the selected category and message', async ({
+  page,
+}) => {
+  let attempts = 0
+  await setup(page)
+  await page.route('https://slopless-test.invalid/rest/v1/slo_feedback**', (route) => {
+    expect(route.request().postDataJSON()).toEqual({
+      category: 'Feature request',
+      message: 'Please add filters.',
+    })
+    return ++attempts === 1
+      ? route.fulfill({ status: 503, json: { message: 'offline' } })
+      : route.fulfill({ status: 201, body: '' })
+  })
+  await page.getByText('Continue with Google').click()
+  await page.getByText('Skip to library').click()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Account settings').click()
+  await button('Feedback').click()
+  await page.getByLabel('Topic').selectOption('Feature request')
+  await page.getByLabel('Message', { exact: true }).fill('Please add filters.')
+  await button('Send feedback').click()
+  await expect(page.getByText(/Feedback could not be sent/)).toBeVisible()
+  await button('Send feedback').click()
+  await expect(page.getByText('Thanks for the feedback!')).toBeVisible()
+  expect(attempts).toBe(2)
+})
+
+test('account reset uses the existing recovery flow and deletion requires confirmation', async ({
+  page,
+}) => {
+  const calls = await setup(page)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await button('Sign in').click()
+  await page.getByText('Skip to library').click()
+  await button('Account settings').click()
+  await button('Account').click()
+  await button('Email password reset link').click()
+  await expect(page.getByText(/Check your email and open/)).toBeVisible()
+  expect(calls).toContain('recover')
+  await button('Delete account').click()
+  await expect(button('Permanently delete account')).toBeDisabled()
+  await page.getByLabel('Type DELETE to confirm').fill('DELETE')
+  await expect(button('Permanently delete account')).toBeEnabled()
+  await button('Keep account').click()
+  await expect(button('Permanently delete account')).toHaveCount(0)
 })
