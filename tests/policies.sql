@@ -16,6 +16,7 @@ grant select,insert,delete on storage.objects to authenticated;
 \ir ../supabase/migrations/20261216142039_slopless_library.sql
 \ir ../supabase/migrations/20261216161841_slopless_directions.sql
 \ir ../supabase/migrations/20261217140500_project_changes.sql
+\ir ../supabase/migrations/20261218221151_account_settings.sql
 insert into auth.users values ('10000000-0000-0000-0000-000000000001'),('20000000-0000-0000-0000-000000000002');
 set role authenticated;
 set test.uid='10000000-0000-0000-0000-000000000001';
@@ -101,4 +102,53 @@ end$$;
 set test.uid='20000000-0000-0000-0000-000000000002';
 do $$begin
  assert not exists(select 1 from public.slo_pending_images);
+end$$;
+
+insert into public.slo_profiles(display_name) values ('Designer');
+insert into public.slo_profiles(display_name) values ('Updated')
+  on conflict (owner) do update set display_name=excluded.display_name;
+insert into public.slo_feedback(category,message) values ('Bug report','An issue');
+do $$begin
+ assert (select display_name from public.slo_profiles)='Updated';
+ begin
+   perform * from public.slo_feedback;
+   raise exception 'feedback visible';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+   update public.slo_profiles set owner='10000000-0000-0000-0000-000000000001';
+   raise exception 'profile reassigned';
+ exception when insufficient_privilege then null;
+ end;
+end$$;
+set test.claims='{"client_id":"tool"}';
+do $$begin
+ assert not exists(select 1 from public.slo_profiles);
+ update public.slo_profiles set bio='modified';
+ assert not found;
+ begin
+   insert into public.slo_feedback(category,message) values ('Bug report','OAuth');
+   raise exception 'OAuth feedback accepted';
+ exception when insufficient_privilege then null;
+ end;
+end$$;
+set test.claims='{}';
+set test.uid='10000000-0000-0000-0000-000000000001';
+do $$begin
+ assert not exists(select 1 from public.slo_profiles);
+ update public.slo_profiles set bio='modified';
+ assert not found;
+end$$;
+set test.uid='20000000-0000-0000-0000-000000000002';
+insert into public.slo_projects(name) values('Private');
+insert into public.slo_refs(id,project,meta) values(gen_random_uuid(),'Private','{}');
+insert into public.slo_tickets(digest,expires,project,note,source) values(repeat('b',64),189,'Private','','');
+reset role;
+delete from auth.users where id=auth.uid();
+do $$begin
+ assert not exists(select 1 from public.slo_profiles);
+ assert not exists(select 1 from public.slo_feedback);
+ assert not exists(select 1 from public.slo_refs where owner=auth.uid());
+ assert not exists(select 1 from public.slo_tickets where owner=auth.uid());
+ assert exists(select 1 from auth.users);
 end$$;

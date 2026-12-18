@@ -15,12 +15,7 @@ function check(error: { message: string; code?: string } | null) {
   if (error)
     throw new Problem(502, 'Storage request failed. Check the Supabase configuration or try again.')
 }
-export async function cloudStore(
-  url: string,
-  key: string,
-  token: string,
-  mcp: boolean,
-): Promise<Store> {
+export async function verifiedSession(url: string, key: string, token: string, mcp: boolean) {
   const db = createClient(url, key, {
     global: { headers: { Authorization: 'Bearer ' + token } },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -38,6 +33,15 @@ export async function cloudStore(
     Boolean(claims.client_id) !== mcp
   )
     throw new Problem(401, 'Use a valid Slopless connection.')
+  return { db, user, claims }
+}
+export async function cloudStore(
+  url: string,
+  key: string,
+  token: string,
+  mcp: boolean,
+): Promise<Store> {
+  const { db, user } = await verifiedSession(url, key, token, mcp)
   const bucket = db.storage.from('slopless')
   const path = (id: string) => user.id + '/' + id + '.jpg'
   // The Storage API runs after the database transaction. Retry pending files on the next library load.

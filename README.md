@@ -231,7 +231,7 @@ After you connect the repository through [Vercel for GitHub](https://vercel.com/
 For a hosted pilot, use a separate Supabase project and a stable Vercel production domain. The local library remains on the Mac. Local directions and uploads do not automatically migrate. For commercial use choose an eligible paid plan per [Vercel's Hobby terms](https://vercel.com/legal/terms).
 
 1. [Import the repository](https://vercel.com/new/import) once using the Next.js preset, Node 24 and the repository root. Confirm the production branch and the exact HTTPS domain. A production `.vercel.app` alias works.
-2. Apply the [library migration](supabase/migrations/20261216142039_slopless_library.sql) followed by the [directions migration](supabase/migrations/20261216161841_slopless_directions.sql) to an empty Supabase project. Keep registration closed during setup and create a confirmed email/password test account. Follow [Hosted accounts](#hosted-accounts) to open registration.
+2. Apply the SQL files in [supabase/migrations](supabase/migrations) in timestamp order to an empty Supabase project. For an existing installation, apply only outstanding migrations. Keep registration closed during setup and create a confirmed email/password test account. Follow [Hosted accounts](#hosted-accounts) to open registration.
 3. Set the following [Vercel production variables](https://vercel.com/docs/environment-variables) before building, or redeploy after setting them. Keep the local database and all tokens out of Git. Never expose service-role keys.
 
 | Name | Value |
@@ -240,6 +240,7 @@ For a hosted pilot, use a separate Supabase project and a stable Vercel producti
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key for that same project |
 | `SLOPLESS_ORIGIN` | Exact production origin such as `https://your-project.vercel.app`, without a path or trailing slash |
 | `OPENAI_API_KEY` | Optional server-only secret for opt-in visual analysis |
+| `SUPABASE_SECRET_KEY` | Production server only. Required for self-service account deletion. Leave unset in previews. |
 
 4. Set the [Supabase Site URL](https://supabase.com/docs/guides/auth/oauth-server/getting-started) to the same origin. Enable the OAuth server with authorization path `/`. Slopless handles `authorization_id` there. Use asymmetric JWT signing for `openid`. Enable [dynamic registration for MCP](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication) or pre-register the client.
 5. Sign in, create a project and upload one image. In **Connect MCP**, use the setup commands with a current Codex CLI. The hosted entry is **slopless_cloud** and connects at the production origin plus `/mcp`. Confirm that the OAuth discovery endpoint `/.well-known/oauth-protected-resource/mcp` is reachable from your client. Test the grant and revocation against that same domain.
@@ -255,6 +256,14 @@ Hosted Slopless reads the project's public Supabase Auth settings when the sign-
 3. For [Google](https://supabase.com/docs/guides/auth/social-login/auth-google), create a web OAuth client with the app origin and the callback URI shown by Supabase, normally `https://<project-ref>.supabase.co/auth/v1/callback`. Enter the client ID and secret in Supabase and enable Google.
 4. For [Apple](https://supabase.com/docs/guides/auth/social-login/auth-apple), configure a Services ID associated with a Sign in with Apple App ID. Register the Supabase domain and the same callback URI as the return URL. Add the Services ID and generated client secret to Supabase and enable Apple. Renew the secret before it expires, at least every six months. Register your sending domain for Apple private relay if you send email to hidden addresses. Keep provider secrets and signing keys out of the repository and frontend.
 5. Test in a fresh browser profile. Create an account, verify it, skip or complete Quick Start, sign out and sign back in. Test resend and **Forgot password?** with an actual inbox. Open the latest link in the [same browser and device](https://supabase.com/docs/guides/auth/sessions/pkce-flow) that requested it. Check both providers with new and returning accounts, including cancellation. For an MCP connection, confirm that consent still appears before any grant.
+
+### Account settings
+
+Open the account button at the bottom of the sidebar. Hosted profiles are private. A photo is cropped in the browser to a 192 × 192 JPEG before saving. The profile fields stay out of the reference library, exported notes, recommendations and MCP prompts. Local workspaces keep their existing controls.
+
+Apply [account settings](supabase/migrations/20261218221151_account_settings.sql) before releasing the UI. The Slopless team can review feedback in the Supabase Table Editor under `slo_feedback`. Each submission contains an account ID, timestamp, topic and message. Authenticated users can submit feedback but cannot read the inbox.
+
+Account deletion requires a first-party sign-in within ten minutes and typed confirmation. The server verifies the session and schema, revokes sessions, removes the account’s images through Storage and deletes the Auth user. Related database rows cascade. Storage cleanup and database deletion are separate operations. A failure may leave a partially cleared library. Sign in again to retry. Test on an isolated installation with a disposable account before enabling the production-only secret. The endpoint rejects Vercel previews.
 
 ## Verification
 
