@@ -213,8 +213,8 @@ function Workspace({ user }: { user: string }) {
     close()
     window.scrollTo(0, 0)
   }
-  function add(file?: File) {
-    prepare({ project: current, note: '', source: '', file, showSource: view === 'discover' })
+  function add(files?: File[], source = '') {
+    prepare({ project: current, note: '', source, files, showSource: view === 'discover' })
     open(current ? 'upload' : 'project')
   }
   useEffect(() => {
@@ -231,7 +231,7 @@ function Workspace({ user }: { user: string }) {
       }
     }
     function paste(e: ClipboardEvent) {
-      if (!panel && e.clipboardData?.files[0]) add(e.clipboardData.files[0])
+      if (!panel && e.clipboardData?.files.length) add(Array.from(e.clipboardData.files))
     }
     window.addEventListener('keydown', key)
     window.addEventListener('paste', paste)
@@ -333,17 +333,28 @@ function Workspace({ user }: { user: string }) {
           ? a.created.localeCompare(b.created)
           : b.created.localeCompare(a.created),
     )
-  function done(r: Reference, deleted = false) {
+  function done(refs: Reference[], result?: 'deleted' | 'partial') {
+    const deleted = result === 'deleted'
+    const ids = new Set(refs.map((r) => r.id))
     save((prev) => {
       if (!prev) return prev
-      const rest = prev.references.filter((x) => x.id !== r.id)
-      const next = { ...prev, references: deleted ? rest : [r, ...rest] }
+      const rest = prev.references.filter((x) => !ids.has(x.id))
+      const next = { ...prev, references: deleted ? rest : [...refs, ...rest] }
       return { ...next, settings: currentSettings(prev.settings, next) }
     })
+    if (result === 'partial') return
     if (panel === 'upload') {
-      go('project', r.project)
+      go('project', refs[0].project)
     } else close()
-    say(deleted ? 'Reference deleted' : panel === 'edit' ? 'Changes saved' : 'Reference saved')
+    say(
+      deleted
+        ? 'Reference deleted'
+        : panel === 'edit'
+          ? 'Changes saved'
+          : refs.length > 1
+            ? `${refs.length} references saved`
+            : 'Reference saved',
+    )
   }
   async function star(r: Reference) {
     try {
@@ -459,7 +470,7 @@ function Workspace({ user }: { user: string }) {
       onDrop={(e) => {
         e.preventDefault()
         over(false)
-        if (!panel && e.dataTransfer.files[0]) add(e.dataTransfer.files[0])
+        if (!panel && e.dataTransfer.files.length) add(Array.from(e.dataTransfer.files))
       }}
     >
       {drag && (
@@ -603,10 +614,7 @@ function Workspace({ user }: { user: string }) {
         ) : view === 'discover' ? (
           <Discover
             references={lib.references}
-            add={(file, source = '') => {
-              prepare({ project: current, note: '', source, file, showSource: true })
-              open(current ? 'upload' : 'project')
-            }}
+            add={(file, source) => add(file ? [file] : undefined, source)}
           />
         ) : view === 'rules' ? (
           <div className="rules">
@@ -889,7 +897,7 @@ function Workspace({ user }: { user: string }) {
             <NewProject
               done={(name) => {
                 save({ ...lib, projects: [...projects, name] })
-                if (!current || draft.file) {
+                if (!current || draft.files?.length) {
                   choose(name)
                   show('project')
                   prepare({ ...draft, project: name })

@@ -446,9 +446,15 @@ export function DirectionFlow({
                       draft={{ project: library.projects[0], note: '', source: '' }}
                       library={library}
                       close={() => setUpload(false)}
-                      done={(r) => {
-                        updateLibrary({ ...library, references: [r, ...library.references] })
-                        toggle(r.id)
+                      done={(refs, result) => {
+                        updateLibrary({ ...library, references: [...refs, ...library.references] })
+                        patch({
+                          picks: [...picks, ...refs.map(({ id }) => ({ id, focus: [] }))].slice(
+                            0,
+                            12,
+                          ),
+                        })
+                        if (result === 'partial') return
                         search('')
                         setUpload(false)
                         window.scrollTo(0, 0)

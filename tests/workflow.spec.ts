@@ -361,6 +361,7 @@ test('MCP SDK client completes a real tool and upload round trip', async ({
     await page.goto(link)
     await expect(page.getByLabel('Designer note')).toHaveValue('An unusual terracotta detail')
     await expect(page.locator('dialog select')).toBeDisabled()
+    await expect(page.getByLabel('Choose screenshot')).toHaveJSProperty('multiple', false)
     await page.getByLabel('Choose screenshot').setInputFiles('public/examples/offset.jpg')
     await page.getByRole('button', { name: 'Save reference' }).click()
     await expect(page.getByRole('button', { name: 'Open offset', exact: true })).toBeVisible()
@@ -906,4 +907,67 @@ test('keep by default, then review before permanently deleting a project', async
   await expect(button('Open Unfiled folder')).toHaveCount(0)
   await page.getByLabel('Search references').fill('Temporary image')
   await expect(page.getByText('No matches', { exact: true })).toBeVisible()
+})
+
+test('the native file chooser accepts several images and saves each in the chosen project', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const skip = page.getByText('Skip to library')
+  await skip.or(button('New project')).first().waitFor()
+  if (await skip.isVisible()) await skip.click()
+  await button('New project').click()
+  await page.getByLabel('Project name').fill('Folder import')
+  await button('Create project').click()
+  await button('Add reference').first().click()
+  const choosing = page.waitForEvent('filechooser')
+  await page.getByLabel('Choose screenshot').click()
+  const chooser = await choosing
+  expect(chooser.isMultiple()).toBe(true)
+  await chooser.setFiles([
+    'public/examples/forma.jpg',
+    'public/examples/wilder.jpg',
+    'src/app/icon.svg',
+  ])
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Skipped 1')
+  await expect(page.getByText('2 images selected')).toBeVisible()
+  await page.getByLabel('Designer note').fill('Folder import note')
+  await button('Save 2 references').click()
+  await expect(button('Open forma')).toBeVisible()
+  await expect(button('Open wilder')).toBeVisible()
+  await page.reload()
+  await expect(button('Open Folder import folder')).toHaveAccessibleDescription('2 references')
+  await page.getByLabel('Search references').fill('Folder import note')
+  await expect(page.locator('.ref')).toHaveCount(2)
+})
+
+test('retrying a batch only uploads the failed files', async ({ page }) => {
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const skip = page.getByText('Skip to library')
+  await skip.or(button('Add reference')).first().waitFor()
+  if (await skip.isVisible()) await skip.click()
+  await button('Add reference').first().click()
+  await page
+    .getByLabel('Choose screenshot')
+    .setInputFiles([
+      'public/examples/archive.jpg',
+      'public/examples/north.jpg',
+      'public/examples/tidal.jpg',
+    ])
+  let requests = 0
+  await page.route('**/api/library', (route) => {
+    if (route.request().method() === 'POST' && ++requests === 2)
+      return route.fulfill({ status: 503, json: { error: 'Please retry.' } })
+    return route.continue()
+  })
+  await button('Save 3 references').click()
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('2 saved. 1 failed')
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue('north')
+  await button('Save reference').click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  expect(requests).toBe(4)
+  for (const title of ['archive', 'north', 'tidal'])
+    await expect(button('Open ' + title)).toBeVisible()
 })
