@@ -273,7 +273,15 @@ function Workspace({ user }: { user: string }) {
     setFlow(undefined)
     window.scrollTo(0, 0)
   }
-  const gut = <GutCheck user={user} settings={lib.settings} save={updateSettings} close={close} />
+  const gut = (
+    <GutCheck
+      preview={lib.gutPreview}
+      user={user}
+      settings={lib.settings}
+      save={updateSettings}
+      close={close}
+    />
+  )
   if (flow)
     return (
       <>

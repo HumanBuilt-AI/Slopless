@@ -56,8 +56,8 @@ export function GetStarted({
           View Directions
         </button>
         <p>
-          Rate 12 designs in Gut Check, then choose whether to use recurring preferences in your
-          briefs. Your project instructions come first.
+          Rate 24 designs and compare six pairs in Gut Check. Choose whether to use the results in
+          your briefs. Your project instructions come first.
         </p>
         <button className="btn" onClick={gutCheck}>
           Try Gut Check

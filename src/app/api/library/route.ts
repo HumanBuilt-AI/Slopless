@@ -19,6 +19,8 @@ import {
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
+// Hosted previews can share the production database. A v1 server cannot read a v2 round.
+const gutPreview = process.env.VERCEL_ENV === 'preview'
 const json = (value: unknown) => Response.json(value, { headers: { 'Cache-Control': 'no-store' } })
 function find(refs: Reference[], id: string) {
   const ref = refs.find((r) => r.id === id)
@@ -49,6 +51,7 @@ export async function GET(req: Request) {
     return json({
       ...library,
       settings: currentSettings(await store.settings(), library),
+      gutPreview,
       vision: Boolean(process.env.OPENAI_API_KEY),
       keyActive: store.key?.('state') ?? false,
     })
@@ -108,6 +111,7 @@ export async function POST(req: Request) {
       const settings =
         body.action === 'directions' ? validateSettings(body.settings, library) : current
       if (body.action === 'gut-check') {
+        if (gutPreview) throw new Problem(409, 'Gut Check is browser-only in this preview.')
         if (body.revision !== current.revision) throw conflict()
         if (body.result === null) delete settings.gutCheck
         else settings.gutCheck = gutCheckSchema.parse(body.result)

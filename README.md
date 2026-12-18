@@ -24,11 +24,15 @@ A **direction** is a reusable set of preferences, avoidances and up to 12 select
 
 ### Gut Check
 
-Rate twelve designs with the arrow keys or swipe left, up or right. Drafts stay in the browser. Download JSON exports a copy without changing your library. Saving replaces your previous round in the current library’s Directions settings. Connected OAuth clients with read access to Directions can also read those settings. Pause in briefs keeps your round, and Remove round clears it.
+Each new round draws from 120 designs across 12 tasks. Rate 24 examples with the arrow keys or swipe left, up or right. Matched versions appear 12 ratings apart. Then choose A, B or no preference for six fresh pairs. Follow-ups prioritize weak signals and ties. Inspect either design at full size.
 
-For each visual trait, Slopless compares reactions to designs for the same task. A like or dislike counts only when a design without that trait received a different reaction. A net score of at least two in either direction creates a suggestion. A uniform or neutral round produces none. This is a heuristic based on the bundled examples.
+For each matched pair, Slopless subtracts the two ratings (0, 1 or 2). A direct comparison contributes one point toward the chosen version. Ties add nothing. A net difference of at least two produces a suggestion. Visual preferences are separate from usability priorities. Choosing vague labels, inconsistent typography or competing actions never recommends those problems.
 
-An enabled summary appears in automatic briefs even without a project. The MCP response includes only the inferred suggestions in `gut_check`. It never expands folder scope, changes stars or adds quiz images. Explicit selections in `only` mode and `include_analysis: false` omit the summary. Task requirements, brand rules, Directions and reference notes take precedence.
+The examples are original static WebP files. To regenerate them on macOS, run `node --import tsx scripts/render-gut-deck.mjs`. Keep the versioned IDs stable so saved votes retain their meaning.
+
+Drafts stay in the browser. Download JSON exports a copy. Saving replaces your previous round in the current library’s Directions settings. Connected OAuth clients with read access to Directions can also read those settings. Pause in briefs keeps your round, and Remove round clears it. Original 12-design rounds keep their scoring until you replace them. Hosted previews keep changes in the browser to protect shared production settings.
+
+An enabled summary appears in automatic briefs even without a project. The MCP response includes only the inferred suggestions in `gut_check`. Clients that read structured results also get the full written brief in `brief_text`, including the priority rules, Direction and review checks. It never expands folder scope, changes stars or adds quiz images. Explicit selections in `only` mode and `include_analysis: false` omit the summary. Task requirements, brand rules, Directions and reference notes take precedence.
 
 ### Discover sources and privacy
 
