@@ -824,7 +824,14 @@ function Workspace({ user }: { user: string }) {
         >
           {panel === 'menu' && navigation}
           {panel === 'settings' && cloud && (
-            <AccountSettings account={account} email={user}>
+            <AccountSettings
+              account={account}
+              email={user}
+              onSaved={() => {
+                close()
+                say('Profile saved')
+              }}
+            >
               {exportNotes}
             </AccountSettings>
           )}

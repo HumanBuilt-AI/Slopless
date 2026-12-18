@@ -3,6 +3,7 @@ import { LogOut } from 'lucide-react'
 import { cloud } from './client'
 import { ActionButton, useAction } from './shared'
 
+const profileFields = 'display_name,bio,specialty,avatar'
 const blank = { display_name: '', bio: '', specialty: '', avatar: null as string | null }
 type Profile = typeof blank
 
@@ -15,7 +16,7 @@ export function useProfile() {
     let current = true
     cloud
       .from('slo_profiles')
-      .select('display_name,bio,specialty,avatar')
+      .select(profileFields)
       .maybeSingle()
       .then(({ data, error }) => {
         if (!current) return
@@ -91,15 +92,18 @@ function ProfileForm({
   profile,
   email,
   save,
+  onSaved,
 }: {
   profile: Profile
   email: string
   save: (p: Profile) => void
+  onSaved: () => void
 }) {
   const [draft, edit] = useState(profile)
   const photo = useRef<HTMLInputElement>(null)
   const { run, pending, error, clearError } = useAction()
   const [saved, mark] = useState(false)
+  const [saving, setSaving] = useState(false)
   function change(p: Partial<Profile>) {
     clearError()
     mark(false)
@@ -110,18 +114,35 @@ function ProfileForm({
       className="stack"
       onSubmit={(e) => {
         e.preventDefault()
+        const form = e.currentTarget
         run(async () => {
-          const next = {
-            ...draft,
-            display_name: draft.display_name.trim(),
-            bio: draft.bio.trim(),
-            specialty: draft.specialty.trim(),
+          setSaving(true)
+          try {
+            const {
+              data: { session },
+            } = await cloud!.auth.getSession()
+            if (!session || session.user.email !== email)
+              throw Error('Sign in again to save your profile.')
+            const next = {
+              ...draft,
+              display_name: draft.display_name.trim(),
+              bio: draft.bio.trim(),
+              specialty: draft.specialty.trim(),
+            }
+            const { data, error } = await cloud!
+              .from('slo_profiles')
+              .upsert({ ...next, owner: session.user.id }, { onConflict: 'owner' })
+              .select(profileFields)
+              .single()
+            if (error || !data) throw Error('Could not save your profile. Please try again.')
+            save(data)
+            edit(data)
+            mark(true)
+            // A late response must not dismiss another dialog or interrupt a feedback draft.
+            if (form.isConnected && !form.closest('[hidden]')) onSaved()
+          } finally {
+            setSaving(false)
           }
-          const { error } = await cloud!.from('slo_profiles').upsert(next, { onConflict: 'owner' })
-          if (error) throw Error('Could not save your profile. Please try again.')
-          save(next)
-          edit(next)
-          mark(true)
         })
       }}
     >
@@ -200,12 +221,14 @@ function ProfileForm({
       ) : (
         <p className="helper">Your profile is private and stays out of design briefs.</p>
       )}
-      <ActionButton disabled={pending || draft === profile}>Save profile</ActionButton>
+      <ActionButton disabled={pending || draft === profile}>
+        {saving ? 'Saving…' : pending ? 'Preparing photo…' : 'Save profile'}
+      </ActionButton>
     </form>
   )
 }
 
-function Feedback() {
+function Feedback({ onDraft }: { onDraft: (dirty: boolean) => void }) {
   const [sent, thank] = useState(false)
   const { run, pending, error } = useAction()
   return (
@@ -224,6 +247,7 @@ function Feedback() {
             .insert({ category: data.get('category'), message })
           if (error) throw Error('Feedback could not be sent. Please try again.')
           form.reset()
+          onDraft(false)
           thank(true)
         })
       }}
@@ -240,6 +264,7 @@ function Feedback() {
         Message
         <textarea
           name="message"
+          onChange={(e) => onDraft(Boolean(e.currentTarget.value))}
           required
           maxLength={2000}
           rows={6}
@@ -390,14 +415,17 @@ function Access({ email, children }: { email: string; children: ReactNode }) {
 
 export function AccountSettings({
   account,
+  onSaved,
   email,
   children,
 }: {
   account: ReturnType<typeof useProfile>
+  onSaved: () => void
   email: string
   children: ReactNode
 }) {
   const [section, show] = useState('Profile')
+  const feedbackDraft = useRef(false)
   return (
     <div className="pad stack settings-body">
       <div className="settings-tabs" role="group" aria-label="Settings sections">
@@ -409,7 +437,14 @@ export function AccountSettings({
       </div>
       <div hidden={section !== 'Profile'}>
         {account.profile ? (
-          <ProfileForm profile={account.profile} email={email} save={account.setProfile} />
+          <ProfileForm
+            profile={account.profile}
+            email={email}
+            save={account.setProfile}
+            onSaved={() => {
+              if (!feedbackDraft.current) onSaved()
+            }}
+          />
         ) : account.unavailable ? (
           <div className="stack">
             <p role="alert">Could not load your profile.</p>
@@ -423,7 +458,11 @@ export function AccountSettings({
       </div>
       {section === 'Account' && <Access email={email}>{children}</Access>}
       <div hidden={section !== 'Feedback'}>
-        <Feedback />
+        <Feedback
+          onDraft={(dirty) => {
+            feedbackDraft.current = dirty
+          }}
+        />
       </div>
     </div>
   )

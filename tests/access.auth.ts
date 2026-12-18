@@ -19,8 +19,11 @@ async function setup(page: Page, enabled = true) {
     const req = route.request()
     expect(req.headers().authorization).toBe('Bearer access')
     if (req.method() === 'POST') {
-      profile = req.postDataJSON()
-      return route.fulfill({ status: 201, body: '' })
+      const { owner, ...saved } = req.postDataJSON()
+      expect(owner).toBe(user.id)
+      expect(req.headers().prefer).toContain('return=representation')
+      profile = saved
+      return route.fulfill({ status: 201, json: saved })
     }
     return route.fulfill({ json: profile ? [profile] : [] })
   })
@@ -204,10 +207,10 @@ test('private profile persists, updates the sidebar, and supports avatar removal
   await expect(page.locator('dialog [role=alert]')).toContainText('Choose a PNG')
   await photo.setInputFiles('public/examples/forma.jpg')
   await expect(button('Remove')).toBeVisible()
-  await button('Save profile').click()
-  await expect(page.getByText('Profile saved')).toBeVisible()
   await page.getByRole('dialog').screenshot({ path: info.outputPath('profile.png') })
-  await button('Close').click()
+  await button('Save profile').click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page.getByRole('status')).toHaveText('Profile saved')
   await expect(button('Account settings')).toContainText('Alex Parker')
   await expect(button('Account settings').locator('img')).toHaveAttribute(
     'src',
@@ -225,8 +228,8 @@ test('private profile persists, updates the sidebar, and supports avatar removal
   await page.screenshot({ path: info.outputPath('phone.png') })
   await button('Remove').click()
   await button('Save profile').click()
-  await expect(page.getByText('Profile saved')).toBeVisible()
-  await button('Close').click()
+  await expect(page.getByRole('dialog')).toBeHidden()
+  await expect(page.getByRole('status')).toHaveText('Profile saved')
   await button('Open navigation').click()
   await expect(button('Account settings').locator('.avatar')).toHaveText('AP')
 })
@@ -279,4 +282,31 @@ test('account reset uses the existing recovery flow and deletion requires confir
   await expect(button('Permanently delete account')).toBeEnabled()
   await button('Keep account').click()
   await expect(button('Permanently delete account')).toHaveCount(0)
+})
+
+test('a failed profile save keeps edits for retry and a successful retry preserves unsent feedback', async ({
+  page,
+}) => {
+  await setup(page)
+  await page.getByText('Continue with Google').click()
+  await page.getByText('Skip to library').click()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Account settings').click()
+  await expect(button('Save profile')).toBeDisabled()
+  await button('Feedback').click()
+  await page.getByLabel('Message', { exact: true }).fill('Work in progress')
+  await button('Profile').click()
+  await page.getByLabel('Display name').fill('New display name')
+  await page.route(
+    'https://slopless-test.invalid/rest/v1/slo_profiles**',
+    (route) => route.fulfill({ status: 403, json: { message: 'Denied' } }),
+    { times: 1 },
+  )
+  await button('Save profile').click()
+  await expect(page.locator('dialog [role=alert]')).toContainText('Could not save')
+  await expect(page.getByLabel('Display name')).toHaveValue('New display name')
+  await button('Save profile').click()
+  await expect(page.getByText('Profile saved')).toBeVisible()
+  await button('Feedback').click()
+  await expect(page.getByLabel('Message', { exact: true })).toHaveValue('Work in progress')
 })
