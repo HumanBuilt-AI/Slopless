@@ -1,0 +1,135 @@
+.gut {
+  padding: 10px clamp(12px, 3vw, 30px) 18px;
+  overflow: hidden;
+  text-align: center;
+}
+.gut-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 40px;
+  font-size: 14px;
+}
+.gut-top svg {
+  width: 16px;
+}
+.gut-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: clamp(200px, 92dvh - 345px, 600px);
+  margin: 6px auto 18px;
+  isolation: isolate;
+}
+.gut-card,
+.gut-next {
+  position: absolute;
+  max-height: 100%;
+  max-width: 100%;
+  border-radius: 14px;
+  box-shadow: 0 6px 20px #04072140;
+  user-select: none;
+  will-change: transform;
+}
+.gut-next {
+  opacity: 0;
+  transform: translateY(12px) scale(0.94);
+  pointer-events: none;
+}
+.gut-card {
+  touch-action: none;
+  cursor: grab;
+  -webkit-touch-callout: none;
+}
+.gut-card:active {
+  cursor: grabbing;
+}
+.gut-card img {
+  display: block;
+  max-width: 100%;
+  max-height: clamp(200px, 92dvh - 345px, 600px);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.gut-card span {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 56px;
+  filter: drop-shadow(0 3px 8px #0004);
+}
+.gut-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.gut-buttons button {
+  width: min(31%, 135px);
+  font-size: clamp(12px, 3vw, 15px);
+  padding: 6px 0;
+  border-radius: 16px;
+  line-height: 1.4;
+}
+.gut-buttons button:hover {
+  background: var(--tint);
+}
+.gut-buttons span {
+  display: block;
+  font-size: 30px;
+}
+.gut p[role='status'] {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 8px auto 0;
+}
+dialog.wide:has(.gut-results) {
+  width: min(640px, 95vw);
+}
+.gut-results {
+  max-width: 520px;
+  margin: auto;
+}
+.gut-results .gut-top {
+  font-size: 20px;
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+}
+.gut-summary {
+  margin: 20px auto;
+  text-align: left;
+  line-height: 1.5;
+}
+.gut-summary p {
+  margin: 8px 0;
+  font-size: 15px;
+}
+.gut-summary p:last-child {
+  color: var(--muted);
+  font-size: 14px;
+}
+.gut-summary strong {
+  display: block;
+}
+.gut-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 14px auto;
+}
+.gut-results > .btn {
+  margin: 12px 4px;
+}
+.gut [role='status'] {
+  max-width: 480px;
+  line-height: 1.5;
+}
+.gut-zoom {
+  overflow: auto;
+  max-height: 78dvh;
+}
+.gut-zoom img {
+  max-width: none;
+  margin: auto;
+}

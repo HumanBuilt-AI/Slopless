@@ -1,3 +1,4 @@
+import { gutCheckSchema } from './gut-check'
 import { z } from 'zod'
 import { aspects, type Library, projectName, Problem, same } from './model'
 import { examples } from './examples'
@@ -25,6 +26,7 @@ const direction = z.object({
   picks: z.array(z.object({ id, focus: z.array(z.enum(aspects)).max(aspects.length) })).max(12),
 })
 export const settingsSchema = z.object({
+  gutCheck: gutCheckSchema.optional(),
   revision: z.number().int().min(0).max(2147483646),
   directions: z.array(direction).min(1).max(32),
   defaultId: id,

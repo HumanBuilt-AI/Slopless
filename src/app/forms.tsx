@@ -9,6 +9,7 @@ import {
   unfiledProject,
 } from '@/lib/model'
 import { resolveDirection } from '@/lib/directions'
+import { gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
 import { referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
 import { api, mcpLibrary, message, type State } from './client'
@@ -923,6 +924,7 @@ export function Brief({
           </h3>
           <CopyButton value={brief.prompt(mcpLibrary)} label="Copy prompt" />
         </div>
+        {brief.gut && <p>Gut Check · {gutSummary(brief.gut)}</p>}
         {brief.direction.prefer && <p>{brief.direction.prefer}</p>}
         {brief.direction.avoid && <p>Avoid — {brief.direction.avoid}</p>}
         {brief.direction.decisions?.map((decision) => (
@@ -931,14 +933,18 @@ export function Brief({
         <h3>
           {!brief.matches.length && brief.candidate_count ? 'Project previews' : 'References'}
         </h3>
-        {(brief.matches.length > 0 || brief.candidate_count > 0) && (
+        {(brief.matches.length > 0 ||
+          brief.candidate_count > 0 ||
+          (library.settings.gutCheck?.enabled && brief.reference_mode !== 'only')) && (
           <label className="opt">
             <input
               type="checkbox"
               checked={analysis}
               onChange={(e) => generate(brief.offset, e.target.checked)}
             />
-            Include image observations and colors
+            {library.settings.gutCheck?.enabled && brief.reference_mode !== 'only'
+              ? 'Include image analysis and Gut Check preferences'
+              : 'Include image observations and colors'}
           </label>
         )}
         {!brief.matches.length && !brief.candidate_count && (

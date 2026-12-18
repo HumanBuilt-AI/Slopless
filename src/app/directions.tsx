@@ -22,6 +22,7 @@ import {
   resolveDirection,
 } from '@/lib/directions'
 import { purposeLines, same, type Reference } from '@/lib/model'
+import { gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
 import { Editor, NewProject } from './forms'
 import { ActionButton, Artwork, Brand, CopyButton, Modal, useAction } from './shared'
@@ -241,6 +242,7 @@ function Walkthrough({ start }: { start: () => void }) {
 }
 
 export function DirectionFlow({
+  gutCheck,
   library,
   save,
   editing,
@@ -249,6 +251,7 @@ export function DirectionFlow({
   exit,
   connect,
 }: {
+  gutCheck: () => void
   editing?: Direction
   updateLibrary: (library: State) => void
   tour: boolean
@@ -390,6 +393,9 @@ export function DirectionFlow({
               <button className="text-link" onClick={() => show('demo')}>
                 <CirclePlay />
                 How it works
+              </button>
+              <button className="text-link" onClick={gutCheck}>
+                Try Gut Check
               </button>
             </div>
           </div>
@@ -769,6 +775,7 @@ export function DirectionFlow({
                   {draft.decisions?.map((decision) => (
                     <p key={decision}>Approved — {decision}</p>
                   ))}
+                  {brief.gut && <p>Gut Check · {gutSummary(brief.gut)}</p>}
                   {brief.matches.map((r) => (
                     <div className="match-row" key={r.id}>
                       <Artwork item={r} />

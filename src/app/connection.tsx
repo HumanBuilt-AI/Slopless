@@ -32,8 +32,8 @@ export function Consent({ id }: { id: string }) {
           <>
             <h2>Connect {info.client.name}?</h2>
             <p>
-              This app can read directions, screenshots, notes and design details across all your
-              projects and prepare upload links. You confirm each upload in Slopless.
+              This app can read Directions, saved Gut Check reactions, screenshots and notes across
+              your projects and prepare upload links. You confirm each upload in Slopless.
             </p>
             <p>
               Signed in as {info.user.email}. Requested permissions include {info.scope}.

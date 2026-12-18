@@ -22,6 +22,14 @@ A **direction** is a reusable set of preferences, avoidances and up to 12 select
 3. In **Build brief**, a named direction applies once. The brief shows which setting won, what was selected and why. The optional project expands the search beyond your chosen examples.
 4. In **Discover**, choose Google Images, Mobbin or Cosmos and submit a phrase. Open an image to preview it or use **+** to review the thumbnail with its source URL before saving. Only save images you have permission to use. For a higher-resolution copy, paste or drop a PNG or JPEG up to 4 MB.
 
+### Gut Check
+
+Rate twelve designs with the arrow keys or swipe left, up or right. Drafts stay in the browser. Download JSON exports a copy without changing your library. Saving replaces your previous round in the current library’s Directions settings. Connected OAuth clients with read access to Directions can also read those settings. Pause in briefs keeps your round, and Remove round clears it.
+
+For each visual trait, Slopless compares reactions to designs for the same task. A like or dislike counts only when a design without that trait received a different reaction. A net score of at least two in either direction creates a suggestion. A uniform or neutral round produces none. This is a heuristic based on the bundled examples.
+
+An enabled summary appears in automatic briefs even without a project. The MCP response includes only the inferred suggestions in `gut_check`. It never expands folder scope, changes stars or adds quiz images. Explicit selections in `only` mode and `include_analysis: false` omit the summary. Task requirements, brand rules, Directions and reference notes take precedence.
+
 ### Discover sources and privacy
 
 - Set `SERPAPI_API_KEY` in the server’s private `.env.local` or hosting environment and restart. Each submitted search can use a SerpApi credit. Mobbin and Cosmos restrict Google Images to publicly indexed pages on those domains. Coverage varies.
@@ -45,7 +53,7 @@ These decisions apply to every project that uses this direction. Give a project 
 
 Local mode assumes a trusted, single-user machine. Only bind it to loopback. Other programs on the Mac can access the browser API. Do not expose this mode through a tunnel or proxy.
 
-## Connect Codex
+## Connect Claude Code and Codex
 
 ### Hosted library
 
@@ -64,6 +72,8 @@ This checks the public discovery documents before writing `.codex/config.toml`. 
 If the check reports disabled OAuth or missing dynamic registration, the deployment owner should complete [hosted pilot setup](#hosted-pilot). Signing in to the website alone does not grant Codex access. For a pre-registered client, use its manual setup instead.
 
 In a fresh chat ask **“Use slopless_cloud to call list_library. Tell me the library type, project names and reference counts.”** Check that the result says `hosted` and matches your account. Then use **Copy prompt** in the hosted app. Each new brief reads the current library. If a selection has changed, copy a fresh prompt.
+
+For Claude Code, run `claude mcp add --transport http slopless_cloud https://slopless-lake.vercel.app/mcp` in the project where you want access. Run `claude mcp login slopless_cloud` or authenticate from `/mcp`. Verify the project address, client name and local callback before approving. Check `claude mcp get slopless_cloud` and run the same hosted library test above.
 
 ### Local project
 

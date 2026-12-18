@@ -1,3 +1,4 @@
+import { gutPreferences, gutSummary } from './gut-check'
 import { preferences } from './preferences'
 import { referenceScope } from './selection'
 import { initialSettings, resolveDirection, type Settings } from './directions'
@@ -119,6 +120,8 @@ export function makeBrief(
         ),
       ).summary
     : ''
+  const gut =
+    includeAnalysis && result.reference_mode !== 'only' ? gutPreferences(settings.gutCheck) : null
   const checks = designChecks(task)
   const expected_selection = {
     direction_id: direction.id,
@@ -154,6 +157,12 @@ export function makeBrief(
         ? [
             'Approved decisions for this direction. Follow the current request if it differs.',
             ...direction.decisions.map((line) => '• ' + JSON.stringify(line)),
+          ]
+        : []),
+      ...(gut
+        ? [
+            'Gut Check · optional visual preferences. ' + gutSummary(gut),
+            'Use these only for open choices. The task, brand, direction, approved decisions and reference notes take priority.',
           ]
         : []),
       ...(patterns
@@ -221,6 +230,7 @@ export function makeBrief(
     origin,
     ...result,
     ...taskDetails(task),
+    gut,
     checks,
     expected_selection,
     prompt(library: 'hosted' | 'local') {

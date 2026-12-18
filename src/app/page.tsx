@@ -2,6 +2,7 @@
 import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
+  Heart,
   LibraryBig,
   BookOpenText,
   Compass,
@@ -34,6 +35,7 @@ import {
 import { purposeLines, type Reference } from '@/lib/model'
 import { DirectionFlow, Directions, ProjectDirection } from './directions'
 import { ProjectFolders } from './project-folders'
+import { GutCheck } from './gut-check'
 import { GetStarted } from './get-started'
 import { Discover } from './discover'
 import { currentSettings, resolveDirection, type Direction, type Settings } from '@/lib/directions'
@@ -45,8 +47,10 @@ import { api, cloud, message, type State } from './client'
 import { Brief, Editor, EditProject, NewProject, type Draft } from './forms'
 import { Connection, Consent } from './connection'
 
-type Panel = 'manage' | 'upload' | 'edit' | 'project' | 'brief' | 'connect' | 'settings' | 'menu'
+type Panel =
+  'gut' | 'manage' | 'upload' | 'edit' | 'project' | 'brief' | 'connect' | 'settings' | 'menu'
 const titles = {
+  gut: 'Gut Check',
   upload: 'Add reference',
   edit: 'Reference details',
   project: 'New project',
@@ -269,23 +273,32 @@ function Workspace({ user }: { user: string }) {
     setFlow(undefined)
     window.scrollTo(0, 0)
   }
+  const gut = <GutCheck user={user} settings={lib.settings} save={updateSettings} close={close} />
   if (flow)
     return (
-      <DirectionFlow
-        library={lib}
-        tour={flow.tour}
-        updateLibrary={save}
-        editing={flow.editing}
-        save={(settings) => {
-          updateSettings(settings)
-          if (!flow.tour) say('Directions saved')
-        }}
-        exit={exitFlow}
-        connect={() => {
-          exitFlow()
-          open('connect')
-        }}
-      />
+      <>
+        {panel === 'gut' && (
+          <Modal title="Gut Check" wide close={close}>
+            {gut}
+          </Modal>
+        )}
+        <DirectionFlow
+          library={lib}
+          gutCheck={() => open('gut')}
+          tour={flow.tour}
+          updateLibrary={save}
+          editing={flow.editing}
+          save={(settings) => {
+            updateSettings(settings)
+            if (!flow.tour) say('Directions saved')
+          }}
+          exit={exitFlow}
+          connect={() => {
+            exitFlow()
+            open('connect')
+          }}
+        />
+      </>
     )
   const title =
     view === 'guide'
@@ -403,6 +416,10 @@ function Workspace({ user }: { user: string }) {
       >
         <Compass />
         Discover
+      </button>
+      <button onClick={() => open('gut')}>
+        <Heart />
+        Gut Check
       </button>
       <button
         aria-current={view === 'directions' ? 'page' : undefined}
@@ -626,7 +643,11 @@ function Workspace({ user }: { user: string }) {
           />
         )}
         {view === 'guide' ? (
-          <GetStarted directions={() => go('directions')} connect={() => open('connect')} />
+          <GetStarted
+            gutCheck={() => open('gut')}
+            directions={() => go('directions')}
+            connect={() => open('connect')}
+          />
         ) : view === 'directions' ? (
           <Directions
             library={lib}
@@ -820,8 +841,9 @@ function Workspace({ user }: { user: string }) {
           key={panel}
           title={titles[panel]}
           close={close}
-          wide={panel === 'upload' || panel === 'edit'}
+          wide={panel === 'gut' || panel === 'upload' || panel === 'edit'}
         >
+          {panel === 'gut' && gut}
           {panel === 'menu' && navigation}
           {panel === 'settings' && cloud && (
             <AccountSettings
