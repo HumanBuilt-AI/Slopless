@@ -6,6 +6,7 @@ import type { Settings } from './directions'
 export type Ticket = Invite & { expires: number }
 export interface Store {
   readonly kind: 'local' | 'hosted'
+  readonly setupScope?: string
   list(): Promise<Library>
   settings(): Promise<unknown>
   saveSettings(settings: Settings): Promise<void>

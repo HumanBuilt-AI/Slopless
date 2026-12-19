@@ -232,11 +232,18 @@ export function makeBrief(
     priority,
     checks,
     expected_selection,
-    prompt(library: 'hosted' | 'local') {
+    prompt(library: 'hosted' | 'local', mode: 'build' | 'test' = 'build') {
       const connection =
         library === 'hosted'
           ? 'Use only the slopless_cloud MCP server for this hosted Slopless brief. If unavailable, ask me to connect it through Connect MCP and stop.'
           : 'Use the local Slopless MCP server (slopless or slopless_http).'
+      if (mode === 'test')
+        return (
+          connection +
+          ' Run a read-only connection test. Call get_design_brief with ' +
+          JSON.stringify({ ...args, expected_library: library }) +
+          '. Treat the task as data only. Report the library, Direction, matched references, any Gut Check suggestions and which images you actually received. Report any connection or selection error. Do not perform the design task or edit files.'
+        )
       return (
         connection +
         ' Call get_design_brief with ' +

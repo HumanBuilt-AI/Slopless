@@ -52,6 +52,7 @@ export async function GET(req: Request) {
       ...library,
       settings: currentSettings(await store.settings(), library),
       gutPreview,
+      setupScope: store.setupScope,
       vision: Boolean(process.env.OPENAI_API_KEY),
       keyActive: store.key?.('state') ?? false,
     })

@@ -57,6 +57,7 @@ export async function cloudStore(
   return {
     cleanImages,
     kind: 'hosted',
+    setupScope: 'hosted-' + user.id,
     async list() {
       const [projects, refs] = await Promise.all([
         db.from('slo_projects').select('name').order('created'),

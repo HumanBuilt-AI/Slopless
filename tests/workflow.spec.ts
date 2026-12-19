@@ -626,6 +626,10 @@ test('phone quick start accepts an upload and keeps it selected with an individu
     page.evaluate(() => document.documentElement.scrollWidth),
   ).resolves.toBeLessThanOrEqual(375)
   await page.screenshot({ path: 'test-results/mobile-preview.jpg', quality: 90, fullPage: true })
+  await button('Open library').click()
+  await button('Open navigation').click()
+  await button('Get started').click()
+  await expect(page.locator('.setup li').last()).toContainText('Completed')
 })
 
 test('Codex setup separates the project server from token-based HTTP', async ({ page }) => {

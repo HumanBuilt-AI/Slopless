@@ -1,0 +1,152 @@
+import { test, expect } from '@playwright/test'
+import { examples } from '../src/lib/examples'
+import { initialSettings } from '../src/lib/directions'
+
+test('setup credits saved work, opens the current default and hands off the same brief', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  let scope = 'designer-a'
+  const library = examples()
+  let settings = initialSettings()
+  settings.revision = 1
+  const original = settings.directions[0]
+  settings.directions.push({ ...original, id: 'print', name: 'Print' })
+  settings.defaultId = 'print'
+  settings.assignments = [{ project: library.projects[0], directionId: original.id }]
+  settings.gutCheck = { version: 1, enabled: true, votes: [1, 1, 2, 1, 1, 0, 1, 1, 2, 1, 1, 0] }
+  let fail = true
+  const personal = {
+    ...library.references[0],
+    example: undefined,
+    project: library.projects[0],
+    id: 'custom-id',
+    title: 'Studio index',
+    note: 'Borrow the spacing.',
+  }
+  await page.route('**/api/library?image=*', (route) =>
+    route.fulfill({ path: 'public/examples/forma.jpg' }),
+  )
+  await page.route('**/api/library', (route) => {
+    const req = route.request()
+    if (req.method() === 'GET')
+      return route.fulfill({ json: { ...library, settings, setupScope: scope } })
+    if (req.headers()['content-type']?.startsWith('multipart')) {
+      library.references.unshift(personal)
+      return route.fulfill({ json: personal })
+    }
+    expect(req.postDataJSON().action).toBe('directions')
+    if (fail) {
+      fail = false
+      return route.fulfill({ status: 409, json: { error: 'Retry saving your changes.' } })
+    }
+    settings = req.postDataJSON().settings
+    settings.revision++
+    return route.fulfill({ json: settings })
+  })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const rail = page.getByRole('region', { name: 'Setup progress' })
+  const setup = page.locator('.setup')
+  await page.goto('/')
+  await expect(rail).toContainText('0/3')
+  await expect(rail.getByRole('button')).toHaveCount(2)
+  await page.screenshot({ path: 'test-results/setup-compact.jpg' })
+  await rail.getByRole('button').first().press('Enter')
+  await expect(rail.getByRole('button')).toHaveCount(4)
+  await page.screenshot({ path: 'test-results/setup-rail.jpg' })
+  await button('Setup, Add a reference').click()
+  await button('Close').click()
+  await expect(rail).toContainText('0/3')
+  await button('Get started').click()
+  await expect(button('Preview brief')).toBeDisabled()
+  await expect(setup).toContainText('“Print”')
+  await expect(button('Add photo')).toHaveCount(0)
+  await button('Add image').click()
+  await page.getByLabel('Choose screenshot').setInputFiles('public/examples/forma.jpg')
+  await button('Save reference').click()
+  await expect(setup).toContainText('1 of 3')
+  await button('Edit style').click()
+  await expect(page.getByLabel('Direction name')).toHaveValue('Print')
+  await page.getByLabel('What do you like?').fill('Big type')
+  await button('Save direction').click()
+  await expect(page.getByText('Retry saving your changes.')).toContainText('Retry saving')
+  await button('Cancel').click()
+  await expect(setup).toContainText('1 of 3')
+  await button('Edit style').click()
+  await page.getByLabel('What do you like?').fill('Big type')
+  await button('Save direction').click()
+  await expect(setup).toContainText('2 of 3')
+  await page.reload()
+  await expect(rail).toContainText('2/3')
+  await button('Get started').click()
+  await page.screenshot({ path: 'test-results/setup-desktop.jpg' })
+  await button('Preview brief').click()
+  await expect(page.getByLabel('Use only my selections')).not.toBeChecked()
+  await page.getByLabel('What are you designing?').fill('Exclude Studio index')
+  await button('Generate brief').click()
+  await expect(page.locator('dialog [role=alert]')).toContainText('also excluded')
+  await button('Close').click()
+  await expect(setup).toContainText('2 of 3')
+  await button('Preview brief').click()
+  await page.getByLabel('What are you designing?').fill('Private portfolio task')
+  await button('Generate brief').click()
+  const result = page.locator('.brief')
+  await expect(result).toContainText('Master · Project setting')
+  await expect(result).toContainText('Borrow the spacing.')
+  await expect(result).toContainText('soft gradient backgrounds')
+  await result.getByRole('button', { name: 'Copy test prompt' }).click()
+  const prompt = await page.evaluate(() => navigator.clipboard.readText())
+  for (const phrase of [
+    'read-only',
+    'Private portfolio task',
+    personal.project,
+    personal.id,
+    'expected_library',
+    'Do not perform',
+  ])
+    expect(prompt).toContain(phrase)
+  await button('Close').click()
+  await expect(setup).toContainText('3 of 3')
+  await page.reload()
+  await expect(button('Get started')).toBeVisible()
+  await expect(rail).toHaveCount(0)
+  await button('Get started').click()
+  await expect(setup).toContainText('Slopless is set up')
+  const storage = await page.evaluate(() =>
+    Object.entries(localStorage).filter(([k]) => k.startsWith('slopless-setup')),
+  )
+  expect(storage).toEqual([['slopless-setup-v1-designer-a-preview', '1']])
+  scope = 'designer-b'
+  await page.reload()
+  await expect(rail).toContainText('2/3')
+})
+test('setup reminder hides and restores on mobile and ignores starter-only briefs', async ({
+  page,
+}) => {
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.setViewportSize({ width: 375, height: 812 })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await page.goto('/')
+  await button('Build brief').click()
+  await page.getByLabel('What are you designing?').fill('Studio site')
+  await button('Generate brief').click()
+  await button('Close').click()
+  await button('Open navigation').click()
+  await button('Get started').click()
+  await page.screenshot({ path: 'test-results/setup-phone.jpg' })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+  await expect(page.locator('.setup')).toContainText('0 of 3')
+  await button('Hide setup from sidebar').click()
+  await page.reload()
+  await button('Open navigation').click()
+  await expect(page.getByRole('region', { name: 'Setup progress' })).toHaveCount(0)
+  await button('Get started').click()
+  await button('Show setup in sidebar').click()
+  await page.reload()
+  await button('Open navigation').click()
+  await button('Setup, Add a reference').click()
+  await expect(page.getByRole('dialog', { name: 'Add reference' })).toBeVisible()
+})

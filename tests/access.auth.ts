@@ -310,3 +310,20 @@ test('a failed profile save keeps edits for retry and a successful retry preserv
   await button('Feedback').click()
   await expect(page.getByLabel('Message', { exact: true })).toHaveValue('Work in progress')
 })
+
+test('Get started offers account photos on hosted libraries and credits a saved avatar', async ({
+  page,
+}) => {
+  await setup(page)
+  await page.getByText('Continue with Google').click()
+  await page.getByText('Skip to library').click()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Get started').click()
+  await button('Add photo').click()
+  await page.getByLabel('Profile photo').setInputFiles('public/examples/forma.jpg')
+  await button('Save profile').click()
+  await expect(button('Edit photo')).toBeVisible()
+  await expect(page.locator('.setup')).toContainText('0 of 3')
+  await button('Add image').click()
+  await expect(page.getByRole('dialog', { name: 'New project' })).toBeVisible()
+})

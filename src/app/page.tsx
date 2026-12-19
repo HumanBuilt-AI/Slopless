@@ -36,7 +36,9 @@ import { purposeLines, type Reference } from '@/lib/model'
 import { DirectionFlow, Directions, ProjectDirection } from './directions'
 import { ProjectFolders } from './project-folders'
 import { GutCheck } from './gut-check'
-import { GetStarted } from './get-started'
+import { GetStarted, SetupReminder } from './get-started'
+import { setupProgress } from '@/lib/setup'
+import { useSetup } from './use-setup'
 import { Discover } from './discover'
 import { currentSettings, resolveDirection, type Direction, type Settings } from '@/lib/directions'
 import { guidelines } from '@/lib/brief'
@@ -88,6 +90,8 @@ function Workspace({ user }: { user: string }) {
   const [lib, save] = useState<State>(),
     [error, fail] = useState(''),
     [notice, say] = useState('')
+  const setup = useSetup(lib?.setupScope ?? user)
+  const [briefReference, setBriefReference] = useState<Reference>()
   const [view, show] = useState<View>('all'),
     [project, choose] = useState(''),
     [query, search] = useState(''),
@@ -204,6 +208,7 @@ function Workspace({ user }: { user: string }) {
   const current = project || lib?.projects[0] || ''
   function close() {
     prefer('')
+    setBriefReference(undefined)
     askClear(false)
     if (draft.token) history.replaceState(null, '', location.pathname)
     open(undefined)
@@ -294,6 +299,7 @@ function Workspace({ user }: { user: string }) {
           library={lib}
           gutCheck={() => open('gut')}
           tour={flow.tour}
+          onBrief={setup.onBrief}
           updateLibrary={save}
           editing={flow.editing}
           save={(settings) => {
@@ -308,6 +314,18 @@ function Workspace({ user }: { user: string }) {
         />
       </>
     )
+  const progress = setupProgress(references, lib.settings, setup.previewed)
+  const setupActions = [
+    () => add(),
+    () => begin(false, progress.direction),
+    () => {
+      setBriefReference(
+        progress.personal.find((r) => r.project === project) ?? progress.personal[0],
+      )
+      open('brief')
+    },
+  ]
+  const reminder = !setup.dismissed && progress.next !== -1
   const title =
     view === 'guide'
       ? 'Get started'
@@ -364,7 +382,7 @@ function Workspace({ user }: { user: string }) {
       return { ...next, settings: currentSettings(prev.settings, next) }
     })
     if (result === 'partial') return
-    if (panel === 'upload') {
+    if (panel === 'upload' && (view !== 'guide' || draft.token)) {
       go('project', refs[0].project)
     } else close()
     say(
@@ -477,6 +495,7 @@ function Workspace({ user }: { user: string }) {
         <BookOpenText />
         Get started
       </button>
+      {reminder && view !== 'guide' && <SetupReminder progress={progress} actions={setupActions} />}
       <div className="lower">
         <button onClick={() => begin(true)}>
           <CirclePlay />
@@ -528,7 +547,7 @@ function Workspace({ user }: { user: string }) {
           Drop a screenshot to add it
         </div>
       )}
-      <aside id="library-sidebar">
+      <aside id="library-sidebar" data-setup={reminder || undefined}>
         <div className="rail-top">
           <Brand home={() => begin(true)} />
           <button
@@ -603,26 +622,28 @@ function Workspace({ user }: { user: string }) {
               <FolderPlus /> New project
             </button>
           )}
-          <div className="actions">
-            <button className="btn" onClick={() => open('brief')}>
-              <FileText />
-              Build brief
-            </button>
-            {view === 'directions' ? (
-              <ActionButton
-                disabled={lib.settings.directions.length >= 32}
-                onClick={() => begin(false)}
-              >
-                <Plus />
-                New direction
-              </ActionButton>
-            ) : (
-              <ActionButton onClick={() => add()}>
-                <Plus />
-                Add reference
-              </ActionButton>
-            )}
-          </div>
+          {view !== 'guide' && (
+            <div className="actions">
+              <button className="btn" onClick={() => open('brief')}>
+                <FileText />
+                Build brief
+              </button>
+              {view === 'directions' ? (
+                <ActionButton
+                  disabled={lib.settings.directions.length >= 32}
+                  onClick={() => begin(false)}
+                >
+                  <Plus />
+                  New direction
+                </ActionButton>
+              ) : (
+                <ActionButton onClick={() => add()}>
+                  <Plus />
+                  Add reference
+                </ActionButton>
+              )}
+            </div>
+          )}
         </header>
         {error && (
           <div className="line">
@@ -652,6 +673,13 @@ function Workspace({ user }: { user: string }) {
         )}
         {view === 'guide' ? (
           <GetStarted
+            progress={progress}
+            hidden={setup.dismissed}
+            dismiss={setup.dismiss}
+            actions={setupActions}
+            avatar={!!account.profile?.avatar}
+            account={() => open('settings')}
+            gutSaved={!!lib.settings.gutCheck}
             gutCheck={() => open('gut')}
             directions={() => go('directions')}
             connect={() => open('connect')}
@@ -938,15 +966,25 @@ function Workspace({ user }: { user: string }) {
               done={(name) => {
                 save({ ...lib, projects: [...projects, name] })
                 if (!current || draft.files?.length) {
-                  choose(name)
-                  show('project')
+                  if (view !== 'guide') {
+                    choose(name)
+                    show('project')
+                  }
                   prepare({ ...draft, project: name })
                   open('upload')
                 } else go('project', name)
               }}
             />
           )}
-          {panel === 'brief' && <Brief library={lib} start={project} initial={override} />}
+          {panel === 'brief' && (
+            <Brief
+              library={lib}
+              start={briefReference?.project ?? project}
+              initial={override}
+              reference={briefReference}
+              onBrief={setup.onBrief}
+            />
+          )}
           {panel === 'connect' && (
             <Connection
               active={lib.keyActive}
