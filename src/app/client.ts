@@ -10,6 +10,7 @@ export const cloud =
 export const mcpLibrary = cloud ? 'hosted' : 'local'
 export type State = Library & {
   gutPreview?: boolean
+  setupScope?: string
   settings: Settings
   vision: boolean
   keyActive: boolean

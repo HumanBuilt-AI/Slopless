@@ -13,6 +13,14 @@ npm run dev -- --port 3217
 
 Open [Slopless](http://127.0.0.1:3217). **Quick start** is skippable and available from the sidebar. Choose an example or upload a screenshot, identify the details you want to borrow, and try a task. The preview uses the same brief generator as the MCP server. **Copy prompt** prepares a request for your connected agent. **Copy brief** exports the written brief for use anywhere.
 
+## Finish Slopless setup
+
+Open **Get started** for the checklist. Save at least one image of your own, edit your default Direction, and preview a brief that includes a personal reference. The checklist recognizes saved preferences, avoidances, approved decisions and selected references on the default Direction. Starter examples alone won't complete the personal reference step. You can hide the sidebar reminder and reopen the guide anytime.
+
+Reference and Direction progress comes from the library. Brief completion and dismissal stay in this browser, separately for each account or local library. These flags contain no prompt text or reference IDs. Gut Check, connecting an agent and adding a profile photo are optional.
+
+Choose **Copy test prompt** in a generated brief to ask Claude Code or Codex to read that same task and selection without editing files. Check the library, Direction, reference names and images the agent reports receiving. Copying the prompt doesn't verify a connection.
+
 ## Directions and projects
 
 A **direction** is a reusable set of preferences, avoidances and up to 12 selected references. You decide what each reference contributes. A **project** holds a library for a particular job. Uploads stay in their own project unless you deliberately include them in a direction used elsewhere. Connected clients have access to the account's projects and directions.

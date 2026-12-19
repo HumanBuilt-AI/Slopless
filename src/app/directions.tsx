@@ -242,6 +242,7 @@ function Walkthrough({ start }: { start: () => void }) {
 }
 
 export function DirectionFlow({
+  onBrief,
   gutCheck,
   library,
   save,
@@ -252,6 +253,7 @@ export function DirectionFlow({
   connect,
 }: {
   gutCheck: () => void
+  onBrief: (matches: Reference[]) => void
   editing?: Direction
   updateLibrary: (library: State) => void
   tour: boolean
@@ -336,7 +338,7 @@ export function DirectionFlow({
   }, [step])
   const isChoosing = step === 'choose'
   const final = step === 'ready'
-  let brief
+  let brief: ReturnType<typeof makeBrief> | undefined
   let previewError
   if (final) {
     try {
@@ -345,6 +347,9 @@ export function DirectionFlow({
       previewError = error instanceof Error ? error.message : 'Check the reference selection.'
     }
   }
+  useEffect(() => {
+    if (task.trim() && brief) onBrief(brief.matches)
+  }, [task, onBrief, brief])
   const start = () => show('choose')
   return (
     <div className={'flow ' + step}>
@@ -782,6 +787,7 @@ export function DirectionFlow({
                       <div>
                         <b>{r.title}</b>
                         <p>{r.reason}</p>
+                        {r.note && <p>{r.note}</p>}
                         {purposeLines(r.purpose).map((line) => (
                           <p key={line}>{line}</p>
                         ))}

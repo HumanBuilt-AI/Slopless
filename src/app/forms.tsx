@@ -844,19 +844,23 @@ export function Brief({
   library,
   start,
   initial,
+  reference,
+  onBrief,
 }: {
   library: State
   start: string
   initial: string
+  reference?: Reference
+  onBrief: (matches: Reference[]) => void
 }) {
   const [project, choose] = useState(start),
     [task, change] = useState(''),
     [brief, show] = useState<ReturnType<typeof makeBrief>>()
   const [override, prefer] = useState(initial)
   const [analysis, include] = useState(true)
-  const [selected, select] = useState<string[]>([])
+  const [selected, select] = useState<string[]>(reference ? [reference.id] : [])
   const [excluded, exclude] = useState<string[]>([])
-  const [only, setOnly] = useState(true)
+  const [only, setOnly] = useState(!reference)
   const [problem, fail] = useState('')
   const result = useRef<HTMLHeadingElement>(null)
   const previews = useRef<HTMLDivElement>(null)
@@ -880,23 +884,23 @@ export function Brief({
   }
   function generate(offset = 0, observations = analysis) {
     try {
-      show(
-        makeBrief(
-          library.references,
-          project,
-          task.trim(),
-          library.settings,
-          override,
-          observations,
-          {
-            ...(selected.length
-              ? { reference_ids: selected, reference_mode: only ? 'only' : 'prefer' }
-              : {}),
-            ...(excluded.length ? { exclude_reference_ids: excluded } : {}),
-            offset,
-          },
-        ),
+      const generated = makeBrief(
+        library.references,
+        project,
+        task.trim(),
+        library.settings,
+        override,
+        observations,
+        {
+          ...(selected.length
+            ? { reference_ids: selected, reference_mode: only ? 'only' : 'prefer' }
+            : {}),
+          ...(excluded.length ? { exclude_reference_ids: excluded } : {}),
+          offset,
+        },
       )
+      show(generated)
+      onBrief(generated.matches)
       include(observations)
       fail('')
     } catch (e) {
@@ -925,6 +929,11 @@ export function Brief({
           <CopyButton value={brief.prompt(mcpLibrary)} label="Copy prompt" />
         </div>
         {brief.gut && <p>Gut Check · {gutSummary(brief.gut)}</p>}
+        {reference && (
+          <p className="helper">
+            Your task, Direction and reference notes take priority over Gut Check suggestions.
+          </p>
+        )}
         {brief.direction.prefer && <p>{brief.direction.prefer}</p>}
         {brief.direction.avoid && <p>Avoid — {brief.direction.avoid}</p>}
         {brief.direction.decisions?.map((decision) => (
@@ -1039,7 +1048,14 @@ export function Brief({
           <summary>Read full brief</summary>
           <pre>{brief.text}</pre>
         </details>
-        <h3>Ask your connected agent</h3>
+        <div className="line">
+          <h3>Ask your connected agent</h3>
+          <CopyButton value={brief.prompt(mcpLibrary, 'test')} label="Copy test prompt" />
+        </div>
+        <p className="helper">
+          Paste the test prompt into Claude Code or Codex to check this brief without changing
+          files.
+        </p>
         <p className="helper">
           The prompt includes your task and the reference IDs on this page. Slopless checks the
           selection when your agent opens it.

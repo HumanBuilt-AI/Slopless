@@ -28,6 +28,7 @@ function database(folder: string) {
       )
       db.exec("INSERT INTO settings VALUES('introduced','yes')")
     }
+    db.exec("INSERT OR IGNORE INTO settings VALUES('setup_scope', lower(hex(randomblob(16))))")
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')
@@ -48,6 +49,8 @@ export function localStore(
     throw new Problem(401, 'Connect an MCP key in Slopless.')
   return {
     kind: 'local',
+    setupScope:
+      'local-' + db.prepare("SELECT value FROM settings WHERE name='setup_scope'").get()!.value,
     async list(): Promise<Library> {
       return {
         projects: db
