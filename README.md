@@ -67,6 +67,8 @@ Local mode assumes a trusted, single-user machine. Only bind it to loopback. Oth
 
 ## Connect Claude Code and Codex
 
+For image briefs, Slopless sends Codex the complete brief as JSON in the first MCP text block, followed by the numbered JPEGs. This keeps the images visible in direct tool calls where Codex would otherwise read only `structuredContent`. The JSON includes `brief_text`, the optional `gut_check`, reference IDs and image indexes. Other clients and text-only calls keep the standard structured response. To verify delivery, check the actual image blocks alongside the brief. The server’s `image_count` alone cannot confirm what a client forwarded.
+
 ### Hosted library
 
 If you saved your references in the web app, use **slopless_cloud**. The local **slopless** and **slopless_http** servers read a separate SQLite library, even when project names match. No copying or syncing is needed for hosted access.

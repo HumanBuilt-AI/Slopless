@@ -313,7 +313,7 @@ export function createSloplessServer(store: Store, origin: string) {
       },
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ include_images, image_detail, ...args }) => {
+    async ({ include_images, image_detail, ...args }, { requestInfo, _meta }) => {
       const loaded = await loadBrief(store, args)
       const { brief, briefId, offered, overview } = loaded
       const { images, captions, matches, project_candidates } = await deliver(
@@ -339,7 +339,7 @@ export function createSloplessServer(store: Store, origin: string) {
           reportInstructions,
           'brief_id: ' + briefId,
         ].join('\n')
-      return {
+      const result = {
         structuredContent: {
           brief_id: briefId,
           brief_text: briefText,
@@ -374,6 +374,17 @@ export function createSloplessServer(store: Store, origin: string) {
         },
         content: [text(briefText), ...images],
       }
+      // Stdio retains the initialize handshake. Stateless HTTP only has this request.
+      const agent = requestInfo?.headers['user-agent']
+      const codex =
+        server.server.getClientVersion()?.name === 'codex-mcp-client' ||
+        (typeof agent === 'string' && /^codex-mcp-client(?:[\s/]|$)/i.test(agent)) ||
+        _meta?.['x-codex-turn-metadata'] !== undefined
+      // Codex direct calls prefer structuredContent and skip sibling image blocks.
+      // Send the same JSON as a text block alongside the JPEGs in a single content array.
+      if (codex && images.length)
+        return { content: [text(JSON.stringify(result.structuredContent)), ...images] }
+      return result
     },
   )
   server.registerTool(
