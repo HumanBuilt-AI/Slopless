@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -8,6 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createSloplessServer } from '../src/mcp/server'
 import { gutCheckSchema, gutPreferences, type GutResult } from '../src/lib/gut-check'
+import { deck } from '../src/lib/gut-deck'
 import { initialSettings } from '../src/lib/directions'
 import { localStore } from '../src/lib/local'
 import { makeBrief } from '../src/lib/brief'
@@ -91,6 +93,154 @@ test('Saved reactions reach MCP as a summary with no project and can be paused m
   assert.notEqual(first.structuredContent?.brief_id, paused.structuredContent?.brief_id)
 })
 
+// Stable card IDs make this fixture independent of randomized presentation.
+function round(votes: Record<number, number> = {}): Extract<GutResult, { version: 2 }> {
+  const singles = deck.slice(0, 24).map(({ id }) => ({ id, vote: votes[id] ?? 1 }))
+  const pairs = deck
+    .slice(24, 36)
+    .filter((c) => c.id < c.partner)
+    .map(({ id, partner }) => ({ id, other: partner, vote: votes[id] ?? 1 }))
+  return { version: 2, enabled: true, answers: [...singles, ...pairs] }
+}
+
+test('A contrast round requires complete, unique matched cards and accepts only votes', () => {
+  const valid = round()
+  assert.deepEqual(gutCheckSchema.parse(valid), valid)
+  const { answers } = valid
+  const replace = (i: number, fields: object) => answers.with(i, { ...answers[i], ...fields })
+  for (const invalid of [
+    answers.slice(1),
+    [...answers, { id: 37, vote: 0 }],
+    replace(0, { id: 0 }),
+    replace(0, { id: 121 }),
+    replace(0, { id: 2 }),
+    replace(0, { id: 37 }),
+    replace(0, { id: 26 }),
+    replace(0, { vote: 1.5 }),
+    replace(0, { vote: 3 }),
+    replace(0, { trait: 'fake' }),
+    replace(24, { other: 37 }),
+    replace(24, { other: undefined }),
+    replace(24, { id: 1, other: 2 }),
+  ])
+    assert.equal(gutCheckSchema.safeParse({ ...valid, answers: invalid }).success, false)
+})
+
+test('Matched ratings and follow-up choices corroborate or cancel regardless of display order', () => {
+  assert.equal(gutPreferences(round()), null)
+  assert.equal(gutPreferences(round({ 7: 2 })), null)
+  assert.equal(gutPreferences(round({ 25: 2 })), null)
+  assert.equal(gutPreferences(round({ 7: 2, 8: 0, 25: 0 })), null)
+  assert.equal(gutPreferences(round({ 3: 2, 4: 0, 21: 0, 22: 2 })), null)
+  const light = round({ 7: 2, 25: 2 })
+  const expected = { favor: ['Light backgrounds'], avoid: ['Dark backgrounds'] }
+  assert.deepEqual(gutPreferences(light), expected)
+  light.answers[24] = { id: 26, other: 25, vote: 0 }
+  light.answers.reverse()
+  assert.deepEqual(gutPreferences(gutCheckSchema.parse(light)), expected)
+  assert.equal(gutPreferences({ ...light, enabled: false }), null)
+})
+
+test('Quality comparisons can reinforce usability without recommending design flaws', () => {
+  assert.equal(gutPreferences(round({ 15: 0, 16: 2, 17: 0, 18: 2, 19: 0, 20: 2 })), null)
+  assert.deepEqual(gutPreferences(round({ 15: 2, 16: 0, 17: 2, 18: 0, 19: 2, 20: 0 })), {
+    favor: [],
+    avoid: [],
+    usability: ['Descriptive action labels', 'Consistent typography', 'One primary action'],
+  })
+})
+
+test('MCP text and structured briefs combine saved contrasts with project notes and direction', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'slopless-contrast-'))
+  const db = localStore(dir)
+  const settings = initialSettings()
+  settings.revision = 1
+  settings.gutCheck = round({ 3: 0, 4: 2, 15: 2, 16: 0, 17: 0, 18: 2 })
+  const first = (await db.list()).references[0]
+  first.note = 'Use the full-width portfolio photograph.'
+  await db.update(first)
+  const direction = settings.directions[0]
+  direction.prefer = 'Use the studio typeface'
+  direction.avoid = 'Decorative outlines'
+  direction.decisions = ['Keep the existing wordmark']
+  await db.saveSettings(settings)
+  const client = new Client({ name: 'gut-contrast', version: '2' })
+  t.after(async () => {
+    await client.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  await client.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: ['--import', 'tsx', 'src/mcp/stdio.ts'],
+      env: { SLOPLESS_DATA_DIR: dir },
+    }),
+  )
+  const call = async (extra: Record<string, unknown> = {}) => {
+    const response = CallToolResultSchema.parse(
+      await client.callTool({
+        name: 'get_design_brief',
+        arguments: {
+          task: 'Design a portfolio',
+          project: first.project,
+          include_images: false,
+          ...extra,
+        },
+      }),
+    )
+    assert.ok(!response.isError)
+    const [content, ...images] = response.content
+    assert.ok(content.type === 'text')
+    const data = response.structuredContent!
+    assert.equal(data.brief_text, content.text)
+    assert.equal(data.image_count, images.length)
+    assert.ok(images.every((image) => image.type === 'image'))
+    assert.doesNotMatch(JSON.stringify(data), /"answers"|"vote"|"other"|Clashing fonts/i)
+    return data
+  }
+  const data = await call({ include_images: true })
+  assert.ok(Number(data.image_count) > 0)
+  assert.deepEqual(data.gut_check, {
+    favor: ['Compact layouts'],
+    avoid: ['Generous spacing'],
+    usability: ['Descriptive action labels'],
+  })
+  assert.equal(data.direction_prefer, direction.prefer)
+  assert.equal(data.direction_avoid, direction.avoid)
+  assert.deepEqual(data.approved_decisions, direction.decisions)
+  const text = String(data.brief_text)
+  assert.match(
+    text,
+    /Favor compact layouts.*Use less of generous spacing.*descriptive action labels/,
+  )
+  assert.match(String(data.priority), /reference notes before applying optional preferences/)
+  for (const line of [
+    first.note,
+    direction.prefer,
+    direction.avoid,
+    direction.decisions[0],
+    String(data.priority),
+  ])
+    assert.ok(text.includes(line), line)
+  assert.ok(Array.isArray(data.checks) && data.checks.length)
+  for (const check of data.checks) assert.ok(text.includes(check.advice) && !('when' in check))
+  const exact = { reference_ids: [first.id] }
+  assert.deepEqual((await call({ ...exact, reference_mode: 'prefer' })).gut_check, data.gut_check)
+  for (const scoped of [await call(exact), await call({ include_analysis: false })]) {
+    assert.equal(scoped.gut_check, undefined)
+    assert.doesNotMatch(String(scoped.brief_text), /Gut Check|compact layouts/i)
+  }
+  await db.saveSettings({
+    ...settings,
+    revision: 2,
+    gutCheck: { ...settings.gutCheck, enabled: false },
+  })
+  const paused = await call()
+  assert.equal(paused.gut_check, undefined)
+  assert.deepEqual(paused.references, data.references)
+  assert.notEqual(paused.brief_id, data.brief_id)
+})
+
 test('library endpoint saves a round independently of Directions and rejects stale edits', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'slopless-gut-route-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
@@ -114,6 +264,8 @@ test('library endpoint saves a round independently of Directions and rejects sta
     settings: { ...initialSettings(), revision: 1 },
   })
   assert.deepEqual((await edited.json()).gutCheck, result)
-  const clear = await save(2, null)
+  const updated = round({ 3: 0, 4: 2 })
+  assert.deepEqual((await (await save(2, updated)).json()).gutCheck, updated)
+  const clear = await save(3, null)
   assert.equal((await clear.json()).gutCheck, undefined)
 })

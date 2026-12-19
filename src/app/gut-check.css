@@ -133,3 +133,62 @@ dialog.wide:has(.gut-results) {
   max-width: none;
   margin: auto;
 }
+
+.gut-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 18px auto;
+}
+.gut .gut-tie {
+  display: flex;
+  margin-inline: auto;
+}
+.gut-option {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  gap: 12px;
+  font-weight: 600;
+}
+.gut-option img {
+  width: 100%;
+  object-fit: contain;
+  height: clamp(180px, 90dvh - 330px, 480px);
+  filter: drop-shadow(0 3px 6px #04072120);
+}
+.gut-option:hover span {
+  text-decoration: underline;
+}
+.gut-pair .text-link {
+  margin: 6px auto 0;
+  min-height: 36px;
+}
+.gut-pair svg {
+  width: 16px;
+}
+@media (max-width: 620px) {
+  .gut-pair {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin: 10px auto;
+  }
+  .gut-option img {
+    height: clamp(125px, 45dvh - 175px, 245px);
+  }
+  .gut-pair > div {
+    position: relative;
+  }
+  .gut-option {
+    gap: 6px;
+  }
+  .gut-option span {
+    margin-right: 44%;
+    line-height: 40px;
+  }
+  .gut-pair .text-link {
+    position: absolute;
+    bottom: 2px;
+    right: 9%;
+  }
+}

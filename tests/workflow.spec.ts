@@ -387,6 +387,12 @@ test('MCP SDK client completes a real tool and upload round trip', async ({
     ).toBe(410)
     await request.post('/api/library', { headers, data: { action: 'key', mode: 'revoke' } })
     await expect(client.listTools()).rejects.toThrow()
+
+    // The next workspace test clears only starter content. Remove this test's upload.
+    await page.getByRole('button', { name: 'Open offset', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete reference', exact: true }).click()
+    await page.getByRole('button', { name: 'Delete', exact: true }).click()
+    await expect(page.getByRole('button', { name: 'Open offset', exact: true })).toHaveCount(0)
   } finally {
     await client.close()
   }

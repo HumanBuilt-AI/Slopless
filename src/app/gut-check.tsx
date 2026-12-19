@@ -4,50 +4,52 @@ import { Modal, useAction } from './shared'
 import { api, cloud } from './client'
 import type { Settings } from '@/lib/directions'
 import { designIds as ids, gutDraftKey, gutPreferences, type GutResult } from '@/lib/gut-check'
+import { deck, gutImage } from '@/lib/gut-deck'
+import {
+  start,
+  readDraft,
+  savedRound,
+  resultOf,
+  undoVote,
+  advance,
+  singles,
+  reactions,
+} from '@/lib/gut-round'
 import './gut-check.css'
 
 const labels = ['👎 Not for me', '😐 Neutral', '❤️ Love it']
 const tasks = ['Portfolio', 'Print plans', 'Notifications']
-type Round = { order: number[]; votes: number[] }
-function start(): Round {
-  const order = [...ids]
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[order[i], order[j]] = [order[j], order[i]]
-  }
-  return { order, votes: [] }
-}
-function savedRound(saved: GutResult): Round {
-  return { order: ids, votes: saved.votes }
+const questions = {
+  type: 'Which headline font do you prefer?',
+  density: 'How much detail feels right?',
+  color: 'Which palette do you prefer?',
+  tone: 'Which theme do you prefer?',
+  shape: 'Which corner style do you prefer?',
+  backdrop: 'Which background do you prefer?',
+  scale: 'Which heading size works better?',
+  labels: 'Which buttons are easier to understand?',
+  typography: 'Which type is easier to read?',
+  priority: 'Which makes the next step clearer?',
 }
 function restore(key: string, saved?: GutResult) {
   try {
-    const r: Round = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (
-      r &&
-      Array.isArray(r.order) &&
-      r.order.length === ids.length &&
-      ids.every((id) => r.order.includes(id)) &&
-      Array.isArray(r.votes) &&
-      r.votes.length <= ids.length &&
-      r.votes.every((v) => [0, 1, 2].includes(v))
-    )
-      return r
+    const draft = readDraft(JSON.parse(localStorage.getItem(key) ?? 'null'))
+    if (draft) return draft
   } catch {}
   return saved ? savedRound(saved) : start()
 }
-const image = (id: number) => '/gut-check/' + id + '.webp'
-const task = (id: number) => tasks[(id - 1) % 3]
 const pose = (x: number, y: number) =>
   'translate3d(' + x + 'px,' + y + 'px,0) rotate(' + Math.max(-16, Math.min(16, x / 28)) + 'deg)'
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 type Drag = { id: number; x: number; y: number; limit: number; samples: number[][] }
 export function GutCheck({
   user,
+  preview,
   settings,
   save,
   close,
 }: {
+  preview?: boolean
   user: string
   settings: Settings
   save: (next: Settings) => void
@@ -57,21 +59,25 @@ export function GutCheck({
   const { run, pending, error, clearError } = useAction()
   const key = gutDraftKey(user)
   const [round, set] = useState(() => restore(key, saved)),
-    [inspect, zoom] = useState(false),
+    [inspect, zoom] = useState(0),
     [restart, ask] = useState<false | 'replace' | 'clear'>(false),
     [temporary, warn] = useState(false)
   const { votes, order } = round,
     n = votes.length,
     id = order[n],
     next = order[n + 1]
-  const complete = n === ids.length
-  const result: GutResult = {
-    version: 1,
-    enabled: true,
-    votes: ids.map((design) => votes[order.indexOf(design)]),
-  }
-  const matchesSaved = complete && !!saved && result.votes.every((v, i) => saved.votes[i] === v)
-  const prefs = complete ? gutPreferences(result) : null
+  const legacy = round.version === 1
+  const total = legacy ? ids.length : reactions
+  const other = !legacy && id && n >= singles ? deck[id - 1].partner : undefined
+  const image = (id: number) => (legacy ? '/gut-check/' + id + '.webp' : gutImage(id))
+  const task = (id: number) => (legacy ? tasks[(id - 1) % 3] : deck[id - 1].task)
+  const result = resultOf(round)
+  const matchesSaved =
+    !!result &&
+    !!saved &&
+    result.version === saved.version &&
+    JSON.stringify(savedRound(result)) === JSON.stringify(savedRound(saved))
+  const prefs = result ? gutPreferences(result) : null
   function persist(value: GutResult | null) {
     run(async () => {
       const next: Settings = await api({
@@ -101,13 +107,18 @@ export function GutCheck({
     if (!pending && !busy.current && !drag.current && n) {
       clearError()
       ask(false)
-      set({ order, votes: votes.slice(0, -1) })
+      set(undoVote(round))
     }
   }
   async function vote(k: number, speed = 0) {
     const el = front.current,
       under = back.current
-    if (!el || busy.current || drag.current || inspect) return
+    if (busy.current || drag.current || inspect || !id) return
+    if (other) {
+      set(advance(round, k))
+      return
+    }
+    if (!el) return
     busy.current = true
     if (!reduced()) {
       const duration = Math.max(165, 285 - speed * 55)
@@ -134,7 +145,7 @@ export function GutCheck({
       await leave.finished.catch(() => {})
     }
     busy.current = false
-    if (el.isConnected) set({ order, votes: [...votes, k] })
+    if (el.isConnected) set(advance(round, k))
   }
   useEffect(() => {
     function handle(e: KeyboardEvent) {
@@ -142,7 +153,7 @@ export function GutCheck({
       const k = ['ArrowLeft', 'ArrowUp', 'ArrowRight'].indexOf(e.key)
       if (k >= 0) {
         e.preventDefault()
-        void vote(k)
+        void vote(other ? 2 - k : k)
       }
       if (e.key === 'z') undo()
     }
@@ -220,7 +231,10 @@ export function GutCheck({
     const data = order.map((design, i) => ({
       design,
       task: task(design),
-      reaction: labels[votes[i]],
+      ...(!legacy ? { version: 2 } : {}),
+      ...(i >= singles
+        ? { other: deck[design - 1].partner, reaction: ['B', 'No preference', 'A'][votes[i]] }
+        : { reaction: labels[votes[i]] }),
     }))
     const a = document.createElement('a')
     a.href = URL.createObjectURL(
@@ -233,12 +247,58 @@ export function GutCheck({
   return (
     <div className="gut">
       <div className="gut-top">
-        <span aria-live="polite">{id ? n + 1 + ' / 12 · ' + task(id) : 'Your reactions'}</span>
+        <span aria-live="polite">
+          {id
+            ? n + 1 + ' / ' + total + ' · ' + task(id)
+            : legacy
+              ? 'Your reactions · Original round'
+              : 'Your reactions'}
+        </span>
         <button className="text-link" disabled={!n || pending} onClick={undo}>
           <Undo2 /> Undo
         </button>
       </div>
-      {id ? (
+      {inspect > 0 && (
+        <Modal wide title={task(inspect)} close={() => zoom(0)}>
+          <div className="gut-zoom">
+            <img src={image(inspect)} alt={task(inspect) + ' full size'} />
+          </div>
+        </Modal>
+      )}
+      {other ? (
+        <>
+          <h3 aria-live="polite">{questions[deck[id - 1].axis]}</h3>
+          <div className="gut-pair">
+            {[id, other].map((design, i) => {
+              const option = i ? 'B' : 'A'
+              return (
+                <div key={option}>
+                  <button
+                    className="gut-option"
+                    onClick={() => vote(i ? 0 : 2)}
+                    aria-label={'Choose ' + option}
+                  >
+                    <img
+                      key={design}
+                      src={image(design)}
+                      alt={task(design) + ' option ' + option}
+                    />
+                    <span>
+                      {i ? '→' : '←'} Choose {option}
+                    </span>
+                  </button>
+                  <button className="text-link" onClick={() => zoom(design)}>
+                    <Maximize2 /> Inspect {option}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+          <button className="btn gut-tie" onClick={() => vote(1)}>
+            ↑ No preference
+          </button>
+        </>
+      ) : !result ? (
         <>
           <div className="gut-stage" key={id}>
             {next && (
@@ -267,26 +327,24 @@ export function GutCheck({
           </div>
           <div className="gut-top">
             <span>Swipe or use arrow keys</span>
-            <button className="text-link" onClick={() => zoom(true)}>
+            <button className="text-link" onClick={() => zoom(id)}>
               <Maximize2 /> Inspect
             </button>
           </div>
-          {inspect && (
-            <Modal wide title={task(id)} close={() => zoom(false)}>
-              <div className="gut-zoom">
-                <img src={image(id)} alt={task(id) + ' full size'} />
-              </div>
-            </Modal>
-          )}
         </>
       ) : (
         <div className="gut-results">
           {labels.map((l, i) => (
             <div className="gut-top" key={l}>
               {l}
-              <strong>{votes.filter((v) => v === i).length}</strong>
+              <strong>{votes.slice(0, singles).filter((v) => v === i).length}</strong>
             </div>
           ))}
+          {!legacy && (
+            <div className="gut-top">
+              Comparisons<strong>{reactions - singles}</strong>
+            </div>
+          )}
           <section className="gut-summary" aria-label="Brief preferences">
             <h3>{prefs ? 'Suggested preferences' : 'No clear pattern yet'}</h3>
             {prefs ? (
@@ -301,14 +359,19 @@ export function GutCheck({
                     <strong>Use less of</strong> {prefs.avoid.join(' · ')}
                   </p>
                 )}
+                {prefs.usability && (
+                  <p>
+                    <strong>Usability priorities</strong> {prefs.usability.join(' · ')}
+                  </p>
+                )}
                 <p>
                   These suggestions guide open choices. Your instructions and references come first.
                 </p>
               </>
             ) : (
               <p>
-                We only suggest a preference after a pattern repeats. This round won’t add guidance
-                to briefs.
+                Your choices didn’t show a strong preference. This round won’t add guidance to
+                briefs.
               </p>
             )}
           </section>
@@ -318,7 +381,9 @@ export function GutCheck({
                 {restart === 'clear'
                   ? 'Remove your saved reactions and stop using them in briefs?'
                   : saved
-                    ? 'Start over? Your saved round stays in place until you save a new one.'
+                    ? preview
+                      ? 'Start a preview round? Your live settings stay unchanged.'
+                      : 'Start over? Your saved round stays in place until you save a new one.'
                     : 'Replace this round and its reactions?'}
               </p>
               <button className="btn" disabled={pending} onClick={() => ask(false)}>
@@ -339,39 +404,46 @@ export function GutCheck({
             </>
           ) : (
             <>
-              <div className="gut-actions">
-                {!matchesSaved && (
-                  <button
-                    className="btn primary"
-                    disabled={pending}
-                    onClick={() => persist({ ...result, enabled: !!prefs })}
-                  >
-                    {pending ? 'Saving…' : prefs ? 'Save and use in briefs' : 'Save round'}
-                  </button>
-                )}
-                {matchesSaved && prefs && (
-                  <button
-                    className="btn"
-                    disabled={pending}
-                    onClick={() => persist({ ...result, enabled: !saved.enabled })}
-                  >
-                    {saved.enabled ? 'Pause in briefs' : 'Use in briefs'}
-                  </button>
-                )}
-                {matchesSaved && (
-                  <button className="btn primary" disabled={pending} onClick={close}>
-                    Done
-                  </button>
-                )}
-              </div>
+              {preview ? (
+                <p>
+                  This preview keeps your round in this browser. You can download it below. Your
+                  live settings stay unchanged.
+                </p>
+              ) : (
+                <div className="gut-actions">
+                  {!matchesSaved && (
+                    <button
+                      className="btn primary"
+                      disabled={pending}
+                      onClick={() => persist({ ...result, enabled: !!prefs })}
+                    >
+                      {pending ? 'Saving…' : prefs ? 'Save and use in briefs' : 'Save round'}
+                    </button>
+                  )}
+                  {matchesSaved && prefs && (
+                    <button
+                      className="btn"
+                      disabled={pending}
+                      onClick={() => persist({ ...result, enabled: !saved.enabled })}
+                    >
+                      {saved.enabled ? 'Pause in briefs' : 'Use in briefs'}
+                    </button>
+                  )}
+                  {matchesSaved && (
+                    <button className="btn primary" disabled={pending} onClick={close}>
+                      Done
+                    </button>
+                  )}
+                </div>
+              )}
               <div className="gut-actions">
                 <button className="text-link" onClick={download}>
                   Download JSON
                 </button>
                 <button className="text-link" disabled={pending} onClick={() => ask('replace')}>
-                  New round
+                  {legacy ? 'New round · 30 reactions' : 'New round'}
                 </button>
-                {matchesSaved && (
+                {!preview && matchesSaved && (
                   <button className="text-link" disabled={pending} onClick={() => ask('clear')}>
                     Remove round
                   </button>
@@ -400,13 +472,17 @@ export function GutCheck({
           ? saved.enabled
             ? 'Saved. Gut Check is active in automatic briefs.'
             : 'Saved. Gut Check is off for briefs.'
-          : complete
-            ? (cloud
-                ? 'Your account saves these reactions with Directions. Connected apps with access to Directions can read them.'
-                : 'Saving stores your reactions in this local library.') +
-              (saved ? ' This replaces your previous round.' : '') +
-              ' Only the summary appears in briefs.'
-            : 'This round stays in this browser until you save it.'}
+          : preview && result
+            ? null
+            : result
+              ? (cloud
+                  ? 'Your account saves these reactions with Directions. Connected apps with access to Directions can read them.'
+                  : 'Saving stores your reactions in this local library.') +
+                (saved ? ' This replaces your previous round.' : '') +
+                ' Only the summary appears in briefs.'
+              : preview
+                ? 'This preview stays in your browser.'
+                : 'This round stays in this browser until you save it.'}
         {temporary &&
           !matchesSaved &&
           ' Browser storage unavailable. Keep this window open to finish.'}

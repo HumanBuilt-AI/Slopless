@@ -70,7 +70,7 @@ const briefInput = {
     .boolean()
     .optional()
     .describe(
-      'Include observations and color palettes. Disable to compare the same references with designer notes alone.',
+      'Include observations, color palettes and enabled Gut Check preferences by default. Exact-only selections omit Gut Check. Disable analysis for designer notes alone.',
     ),
 }
 const reportInstructions =
@@ -323,9 +323,30 @@ export function createSloplessServer(store: Store, origin: string) {
         image_detail === 'full',
       )
       const plan = reviewPlan(args.task)
+      // Some clients consume only structuredContent. Keep both representations identical.
+      const briefText =
+        overview +
+        [
+          brief.renderText(captions),
+          '',
+          'Rendered review',
+          reviewInstructions,
+          ...plan.map((g) => g.id + ' — ' + g.advice),
+          '',
+          'Style guidance · keep designer-approved choices. Use only the review plan IDs for manual evidence.',
+          ...Object.entries(guardrails).map(([id, advice]) => id + ' — ' + advice),
+          '',
+          reportInstructions,
+          'brief_id: ' + briefId,
+        ].join('\n')
       return {
         structuredContent: {
           brief_id: briefId,
+          brief_text: briefText,
+          priority: brief.priority,
+          checks: brief.checks.map(({ id, name, advice }) => ({ id, name, advice })),
+          direction_prefer: brief.direction.prefer,
+          direction_avoid: brief.direction.avoid,
           library: store.kind,
           task: args.task,
           project: args.project ?? null,
@@ -351,25 +372,7 @@ export function createSloplessServer(store: Store, origin: string) {
           next_offset: brief.next_offset,
           image_count: images.length,
         },
-        content: [
-          text(
-            overview +
-              [
-                brief.renderText(captions),
-                '',
-                'Rendered review',
-                reviewInstructions,
-                ...plan.map((g) => g.id + ' — ' + g.advice),
-                '',
-                'Style guidance · keep designer-approved choices. Use only the review plan IDs for manual evidence.',
-                ...Object.entries(guardrails).map(([id, advice]) => id + ' — ' + advice),
-                '',
-                reportInstructions,
-                'brief_id: ' + briefId,
-              ].join('\n'),
-          ),
-          ...images,
-        ],
+        content: [text(briefText), ...images],
       }
     },
   )
