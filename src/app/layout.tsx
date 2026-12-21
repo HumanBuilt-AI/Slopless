@@ -11,6 +11,17 @@ export const metadata = {
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
+      <head>
+        {process.env.VERCEL_ENV === 'production' && (
+          <script
+            defer
+            src="https://cloud.umami.is/script.js"
+            data-website-id="e2bac38a-dbfb-4227-9250-d665b115344b"
+            data-exclude-hash="true"
+            data-exclude-search="true"
+          />
+        )}
+      </head>
       <body>{children}</body>
     </html>
   )
