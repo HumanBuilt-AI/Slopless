@@ -1055,7 +1055,7 @@ export function Brief({
           <CopyButton value={brief.prompt(mcpLibrary, 'test')} label="Copy test prompt" />
         </div>
         <p className="helper">
-          Paste the test prompt into Claude Code or Codex to check this brief without changing
+          Paste the test prompt into your coding agent to check this brief without changing
           files.
         </p>
         <p className="helper">

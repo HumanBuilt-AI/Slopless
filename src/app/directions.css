@@ -1204,6 +1204,7 @@ nav .guide-link {
 }
 .guide [role='group'] {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 .guide button[aria-pressed='true'] {
