@@ -1,3 +1,4 @@
+import { antigravityCommand, mcpEndpoint } from './mcp-setup'
 import { useState } from 'react'
 import { Check, ChevronDown, ArrowRight, Heart, UserRound } from 'lucide-react'
 import type { setupProgress } from '@/lib/setup'
@@ -102,23 +103,28 @@ export function GetStarted({
           '” from ' +
           personal[0].project +
           '. Enter a task to see how your Direction and reference notes guide the brief.'
-        : 'Add a reference to see how it shapes a brief for Claude Code or Codex.',
+        : 'Add a reference to see how it shapes a brief for your coding agent.',
   ]
   const labels = [
     steps[0] ? 'Add another' : 'Add image',
     'Edit style',
     steps[2] ? 'Try again' : 'Preview brief',
   ]
+  const antigravity = agent === 'Google Antigravity'
+  const agents = ['Claude Code', 'Codex']
+  if (cloud) agents.push('Google Antigravity')
   const claude = agent === 'Claude Code'
-  const url = window.location.origin + '/mcp'
+  const url = mcpEndpoint(window.location.origin)
   const name = cloud ? 'slopless_cloud' : 'slopless'
-  const command = cloud
-    ? claude
-      ? 'claude mcp add --transport http ' + name + ' ' + url
-      : 'codex mcp add ' + name + ' --url ' + url + '\ncodex mcp login ' + name
-    : claude
-      ? 'claude mcp add --transport stdio slopless -- node --import tsx src/mcp/stdio.ts'
-      : 'npm run mcp:connect'
+  const command = antigravity
+    ? antigravityCommand(url)
+    : cloud
+      ? claude
+        ? 'claude mcp add --transport http ' + name + ' ' + url
+        : 'codex mcp add ' + name + ' --url ' + url + '\ncodex mcp login ' + name
+      : claude
+        ? 'claude mcp add --transport stdio slopless -- node --import tsx src/mcp/stdio.ts'
+        : 'npm run mcp:connect'
   return (
     <article className="guide connection">
       <div className="setup">
@@ -190,7 +196,7 @@ export function GetStarted({
       <section>
         <h3>Connect your agent</h3>
         <div role="group" aria-label="Coding agent">
-          {['Claude Code', 'Codex'].map((a) => (
+          {agents.map((a) => (
             <button key={a} className="btn" aria-pressed={agent === a} onClick={() => select(a)}>
               {a}
             </button>
@@ -205,7 +211,9 @@ export function GetStarted({
           {cloud
             ? claude
               ? 'Start Claude Code, open /mcp and select slopless_cloud to authenticate.'
-              : 'Follow the browser sign-in prompt.'
+              : antigravity
+                ? 'Open Antigravity and sign in to Slopless when prompted. You can find slopless_cloud under Plugins → Installed → MCP Servers.'
+                : 'Follow the browser sign-in prompt.'
             : 'Open a new ' +
               agent +
               ' session in this folder. This command connects directly to your local library.'}{' '}
@@ -224,7 +232,9 @@ export function GetStarted({
         <h3>Test the connection</h3>
         <p>
           Paste this into a new chat in {agent}. Check that the Direction matches your default. If
-          the server is missing, check {claude ? '/mcp' : 'codex mcp list'} and restart the session.
+          the server is missing, check{' '}
+          {antigravity ? 'agy mcp list' : claude ? '/mcp' : 'codex mcp list'} and restart the
+          session.
         </p>
         <Snippet
           label="Copy test prompt"

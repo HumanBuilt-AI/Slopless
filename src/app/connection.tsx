@@ -1,3 +1,4 @@
+import { antigravityCommand, mcpEndpoint } from './mcp-setup'
 import { useEffect, useState } from 'react'
 import type { OAuthAuthorizationDetails, OAuthGrant } from '@supabase/supabase-js'
 import { api, cloud, message } from './client'
@@ -70,7 +71,7 @@ export function Connection({
     [grants, list] = useState<OAuthGrant[]>([]),
     [problem, setProblem] = useState('')
   const { pending, error, run } = useAction()
-  const endpoint = window.location.origin + '/mcp'
+  const endpoint = mcpEndpoint(window.location.origin)
   const serverName = cloud ? 'slopless_cloud' : 'slopless_http'
   const command =
     'codex mcp add ' +
@@ -131,6 +132,18 @@ export function Connection({
         Codex CLI<code>{command}</code>
       </label>
       <CopyButton value={command} label="Copy setup command" />
+      {cloud && (
+        <>
+          <label>
+            Google Antigravity CLI<code>{antigravityCommand(endpoint)}</code>
+          </label>
+          <CopyButton value={antigravityCommand(endpoint)} label="Copy Antigravity command" />
+          <p>
+            Run this in Terminal with the Antigravity CLI installed. Open Antigravity and sign in to
+            Slopless when prompted. Run <code>agy mcp list</code> to check the connection.
+          </p>
+        </>
+      )}
       {grants.map((g) => (
         <div className="line" key={g.client.id}>
           {g.client.name}
