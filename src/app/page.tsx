@@ -1,4 +1,5 @@
 'use client'
+import { track, useSearchTracking } from './analytics'
 import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
@@ -97,6 +98,7 @@ function Workspace({ user }: { user: string }) {
     [query, search] = useState(''),
     [sort, order] = useState('Newest first'),
     [list, rows] = useState(false)
+  useSearchTracking(query, 'library')
   const backButton = useRef<HTMLButtonElement>(null)
   const collection = useRef<HTMLDivElement>(null)
   function switchLayout(next: boolean) {
@@ -398,6 +400,7 @@ function Workspace({ user }: { user: string }) {
   async function star(r: Reference) {
     try {
       const updated = await api({ action: 'edit', id: r.id, changes: { starred: !r.starred } })
+      if (updated.starred) track('reference_starred')
       save((prev) =>
         prev
           ? { ...prev, references: prev.references.map((x) => (x.id === updated.id ? updated : x)) }

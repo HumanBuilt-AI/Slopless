@@ -1,3 +1,4 @@
+import { track } from './analytics'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { authSettings, cloud } from './client'
@@ -39,6 +40,17 @@ async function completeRedirect() {
       }
     if (recovery) sessionStorage.setItem(recoveryKey, data.user.id)
     else sessionStorage.removeItem(recoveryKey)
+    // Verification may happen days after registration. Social sign-ins use account creation.
+    const user = data.user
+    const email = user.app_metadata?.provider === 'email'
+    const created = email ? user.email_confirmed_at : user.created_at
+    if (
+      !recovery &&
+      created &&
+      user.last_sign_in_at &&
+      Math.abs(Date.parse(user.last_sign_in_at) - Date.parse(created)) < 5000
+    )
+      track('signup', email ? 'email' : 'social')
   } finally {
     listener.subscription.unsubscribe()
   }
@@ -190,6 +202,7 @@ function AccessForm({
       })
       if (error) throw error
       if (!data.session) change('verify')
+      else track('signup', 'email')
     } else if (mode === 'verify') {
       const { error } = await auth.resend({
         type: 'signup',

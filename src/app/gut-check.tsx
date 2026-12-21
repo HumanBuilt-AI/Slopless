@@ -1,3 +1,4 @@
+import { track } from './analytics'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Undo2, Maximize2 } from 'lucide-react'
 import { Modal, useAction } from './shared'
@@ -86,6 +87,7 @@ export function GutCheck({
         result: value,
       })
       save(next)
+      if (value && !matchesSaved) track('gut_check_saved')
       if (!value) set(start())
       ask(false)
     })
@@ -145,7 +147,11 @@ export function GutCheck({
       await leave.finished.catch(() => {})
     }
     busy.current = false
-    if (el.isConnected) set(advance(round, k))
+    if (el.isConnected) {
+      set(advance(round, k))
+      if (n === 0) track('gut_check_started')
+      if (n + 1 === total) track('gut_check_completed')
+    }
   }
   useEffect(() => {
     function handle(e: KeyboardEvent) {

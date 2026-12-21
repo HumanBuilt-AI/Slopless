@@ -1,3 +1,4 @@
+import { track, useSearchTracking } from './analytics'
 import { preferences } from '@/lib/preferences'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ClipboardPaste, Info, LoaderCircle, Plus, Search, X } from 'lucide-react'
@@ -115,6 +116,7 @@ export function Discover({ add, references }: { add: Add; references: Reference[
   const [cache, save] = useState<Partial<Record<Source, SearchState>>>({})
   const term = query.trim()
   const local = source === 'For You'
+  useSearchTracking(local ? term : '', 'For You')
   const web = !local && source !== 'Art Institute'
   const search = cache[source]?.term === term ? cache[source] : undefined
   async function submit() {
@@ -129,6 +131,7 @@ export function Discover({ add, references }: { add: Add; references: Reference[
         ? await api({ query: term, scope: source }, '?images')
         : await api({ action: 'discover', query: term })
       update({ term, items })
+      track('search', source)
     } catch (error) {
       update({ term, error: message(error) })
     }
