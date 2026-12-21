@@ -1,3 +1,4 @@
+import { websiteId } from '@/lib/umami'
 import '@fontsource-variable/dm-sans/wght.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './globals.css'
@@ -16,7 +17,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
           <script
             defer
             src="https://cloud.umami.is/script.js"
-            data-website-id="e2bac38a-dbfb-4227-9250-d665b115344b"
+            data-website-id={websiteId}
             data-exclude-hash="true"
             data-exclude-search="true"
           />

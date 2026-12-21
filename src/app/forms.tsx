@@ -1,3 +1,4 @@
+import { track } from './analytics'
 import { useEffect, useRef, useState } from 'react'
 import { Upload, Trash2, ArrowUpRight, ArrowRight, Plus } from 'lucide-react'
 import {
@@ -149,6 +150,7 @@ export function Editor({
               data.set('title', batch ? basename(image) : title)
               try {
                 saved.push(await api(data))
+                track('reference_saved', draft.token ? 'mcp' : 'web')
               } catch (err) {
                 failed.push(image)
                 failure ||= message(err)
