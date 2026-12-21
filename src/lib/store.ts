@@ -5,6 +5,7 @@ import { type Invite, type Library, type Reference, Problem } from './model'
 import type { Settings } from './directions'
 export type Ticket = Invite & { expires: number }
 export interface Store {
+  readonly guest?: boolean
   readonly kind: 'local' | 'hosted'
   readonly setupScope?: string
   list(): Promise<Library>

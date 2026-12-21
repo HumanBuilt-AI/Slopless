@@ -306,3 +306,19 @@ Run the main browser suite against a local-mode build without Supabase environme
 ## Starter material
 
 The nine fictional site designs are examples for local evaluation. The project includes no private Taste screenshots, notes or profile data. The photographs used in the examples come from Unsplash. See the original images for [Forma](https://images.unsplash.com/photo-1487958449943-2429e8be8625), [Wildland](https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05), [Still Life](https://images.unsplash.com/photo-1549497538-303791108f95), [Tidal](https://images.unsplash.com/photo-1518837695005-2083093ee35b), [Terrain](https://images.unsplash.com/photo-1500530855697-b586d89ba3ee) and [North](https://images.unsplash.com/photo-1497366754035-f200968a6e72).
+
+## Hosted guest invitations
+
+Apply the guest migration **before** enabling anonymous sign-ins in Supabase Auth. Check any additional tables or buckets in the project for policies that grant unrestricted access to authenticated users. Anonymous sessions also use that role. Enable anonymous sign-ins and verify Auth rate limits in staging. Use the following SQL with the verified owner's Auth UUID, then refresh their session by signing out and back in.
+
+```sql
+update auth.users
+set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"guest_admin":true}'::jsonb
+where id = '<owner-uuid>'::uuid and is_anonymous = false;
+```
+
+In Account settings → Account → Guest invitations, create an invitation for one or ten browser sessions. Copy its code or link. Anyone with either can take an available spot. The URL fragment is removed on entry. Test in a private window because the app preserves existing signed-in accounts. Guests can also choose Continue as guest and paste the code. Reopening in the same session does not take another spot. Signing out or clearing browser data disconnects the library.
+
+Access ends after seven days or when revoked. New requests are checked immediately. An open workspace checks again on focus and every minute. Expiration stops access but does not erase files or Auth users. A new invite may restore the same anonymous user's library. Plan storage and anonymous-user cleanup before a wider rollout. The app limits uploads to 20 references per guest library (not a storage quota), disables visual AI analysis and excludes MCP. There is no guest-to-account transfer UI.
+
+Run `npm run test:auth` for browser coverage. Run `psql -v ON_ERROR_STOP=1 -f tests/guest.sql` only against a disposable migrated database with fixture Auth UUIDs ending in 1, 2 and 3 as in the test. The test rolls back its changes.

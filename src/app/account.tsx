@@ -8,12 +8,12 @@ const profileFields = 'display_name,bio,specialty,avatar'
 const blank = { display_name: '', bio: '', specialty: '', avatar: null as string | null }
 type Profile = typeof blank
 
-export function useProfile() {
+export function useProfile(guest = false) {
   const [profile, setProfile] = useState<Profile>()
   const [unavailable, setUnavailable] = useState(false)
   const [attempt, reload] = useState(0)
   useEffect(() => {
-    if (!cloud) return
+    if (!cloud || guest) return
     let current = true
     cloud
       .from('slo_profiles')
@@ -27,7 +27,7 @@ export function useProfile() {
     return () => {
       current = false
     }
-  }, [attempt])
+  }, [attempt, guest])
   return {
     profile,
     setProfile,

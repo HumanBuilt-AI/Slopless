@@ -44,6 +44,7 @@ import { currentSettings, resolveDirection, type Direction, type Settings } from
 import { guidelines } from '@/lib/brief'
 import { ActionButton, Brand, Modal, Artwork, ProjectDot } from './shared'
 import { AccountSettings, Avatar, useProfile } from './account'
+import { Invitations, leaveGuest } from './guest'
 import { AuthGate } from './auth'
 import { api, cloud, message, type State } from './client'
 import { Brief, Editor, EditProject, NewProject, type Draft } from './forms'
@@ -83,7 +84,8 @@ export default function Page() {
 }
 
 function Workspace({ user }: { user: string }) {
-  const account = useProfile()
+  const guest = user === 'Guest'
+  const account = useProfile(guest)
   const [flow, setFlow] = useState<{ tour: boolean; editing?: Direction }>()
   const [override, prefer] = useState('')
   const seen = 'slopless-guide-v1-' + user
@@ -520,8 +522,12 @@ function Workspace({ user }: { user: string }) {
           </span>
         )}
         <b>
-          {cloud ? account.profile?.display_name || 'My account' : 'Workspace'}
-          <em>{cloud ? user : 'On this device'}</em>
+          {cloud
+            ? guest
+              ? 'Guest library'
+              : account.profile?.display_name || 'My account'
+            : 'Workspace'}
+          <em>{guest ? 'Temporary access' : cloud ? user : 'On this device'}</em>
         </b>
         <Settings2 />
       </button>
@@ -881,7 +887,25 @@ function Workspace({ user }: { user: string }) {
         >
           {panel === 'gut' && gut}
           {panel === 'menu' && navigation}
-          {panel === 'settings' && cloud && (
+          {guest && (panel === 'settings' || panel === 'connect') && (
+            <div className="stack pad">
+              <h3>Guest library</h3>
+              <p>
+                Guest access lasts until your invitation expires. MCP requires an account. Leaving
+                this session will disconnect you from this library.
+              </p>
+              {exportNotes}
+              <button
+                onClick={() => {
+                  if (confirm('Leave this guest library? You won’t be able to reopen it.'))
+                    leaveGuest().catch(() => say('Couldn’t leave. Try again.'))
+                }}
+              >
+                Leave guest session
+              </button>
+            </div>
+          )}
+          {panel === 'settings' && cloud && !guest && (
             <AccountSettings
               account={account}
               email={user}
@@ -891,6 +915,7 @@ function Workspace({ user }: { user: string }) {
               }}
             >
               {exportNotes}
+              <Invitations />
             </AccountSettings>
           )}
           {panel === 'settings' && !cloud && (
@@ -985,7 +1010,7 @@ function Workspace({ user }: { user: string }) {
               onBrief={setup.onBrief}
             />
           )}
-          {panel === 'connect' && (
+          {panel === 'connect' && !guest && (
             <Connection
               active={lib.keyActive}
               defaultName={resolveDirection(lib.settings, '').direction.name}

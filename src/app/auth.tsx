@@ -1,3 +1,4 @@
+import { GuestGate } from './guest'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { authSettings, cloud } from './client'
@@ -51,10 +52,15 @@ export function AuthGate({
   children: (email: string, authorization: string) => ReactNode
 }) {
   const redirect = useRef<ReturnType<typeof completeRedirect> | null>(null)
-  const [account, setAccount] = useState<{ email: string; recovery: boolean }>()
+  const [account, setAccount] = useState<{ email: string; recovery: boolean; anonymous: boolean }>()
+  const [guest, setGuest] = useState(false)
   const [authorization, setAuthorization] = useState('')
   const [problem, setProblem] = useState('')
   useEffect(() => {
+    const handleLink = () => {
+      if (location.hash.startsWith('#guest=')) location.reload()
+    }
+    window.addEventListener('hashchange', handleLink)
     let active = true
     let unsubscribe: (() => void) | undefined
     // A one-use code must survive React's development effect replay. Subscribe only
@@ -64,20 +70,28 @@ export function AuthGate({
       .catch(() => ({ authorization: '', problem: 'Could not finish sign-in. Please try again.' }))
       .then((result) => {
         if (!active) return
+        if (!result.authorization && location.hash.startsWith('#guest=')) setGuest(true)
         setAuthorization(result.authorization)
         setProblem(result.problem)
         const { data } = cloud!.auth.onAuthStateChange((event, session) => {
           if (!active) return
           if (!session) sessionStorage.removeItem(recoveryKey)
+          if (event === 'SIGNED_OUT') setGuest(false)
+          if (session && !session.user.is_anonymous && location.hash.startsWith('#guest=')) {
+            history.replaceState(history.state, '', location.pathname + location.search)
+            setGuest(false)
+          }
           if (event === 'SIGNED_IN') setProblem('')
           setAccount({
             email: session?.user.email || '',
+            anonymous: !!session?.user.is_anonymous,
             recovery: !!session && session.user.id === sessionStorage.getItem(recoveryKey),
           })
         })
         unsubscribe = () => data.subscription.unsubscribe()
       })
     return () => {
+      window.removeEventListener('hashchange', handleLink)
       active = false
       unsubscribe?.()
     }
@@ -89,8 +103,15 @@ export function AuthGate({
       </div>
     )
   if (account.email && !account.recovery) return children(account.email, authorization)
+  if (!authorization && !account.recovery && (guest || account.anonymous))
+    return (
+      <GuestGate resume={account.anonymous} back={() => setGuest(false)}>
+        {children('Guest', '')}
+      </GuestGate>
+    )
   return (
     <AccessForm
+      guest={() => setGuest(true)}
       key={account.email}
       authorization={authorization}
       problem={problem}
@@ -115,11 +136,13 @@ const actions = {
 }
 function AccessForm({
   authorization,
+  guest,
   recoveryEmail,
   problem,
   finish,
 }: {
   authorization: string
+  guest: () => void
   recoveryEmail: string
   problem: string
   finish: () => void
@@ -358,6 +381,11 @@ function AccessForm({
           {pending && <LoaderCircle className="spin" />}
           {actions[mode]}
         </ActionButton>
+        {login && !authorization && (
+          <ActionButton type="button" primary={false} disabled={pending} onClick={guest}>
+            Continue as guest
+          </ActionButton>
+        )}
         {(mode === 'forgot' || inbox) && (
           <button type="button" disabled={pending} onClick={() => change('login')}>
             Back to sign in

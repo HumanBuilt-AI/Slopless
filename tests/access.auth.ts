@@ -327,3 +327,87 @@ test('Get started offers account photos on hosted libraries and credits a saved 
   await button('Add image').click()
   await expect(page.getByRole('dialog', { name: 'New project' })).toBeVisible()
 })
+
+for (const link of [false, true]) {
+  test(
+    link
+      ? 'Guest link enters once and cleans the URL'
+      : 'Guest code rejects invalid input and accepts a retry',
+    async ({ page }) => {
+      await setup(page)
+      const code = 'ABCD-1234-ABCD-1234'
+      let attempts = 0
+      await page.route('**/auth/v1/signup**', (r) =>
+        r.fulfill({ json: { ...session, user: { ...user, email: '', is_anonymous: true } } }),
+      )
+      await page.route('**/rest/v1/rpc/slo_redeem', (r) => {
+        attempts++
+        return r.fulfill({ json: r.request().postDataJSON().invitation === 'ABCD1234ABCD1234' })
+      })
+      await page.route('**/rest/v1/rpc/slo_guest_active', (r) => r.fulfill({ json: true }))
+      await page.goto(link ? '/?visit=1#guest=' + code : '/')
+      if (!link) {
+        await page.getByRole('button', { name: 'Continue as guest' }).click()
+        await page.getByLabel('Guest code').fill('0000000000000000')
+        await page.getByRole('button', { name: 'Open guest library' }).click()
+        await expect(page.locator('form [role=alert]')).toContainText('invalid')
+        await page.getByLabel('Guest code').fill(code.toLowerCase())
+        await page.getByRole('button', { name: 'Open guest library' }).click()
+      }
+      await expect(page.getByText('Skip to library')).toBeVisible()
+      expect(new URL(page.url()).hash).toBe('')
+      await page.reload()
+      await expect(page.getByText('Skip to library')).toBeVisible()
+      expect(attempts).toBe(link ? 1 : 2)
+    },
+  )
+}
+
+test('Invitation manager creates, copies and revokes one invitation', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await setup(page)
+  await page.route('**/auth/v1/token**', (r) =>
+    r.fulfill({ json: { ...session, user: { ...user, app_metadata: { guest_admin: true } } } }),
+  )
+  const item = {
+    id: 'test',
+    capacity: 1,
+    uses: 0,
+    expires: new Date(Date.now() + 86400000).toISOString(),
+    code: 'AABBCCDDEEFF0000',
+  }
+  let active = false
+  await page.route('**/rest/v1/slo_invites**', (r) => {
+    const req = r.request()
+    if (req.method() === 'POST') {
+      expect(req.postDataJSON()).toEqual({ capacity: 1 })
+      active = true
+      return r.fulfill({ status: 201, body: '' })
+    }
+    if (req.method() === 'PATCH') {
+      expect(req.postDataJSON()).toEqual({ revoked: true })
+      active = false
+      return r.fulfill({ json: { id: item.id } })
+    }
+    return r.fulfill({ json: active ? [item] : [] })
+  })
+  const click = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await click('Sign in')
+  await page.getByText('Skip to library').click()
+  await click('Account settings')
+  await click('Account')
+  await click('Invite one guest')
+  await click('Copy code')
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe('AABB-CCDD-EEFF-0000')
+  await click('Copy link')
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toBe(new URL(page.url()).origin + '/?visit=1#guest=AABB-CCDD-EEFF-0000')
+  page.once('dialog', (d) => d.accept())
+  await click('Revoke invitation')
+  await expect(page.getByText('Access revoked.')).toBeVisible()
+})

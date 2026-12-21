@@ -53,7 +53,7 @@ export async function GET(req: Request) {
       settings: currentSettings(await store.settings(), library),
       gutPreview,
       setupScope: store.setupScope,
-      vision: Boolean(process.env.OPENAI_API_KEY),
+      vision: !store.guest && Boolean(process.env.OPENAI_API_KEY),
       keyActive: store.key?.('state') ?? false,
     })
   } catch (e) {
@@ -69,6 +69,8 @@ export async function POST(req: Request) {
       return json(await searchImages(await req.json()))
     const { projects, references } = await store.list()
     if (req.headers.get('content-type')?.startsWith('multipart/form-data')) {
+      if (store.guest && references.length >= 20)
+        throw new Problem(403, 'Guest libraries hold up to 20 references.')
       const data = await req.formData()
       const file = data.get('image')
       if (!(file instanceof File) || !file.size || file.size > 4_194_304)
@@ -88,7 +90,7 @@ export async function POST(req: Request) {
       const project = requireProject(projects, form.project)
       const { info, data: bytes } = await describe(
         Buffer.from(await file.arrayBuffer()),
-        data.get('vision') === 'true',
+        !store.guest && data.get('vision') === 'true',
       )
       const ref: Reference = {
         ...form,

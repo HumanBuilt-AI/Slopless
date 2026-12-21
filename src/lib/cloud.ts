@@ -24,7 +24,7 @@ export async function verifiedSession(url: string, key: string, token: string, m
     data: { user },
     error,
   } = await db.auth.getUser(token)
-  if (error || !user || user.is_anonymous) throw new Problem(401, 'Sign in to Slopless.')
+  if (error || !user || (user.is_anonymous && mcp)) throw new Problem(401, 'Sign in to Slopless.')
   // Only inspect claims after verification by this project's Auth server.
   const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString())
   if (
@@ -33,6 +33,13 @@ export async function verifiedSession(url: string, key: string, token: string, m
     Boolean(claims.client_id) !== mcp
   )
     throw new Problem(401, 'Use a valid Slopless connection.')
+  if (user.is_anonymous || claims.is_anonymous) {
+    if (mcp || !user.is_anonymous || claims.is_anonymous !== true)
+      throw new Problem(401, 'Sign in to Slopless.')
+    const { data, error } = await db.rpc('slo_guest_active')
+    if (error || data !== true)
+      throw new Problem(403, 'Guest access ended. Refresh to enter a new code.')
+  }
   return { db, user, claims }
 }
 export async function cloudStore(
@@ -57,6 +64,7 @@ export async function cloudStore(
   return {
     cleanImages,
     kind: 'hosted',
+    guest: !!user.is_anonymous,
     setupScope: 'hosted-' + user.id,
     async list() {
       const [projects, refs] = await Promise.all([
