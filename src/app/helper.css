@@ -1,5 +1,6 @@
 .owl-helper {
   --owl: 148px;
+  --peek: 68px;
   position: fixed;
   right: max(18px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
@@ -41,18 +42,54 @@
 .owl-figure[data-ready] canvas {
   opacity: 1;
 }
+/* Hidden: only the owl's head shows, coming out of a felt circle, with a question to ask. */
 .owl-launcher.tucked {
+  position: relative;
+  width: var(--peek);
+  height: var(--peek);
+  margin: 18px 4px 8px 16px;
+  border-radius: 50%;
+  background: #574c86;
+  filter: drop-shadow(0 6px 9px rgb(3 4 14 / 75%)) drop-shadow(0 0 16px rgb(218 210 255 / 30%));
+}
+.owl-launcher.tucked::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1.5px dashed rgb(239 227 204 / 65%);
+  border-radius: 50%;
+}
+/* The circle cuts off the owl's chest. The head is free to rise above it. */
+.owl-peek {
+  position: absolute;
+  inset: -20px 0 0;
+  border-radius: 0 0 calc(var(--peek) / 2) calc(var(--peek) / 2);
+  overflow: hidden;
+}
+.owl-peek img {
+  position: absolute;
+  bottom: 0;
+  left: 2%;
+  width: 96%;
+  height: auto;
+}
+.owl-ask {
+  position: absolute;
+  top: -16px;
+  left: -15px;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 8px;
-  border-radius: 50%;
-  background: rgb(36 38 70 / 88%);
-  backdrop-filter: var(--frost);
-  box-shadow:
-    var(--edge),
-    0 6px 20px rgb(8 10 30 / 40%);
+  width: 27px;
+  height: 27px;
+  border-radius: 50% 50% 6px;
+  background: #efe3cc;
+  color: #574c86;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1;
+}
+.owl-launcher[aria-expanded='true'] .owl-ask {
+  display: none;
 }
 /* Cream felt, like the owl's belly, so the chat stands apart from the dark pages behind it.
    Everything inside uses these colors instead of the page's. */
@@ -90,7 +127,7 @@
   color: #9b2238;
 }
 .owl-helper:has(.tucked) .owl-chat {
-  max-height: min(560px, calc(100dvh - 100px));
+  max-height: min(560px, calc(100dvh - var(--peek) - 60px));
 }
 .owl-chat header {
   display: flex;
@@ -273,20 +310,32 @@
 .shell:has(.owl-launcher:not(.tucked)) main {
   padding-bottom: 190px;
 }
+.shell:has(.owl-launcher.tucked) main {
+  padding-bottom: 120px;
+}
 @media (max-width: 640px) {
   .owl-helper {
     --owl: 104px;
+    --peek: 60px;
     right: 12px;
   }
 }
 @media (max-height: 560px) {
   .owl-helper {
     --owl: 72px;
+    --peek: 56px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   .owl-figure > * {
     transition: opacity 0.4s;
+  }
+  .owl-peek img {
+    transition: scale 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: 50% 100%;
+  }
+  .owl-launcher.tucked:is(:hover, :focus-visible) .owl-peek img {
+    scale: 1.07;
   }
   .owl-chat {
     animation: owl-chat-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
