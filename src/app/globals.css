@@ -55,8 +55,8 @@ body::before,
     display: none;
   }
 }
-/* Scott's photos, lightly blurred and darkened, crossfade behind the glass. Five
-   frames share a 50-second loop: each fades in, pans slowly for ten seconds, then
+/* Scott's photos, lightly blurred and darkened, crossfade behind the glass. Eight
+   frames share an 80-second loop: each fades in, pans slowly for ten seconds, then
    fades out under the next. */
 body::before {
   content: '';
@@ -76,7 +76,7 @@ body::before {
   background: center / cover no-repeat;
   filter: blur(14px) saturate(115%) brightness(0.5);
   opacity: 0;
-  animation: photo-cycle 50s linear infinite;
+  animation: photo-cycle 80s linear infinite;
 }
 .backdrop div:first-child {
   opacity: 1;
@@ -95,13 +95,13 @@ body::before {
     opacity: 0;
     transform: scale(1.04) translate(0, 0);
   }
-  4% {
+  2.5% {
     opacity: 1;
   }
-  20% {
+  12.5% {
     opacity: 1;
   }
-  24% {
+  15% {
     opacity: 0;
     transform: scale(1.12) translate(-1.5%, -1%);
   }
