@@ -5,6 +5,35 @@ import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { examples } from '../src/lib/examples'
 import { initialSettings } from '../src/lib/directions'
 
+test('the wordmark and beta tag stay on one line at every sidebar width', async ({ page }) => {
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.goto('/')
+  for (const width of [320, 850, 851, 1016, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 850 })
+    const header = page.locator(width > 850 ? '.rail-top' : '.mobile')
+    const brand = header.locator('.brand')
+    await expect(brand).toBeVisible()
+    const { lines, tagLines, end, icon } = await brand.evaluate((el) => {
+      const count = (node: Node) => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        return new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size
+      }
+      const tag = el.querySelector('.beta-tag')!
+      return {
+        lines: count(tag.previousSibling!),
+        tagLines: count(tag.firstChild!),
+        end: tag.getBoundingClientRect().right,
+        icon: el.parentElement!.querySelector('.icon')!.getBoundingClientRect().left,
+      }
+    })
+    expect({ width, lines, tagLines }).toEqual({ width, lines: 1, tagLines: 1 })
+    expect(end).toBeLessThanOrEqual(icon)
+  }
+})
+
 test('glass actions and layout controls respect accessibility settings', async ({ page }) => {
   await page.route('**/api/library', (route) =>
     route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
