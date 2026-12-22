@@ -288,6 +288,13 @@ test('Save, reload, search, star, edit, preview brief, delete', async ({ page })
   await button('Delete reference').click()
   await button('Delete').click()
   await expect(button('Open Wildflowers')).toHaveCount(0)
+
+  // The local library is shared across tests. Remove only this now-empty project.
+  const cleanup = await page.request.post('/api/library', {
+    headers: { 'X-Slopless': '1' },
+    data: { action: 'delete-project', project: 'Garden', mode: 'empty' },
+  })
+  await expect(cleanup).toBeOK()
 })
 test('MCP SDK client completes a real tool and upload round trip', async ({
   page,
@@ -447,6 +454,10 @@ test('workspace removes only starter content and works with an empty library', a
   await page.getByRole('button', { name: 'Workspace', exact: true }).click()
   await page.getByText('Clear starter examples').click()
   await page.getByRole('button', { name: 'Remove examples' }).click()
+  await expect(page.getByRole('button', { name: 'All references 0', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
   await expect(page.locator('.folder')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Add your first reference' })).toBeVisible()
   await page
