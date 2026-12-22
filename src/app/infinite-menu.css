@@ -1,0 +1,116 @@
+/* Adapted from React Bits. See public/react-bits-license.txt */
+.infinite-menu {
+  position: relative;
+  height: min(86cqw, 58dvh);
+  overflow: hidden;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.infinite-menu canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.infinite-menu canvas:active {
+  cursor: grabbing;
+}
+/* Keeps the title readable over any reference. */
+.infinite-menu::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 130px;
+  background: linear-gradient(transparent, rgb(8 10 30 / 94%) 62%);
+  pointer-events: none;
+}
+.infinite-menu:focus-visible::after {
+  height: 100%;
+  background: linear-gradient(transparent calc(100% - 130px), rgb(8 10 30 / 94%) calc(100% - 50px));
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.infinite-menu-info {
+  position: absolute;
+  z-index: 1;
+  inset: auto 24px 14px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  pointer-events: none;
+}
+.infinite-menu-info > div {
+  flex: 1;
+  min-width: 0;
+}
+.infinite-menu-info h3,
+.infinite-menu-info p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.infinite-menu-info h3 {
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+}
+.infinite-menu-info p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.infinite-menu-info > * {
+  transition:
+    opacity 0.45s ease,
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.infinite-menu-info[data-moving='true'] > * {
+  opacity: 0;
+  transform: translateY(12px);
+  transition-duration: 0.18s;
+}
+.infinite-menu-info button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #fff;
+  color: #242646;
+  font-size: 18px;
+  font-weight: 650;
+  pointer-events: auto;
+}
+.infinite-menu-info[data-moving='true'] button {
+  pointer-events: none;
+}
+/* A focused control stays visible while the next image arrives. */
+.infinite-menu-info > button:focus-visible {
+  opacity: 1;
+  transform: none;
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.infinite-menu-info button[aria-disabled='true'] {
+  background: rgb(255 255 255 / 35%);
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .infinite-menu-info > * {
+    transition: none;
+  }
+}
+@media (max-width: 800px) {
+  .infinite-menu {
+    height: min(88cqw, 44dvh);
+  }
+  .infinite-menu-info {
+    inset-inline: 20px;
+    bottom: 10px;
+  }
+}

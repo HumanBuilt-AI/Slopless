@@ -1,6 +1,6 @@
 import type { Settings } from '@/lib/directions'
 import { createClient } from '@supabase/supabase-js'
-import type { Library } from '@/lib/model'
+import type { Library, Reference } from '@/lib/model'
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
   key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
 export const cloud =
@@ -36,6 +36,13 @@ export async function request(query = '', body?: unknown) {
   if (!res.ok)
     throw Error((await res.json().catch(() => null))?.error || 'Request failed. Please try again.')
   return res
+}
+export async function referenceImage(item: Reference) {
+  const res = item.example
+    ? await fetch('/examples/' + item.example + '.jpg')
+    : await request('?image=' + encodeURIComponent(item.id))
+  if (!res.ok) throw Error('Image unavailable')
+  return res.blob()
 }
 export const api = async (body?: unknown, query = '') => (await request(query, body)).json()
 export const message = (e: unknown) =>
