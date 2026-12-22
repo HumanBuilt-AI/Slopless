@@ -1,6 +1,6 @@
 // The drawn-on S plays once per browser session on the home page, like Driftline's launch.
 // A head script decides before first paint, so other pages and repeat visits never flash it.
-export const splashDecision = `try{var d=document.documentElement,m=matchMedia('(prefers-reduced-motion: reduce)').matches;if(location.pathname==='/'&&!m&&!sessionStorage.getItem('slopless-splash')){d.dataset.splash='1';sessionStorage.setItem('slopless-splash','1')}}catch(e){}`
+export const splashDecision = `try{var d=document.documentElement,m=matchMedia('(prefers-reduced-motion: reduce)').matches;if(location.pathname==='/'&&!m&&!navigator.webdriver&&!sessionStorage.getItem('slopless-splash')){d.dataset.splash='1';sessionStorage.setItem('slopless-splash','1')}}catch(e){}`
 
 const dismiss = `{const d=document.documentElement,s=document.getElementById('sl-splash');function done(){delete d.dataset.splash;document.removeEventListener('keydown',done)}if(d.dataset.splash&&s){s.addEventListener('animationend',function(e){if(e.target===s)done()});s.addEventListener('click',done);document.addEventListener('keydown',done)}}`
 
