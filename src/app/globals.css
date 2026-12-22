@@ -1859,71 +1859,21 @@ dialog:has(.brief-builder) {
   display: grid;
   grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
 }
-.brief-dome {
+.brief-gallery {
   align-self: start;
   position: sticky;
   top: 0;
   background: rgb(8 10 30 / 28%);
   container-type: inline-size;
-  padding-bottom: 18px;
 }
-.dome-window {
-  height: min(78cqw, 55dvh);
-  overflow: clip;
-  position: relative;
-  contain: paint;
-  perspective: 50cqw;
-  touch-action: none;
-  user-select: none;
-  cursor: grab;
-  mask-image: linear-gradient(90deg, transparent, #000 7% 93%, transparent);
-}
-.dome-window button {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  height: 59cqw;
-  padding: 0;
-  border-radius: 5cqw;
-  overflow: hidden;
-  cursor: inherit;
-  background: var(--line);
-}
-.dome-window:active {
-  cursor: grabbing;
-}
-.dome-window button > * {
-  pointer-events: none;
-}
-.dome-window img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.dome-window button[aria-pressed='true'],
-.dome-window button:hover {
-  outline: 6px solid white;
-  outline-offset: -6px;
-}
-.dome-window b {
-  position: absolute;
-  right: 4cqw;
-  top: 4cqw;
-  background: white;
-  color: #242646;
-  border-radius: 50%;
-  width: 10cqw;
-  line-height: 10cqw;
-  font-size: 6cqw;
-}
-.dome-caption {
+.gallery-caption {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 24px;
+  padding: 0 24px 18px;
+  background: rgb(8 10 30 / 94%);
   font-size: 13px;
-  min-height: 32px;
+  min-height: 50px;
 }
 @media (max-width: 800px) {
   dialog:has(.brief-builder) {
@@ -1934,14 +1884,14 @@ dialog:has(.brief-builder) {
     display: flex;
     flex-direction: column;
   }
-  .brief-dome {
+  .brief-gallery {
     order: -1;
     position: relative;
     width: 100%;
-    padding-bottom: 6px;
   }
-  .dome-window {
-    height: 70cqw;
+  .gallery-caption {
+    padding: 0 20px 6px;
+    min-height: 38px;
   }
 }
 
