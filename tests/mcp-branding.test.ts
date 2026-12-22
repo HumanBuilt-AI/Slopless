@@ -5,7 +5,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createSloplessServer } from '../src/mcp/server'
 import type { Store } from '../src/lib/store'
 
-test('MCP initialization identifies Slopless and credits its developer', async (t) => {
+test('MCP identifies Slopless and exposes directory titles for all five tools', async (t) => {
   const site = 'https://slopless.humanbuiltai.work'
   const server = createSloplessServer({ kind: 'hosted' } as Store, site)
   const client = new Client({ name: 'branding-test', version: '1' })
@@ -22,4 +22,14 @@ test('MCP initialization identifies Slopless and credits its developer', async (
   assert.equal(info.websiteUrl, site)
   assert.equal(info.icons?.[0].src, site + '/icon.svg')
   assert.match(info.description ?? '', /HumanBuilt AI.*design references.*design brief/)
+
+  const { tools } = await client.listTools()
+  assert.equal(tools.length, 5)
+  for (const tool of tools) {
+    assert.ok(tool.title?.trim(), tool.name)
+    assert.equal(tool.annotations?.title, tool.title, tool.name)
+    assert.equal(tool.annotations?.readOnlyHint, tool.name !== 'add_reference')
+    assert.equal(tool.annotations?.openWorldHint, false)
+    if (tool.name === 'add_reference') assert.equal(tool.annotations?.destructiveHint, false)
+  }
 })
