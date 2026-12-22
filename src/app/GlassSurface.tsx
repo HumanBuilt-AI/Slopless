@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type HTMLAttributes } from 'react'
+import { refractSurface } from './refraction'
 
 // Adapted from React Bits Glass Surface (David Haz, see public/react-bits-license.txt).
 // https://github.com/DavidHDev/react-bits/blob/c39f1f6/src/ts-default/Components/GlassSurface/GlassSurface.tsx
@@ -28,22 +29,21 @@ function displacementMap(width: number, height: number, radius: number) {
 
 type Props = HTMLAttributes<HTMLElement> & { as?: 'aside' | 'div'; depth: number }
 
-export function GlassSurface({
-  as: Tag = 'div',
-  depth,
-  className,
-  children,
-  ...props
-}: Props) {
+export function GlassSurface({ as: Tag = 'div', depth, className, children, ...props }: Props) {
   const id = useId()
   const image = useRef<SVGFEImageElement>(null)
   useEffect(() => {
     const map = image.current
     const surface = map?.ownerSVGElement?.parentElement
     // WebKit and Gecko can accept URL syntax without rendering backdrop displacement.
-    if (!map || !surface || !/(Chrome|Chromium)\//.test(navigator.userAgent)) return
+    if (!map || !surface) return
     const filter = `url(#${id})`
-    if (!CSS.supports('backdrop-filter', filter)) return
+    if (
+      !/(Chrome|Chromium)\//.test(navigator.userAgent) ||
+      !CSS.supports('backdrop-filter', filter)
+    ) {
+      return refractSurface(surface, depth)
+    }
     const observer = new ResizeObserver(([entry]) => {
       const { inlineSize: width, blockSize: height } = entry.borderBoxSize[0]
       if (!width || !height) return
@@ -59,7 +59,7 @@ export function GlassSurface({
       observer.disconnect()
       surface.style.removeProperty('--refraction')
     }
-  }, [id])
+  }, [id, depth])
 
   return (
     <Tag {...props} className={`glass-surface ${className ?? ''}`}>

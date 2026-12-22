@@ -73,6 +73,31 @@ async function setup(page: Page, enabled = true) {
   return calls
 }
 
+test('phone reveal preserves native autofill and masks on timeout, escape and blur', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setup(page)
+  const field = page.getByLabel('Password', { exact: true })
+  await field.fill(password)
+  const eye = page.getByRole('button', { name: 'Reveal password' })
+  await eye.click()
+  await expect(field).toHaveAttribute('type', 'text')
+  await expect(field).toHaveAttribute('autocomplete', 'current-password')
+  await page.getByRole('button', { name: 'Hide password' }).click()
+  await expect(field).toHaveAttribute('type', 'password')
+  await eye.click()
+  await page.keyboard.press('Escape')
+  await expect(field).toHaveAttribute('type', 'password')
+  await eye.click()
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await expect(field).toHaveAttribute('type', 'password')
+  await eye.click()
+  await expect(field).toHaveAttribute('type', 'password', { timeout: 7000 })
+  await expect(field).toHaveValue(password)
+  await expect(page.getByRole('button', { name: /copy/i })).toHaveCount(0)
+})
+
 test('signup, resend and verification open Quick Start once', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -107,11 +132,11 @@ test('password recovery survives reload and blocks the library until the passwor
   await expect(page.getByText('Choose a new password')).toBeVisible()
   await page.reload()
   await page.getByLabel('New password', { exact: true }).fill(password)
-  await page.getByLabel('Confirm new password').fill('mismatch')
+  await page.getByLabel('Confirm new password', { exact: true }).fill('mismatch')
   await page.getByText('Update password', { exact: true }).click()
   await expect(page.getByRole('form').getByRole('alert')).toContainText('do not match')
   expect(calls).not.toContain('library')
-  await page.getByLabel('Confirm new password').fill(password)
+  await page.getByLabel('Confirm new password', { exact: true }).fill(password)
   await page.getByText('Update password', { exact: true }).click()
   await expect(page.getByText('Password updated', { exact: true })).toBeVisible()
   await page.getByText('Continue', { exact: true }).click()
@@ -348,10 +373,10 @@ for (const link of [false, true]) {
       await page.goto(link ? '/?visit=1#guest=' + code : '/')
       if (!link) {
         await page.getByRole('button', { name: 'Continue as guest' }).click()
-        await page.getByLabel('Guest code').fill('0000000000000000')
+        await page.getByLabel('Guest code', { exact: true }).fill('0000000000000000')
         await page.getByRole('button', { name: 'Open guest library' }).click()
         await expect(page.locator('form [role=alert]')).toContainText('invalid')
-        await page.getByLabel('Guest code').fill(code.toLowerCase())
+        await page.getByLabel('Guest code', { exact: true }).fill(code.toLowerCase())
         await page.getByRole('button', { name: 'Open guest library' }).click()
       }
       await expect(page.getByText('Skip to library')).toBeVisible()
@@ -399,6 +424,12 @@ test('Invitation manager creates, copies and revokes one invitation', async ({ p
   await click('Account settings')
   await click('Account')
   await click('Invite one guest')
+  const value = page.locator('.key-chars')
+  await expect(value).not.toContainText('AABB-CCDD-EEFF-0000')
+  await click('Reveal code')
+  await expect(value).toHaveText('AABB-CCDD-EEFF-0000')
+  await click('Hide code')
+  await expect(value).toContainText('•')
   await click('Copy code')
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
@@ -468,14 +499,13 @@ test('MCP agent setup and revocation', async ({ page }, info) => {
   ]) {
     await dialog.getByRole('button', { name, exact: true }).click()
     await expect(dialog).toContainText(command)
-    await expect(dialog.locator('.agent-options [aria-pressed="true"] svg')).toHaveCSS(
-      'fill',
-      'rgb(0, 0, 0)',
-    )
-    const inactive = dialog.locator('.agent-options [aria-pressed="false"] svg')
-    await expect(inactive).toHaveCount(2)
-    for (const logo of await inactive.all())
-      await expect(logo).toHaveCSS('fill', 'rgb(255, 255, 255)')
+    // White marks invert only where the moving light pill passes underneath.
+    const active = dialog.locator('.agent-options [aria-pressed="true"]')
+    await expect(active).toHaveAttribute('data-lit', '')
+    await expect(active).toHaveCSS('mix-blend-mode', 'difference')
+    const logos = dialog.locator('.agent-options svg')
+    await expect(logos).toHaveCount(3)
+    for (const logo of await logos.all()) await expect(logo).toHaveCSS('fill', 'rgb(255, 255, 255)')
     expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy()
   }
   await expect(dialog.getByRole('button', { name: 'Antigravity', exact: true })).toHaveAttribute(

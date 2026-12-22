@@ -1,6 +1,7 @@
+import { PillNav } from './PillNav'
 import { track, useSearchTracking } from './analytics'
 import { preferences } from '@/lib/preferences'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ClipboardPaste, Info, LoaderCircle, Plus, Search, X } from 'lucide-react'
 import type { Reference } from '@/lib/model'
 import type { Result } from '@/lib/discovery'
@@ -20,32 +21,8 @@ type Source = (typeof sources)[number]
 type Add = (file?: File, source?: string) => void
 
 function SourceBar({ source, select }: { source: Source; select: (name: Source) => void }) {
-  const bar = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const node = bar.current!
-    const active = node.querySelector<HTMLButtonElement>('[aria-pressed=true]')!
-    function place() {
-      const left = active.offsetLeft
-      const end = left + active.offsetWidth
-      const previous = parseFloat(node.style.getPropertyValue('--left'))
-      // Keep the leading edge ahead of the trailing edge in either direction.
-      if (left !== previous) node.dataset.travel = left > previous ? 'right' : 'left'
-      node.style.setProperty('--left', left + 'px')
-      node.style.setProperty('--end', end + 'px')
-      if (
-        active.offsetLeft < node.scrollLeft ||
-        active.offsetLeft + active.offsetWidth > node.scrollLeft + node.clientWidth
-      )
-        node.scrollLeft = active.offsetLeft - (node.clientWidth - active.offsetWidth) / 2
-    }
-    place()
-    const observer = new ResizeObserver(place)
-    observer.observe(node)
-    node.querySelectorAll('button').forEach((button) => observer.observe(button))
-    return () => observer.disconnect()
-  }, [source])
   return (
-    <div className="sources" ref={bar} role="group" aria-label="Discover sources">
+    <PillNav className="sources" label="Discover sources" active={source}>
       {sources.map((name) => (
         <button
           key={name}
@@ -63,7 +40,7 @@ function SourceBar({ source, select }: { source: Source; select: (name: Source) 
           )}
         </button>
       ))}
-    </div>
+    </PillNav>
   )
 }
 

@@ -1,3 +1,4 @@
+import { PillNav } from './PillNav'
 import { gutDraftKey } from '@/lib/gut-check'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LogOut } from 'lucide-react'
@@ -434,13 +435,13 @@ export function AccountSettings({
   const feedbackDraft = useRef(false)
   return (
     <div className="pad stack settings-body">
-      <div className="settings-tabs" role="group" aria-label="Settings sections">
+      <PillNav className="settings-tabs" label="Settings sections" active={section}>
         {['Profile', 'Account', 'Feedback'].map((label) => (
           <button key={label} aria-pressed={section === label} onClick={() => show(label)}>
             {label}
           </button>
         ))}
-      </div>
+      </PillNav>
       <div hidden={section !== 'Profile'}>
         {account.profile ? (
           <ProfileForm

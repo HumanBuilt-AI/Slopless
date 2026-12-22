@@ -673,6 +673,17 @@ test('Codex setup separates the project server from token-based HTTP', async ({ 
   await dialog.getByText('Connect another client over HTTP', { exact: false }).click()
   await expect(dialog.getByText('Create local token')).toBeVisible()
   await expect(dialog).toContainText('codex mcp add slopless_http --url')
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { key: 'local-example-for-reveal-only' } }),
+  )
+  await dialog.getByText('Create local token').click()
+  const token = dialog.locator('.key-chars')
+  await expect(token).toContainText('•')
+  await dialog.getByRole('button', { name: 'Reveal token' }).click()
+  await expect(token).toHaveText('local-example-for-reveal-only')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  await expect(token).not.toContainText('local-example-for-reveal-only')
 })
 
 test('project previews, deliberate selections and the MCP handoff agree', async ({

@@ -3,6 +3,7 @@
 // Adapted from React Bits by David Haz (see public/react-bits-license.txt).
 // https://github.com/DavidHDev/react-bits/tree/main/src/ts-default/Backgrounds/LineWaves
 import { useEffect, useRef, useState } from 'react'
+import { waveLenses } from './refraction'
 
 // White lines let the moving Slopless sky supply the color.
 const settings = {
@@ -50,6 +51,7 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 uniform vec2 uResolution;
 uniform float uPixel;
+uniform vec4 uGlass[2];
 uniform float uTime;
 uniform float uLines;
 uniform float uWidth;
@@ -123,7 +125,23 @@ vec3 palette(float x) {
 void main() {
   float aspect = uResolution.x / uResolution.y;
   vec2 uv = gl_FragCoord.xy / uResolution;
-  vec2 p = rotate((gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y, uRotation);
+  // Bend the wave coordinates along each rounded lens normal, before shading.
+  vec2 pixel = gl_FragCoord.xy / uPixel;
+  float glint = 0.0;
+  for (int i = 0; i < 2; ++i) {
+    vec4 box = uGlass[i];
+    if (box.z == 0.0) break;
+    vec2 local = pixel - box.xy;
+    if (any(greaterThan(abs(local), box.zw))) continue;
+    float r = min(30.0, min(box.z, box.w));
+    vec2 n = local - clamp(local, -box.zw + r, box.zw - r);
+    float d = length(n);
+    if (d <= 0.0 || d > r) continue;
+    float edge = smoothstep(0.0, 1.0, d / r);
+    pixel -= (n / d) * (0.56 * r * edge);
+    glint = edge;
+  }
+  vec2 p = rotate((pixel * uPixel - 0.5 * uResolution) / uResolution.y, uRotation);
   float t = uTime;
 
   vec2 mouse = rotate(uMouse.xy, uRotation);
@@ -187,7 +205,7 @@ void main() {
   }
 
   float strength = (cover + halo) * thread * light * uBrightness * reveal * edge;
-  vec3 color = clamp(tint * strength * uOpacity, 0.0, 1.0);
+  vec3 color = clamp(tint * strength * uOpacity * (1.0 + 3.0 * glint), 0.0, 1.0);
   float alpha = max(color.r, max(color.g, color.b));
   color = clamp(color + grain, 0.0, 1.0);
   fragColor = vec4(min(color, vec3(alpha)), alpha);
@@ -277,6 +295,7 @@ function startWaves(canvas: HTMLCanvasElement, onRestored: () => void, intro: bo
   const pointer = { x: 0, y: 0, inside: false }
   const lens = { x: 0, y: 0, presence: 0, ready: false }
   const ripples: Ripple[] = []
+  const glass = new Float32Array(8)
   const rippleData = new Float32Array(MAX_RIPPLES * 4)
   let time = Math.random() * 60
   let cycle = 0
@@ -365,6 +384,19 @@ function startWaves(canvas: HTMLCanvasElement, onRestored: () => void, intro: bo
     const u = shader.uniforms
     gl.uniform2f(u.uResolution, canvas.width, canvas.height)
     gl.uniform1f(u.uPixel, size.ratio)
+    // The library has a rail and a moving layout lens, or one floating picker.
+    glass.fill(0)
+    let offset = 0
+    for (const surface of waveLenses) {
+      const box = surface.getBoundingClientRect()
+      if (!box.width || !box.height || box.bottom < 0 || box.top > size.height) continue
+      glass[offset++] = box.left + box.width / 2
+      glass[offset++] = size.height - box.top - box.height / 2
+      glass[offset++] = box.width / 2
+      glass[offset++] = box.height / 2
+      if (offset === glass.length) break
+    }
+    gl.uniform4fv(u.uGlass, glass)
     gl.uniform1f(u.uTime, time)
     gl.uniform1f(u.uLines, s.lines)
     gl.uniform1f(u.uWidth, s.width)

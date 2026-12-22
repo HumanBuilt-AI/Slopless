@@ -592,6 +592,14 @@ textarea::placeholder {
   border-radius: inherit;
   transition: transform 200ms cubic-bezier(0.2, 0.75, 0.25, 1);
 }
+/* Preserve the bends rendered by LineWaves through the frosted tint. */
+aside[data-lens] {
+  backdrop-filter: blur(1.4px) saturate(130%);
+}
+.layout-lens[data-lens] {
+  backdrop-filter: saturate(160%);
+  background: var(--glass-highlight), rgb(237 243 255 / 52%);
+}
 .toggle:has(:last-child.icon[aria-pressed='true']) .layout-lens {
   transform: translateX(calc(100% + 1px));
 }
@@ -1765,7 +1773,7 @@ dialog header {
 .access-password {
   position: relative;
 }
-.access-password button {
+.access-password > button {
   position: absolute;
   right: 0;
   top: -1px;
@@ -1774,7 +1782,7 @@ dialog header {
   margin-top: 5px;
 }
 @media (max-width: 340px) {
-  .access-password button {
+  .access-password > button {
     position: static;
     margin-top: 6px;
   }
@@ -1803,25 +1811,12 @@ dialog header {
 .settings-tabs {
   display: flex;
   gap: 4px;
-  background: var(--pearl);
-  padding: 4px;
-  border-radius: 14px;
 }
 .settings-tabs button {
   flex: 1;
   padding: 10px 2px;
-  border-radius: 10px;
   font-size: 14px;
   font-weight: 550;
-  color: var(--muted);
-}
-.settings-tabs button:hover {
-  color: var(--ink);
-}
-.settings-tabs button[aria-pressed='true'] {
-  color: var(--ink);
-  background: var(--hover);
-  box-shadow: var(--edge);
 }
 .profile-photo {
   display: flex;
@@ -1961,8 +1956,7 @@ dialog:has(.brief-builder) {
   margin-bottom: 10px;
 }
 .agent-list,
-.agent-command,
-.agent-options {
+.agent-command {
   background: var(--pearl);
   border-radius: 14px;
 }
@@ -2021,17 +2015,9 @@ dialog:has(.brief-builder) {
   gap: 7px;
   color: white;
   transition: none;
-  border-radius: 10px;
   min-height: 40px;
   font-weight: 600;
   font-size: clamp(12px, 3.3vw, 14px);
-}
-.agent-options button:hover {
-  background: var(--tint);
-}
-.agent-options button[aria-pressed='true'] {
-  background: var(--ink);
-  color: black;
 }
 @media (max-width: 470px) {
   .agent-options button {

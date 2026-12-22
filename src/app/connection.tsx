@@ -1,3 +1,5 @@
+import { PillNav } from './PillNav'
+import { KeyReveal } from './KeyReveal'
 import { AgentMark } from './agent-mark'
 import { ClaudeDesktop } from './claude-desktop'
 import { antigravityCommand, mcpEndpoint } from './mcp-setup'
@@ -90,8 +92,7 @@ export function Connection({
             Save this token now. Set SLOPLESS_TOKEN in the environment where you start Codex.
             Closing this window hides the token.
           </p>
-          <code>{key}</code>
-          <CopyButton value={key} label="Copy token" />
+          <KeyReveal label="token" value={key} disabled={pending} />
         </>
       ) : (
         <p>
@@ -260,14 +261,14 @@ function AgentSetup({
       </section>
       <section>
         <h3>Set up an agent</h3>
-        <div className="agent-options" role="group" aria-label="Installation instructions">
+        <PillNav className="agent-options" label="Installation instructions" active={agent}>
           {agents.map(({ name }, index) => (
             <button key={name} aria-pressed={agent === index} onClick={() => select(index)}>
               <AgentMark name={name} />
               {name}
             </button>
           ))}
-        </div>
+        </PillNav>
         <ol key={current.name}>
           <li>
             Run in Terminal with the {current.name} CLI installed.

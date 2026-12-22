@@ -1,3 +1,4 @@
+import { SecretField } from './KeyReveal'
 import { GuestGate } from './guest'
 import { track } from './analytics'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -352,19 +353,16 @@ function AccessForm({
         )}
         {(login || signup || mode === 'reset') && (
           <div className="access-password">
-            <label>
-              {mode === 'reset' ? 'New password' : 'Password'}
-              <input
-                key={mode}
-                type="password"
-                name="password"
-                autoComplete={login ? 'current-password' : 'new-password'}
-                minLength={login ? undefined : 8}
-                required
-                readOnly={pending}
-                aria-describedby={login ? undefined : 'password-help'}
-              />
-            </label>
+            <SecretField
+              label={mode === 'reset' ? 'New password' : 'Password'}
+              key={mode}
+              name="password"
+              autoComplete={login ? 'current-password' : 'new-password'}
+              minLength={login ? undefined : 8}
+              required
+              readOnly={pending}
+              aria-describedby={login ? undefined : 'password-help'}
+            />
             {login ? (
               <button type="button" disabled={pending} onClick={() => change('forgot')}>
                 Forgot password?
@@ -377,17 +375,14 @@ function AccessForm({
           </div>
         )}
         {mode === 'reset' && (
-          <label>
-            Confirm new password
-            <input
-              type="password"
-              autoComplete="new-password"
-              name="confirm"
-              required
-              minLength={8}
-              readOnly={pending}
-            />
-          </label>
+          <SecretField
+            label="Confirm new password"
+            autoComplete="new-password"
+            name="confirm"
+            required
+            minLength={8}
+            readOnly={pending}
+          />
         )}
         {error ? <p role="alert">{error}</p> : notice && <p role="status">{notice}</p>}
         <ActionButton type="submit" disabled={pending}>

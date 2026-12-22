@@ -231,3 +231,23 @@ test('source glass stretches both ways and lands on the latest choice', async ({
     .poll(() => bar.evaluate((node) => parseFloat(getComputedStyle(node, '::before').left)))
     .toBe(4)
 })
+
+test('glide tracks hover and keyboard focus without selecting until activation', async ({
+  page,
+}) => {
+  const bar = page.getByRole('group', { name: 'Discover sources' })
+  const google = bar.getByRole('button', { name: 'Google Images' })
+  const cosmos = bar.getByRole('button', { name: 'Cosmos' })
+  await cosmos.hover()
+  await expect(cosmos).toHaveAttribute('data-lit', '')
+  await expect(google).toHaveAttribute('aria-pressed', 'true')
+  await page.mouse.move(0, 0)
+  await expect(google).toHaveAttribute('data-lit', '')
+  await google.focus()
+  await page.keyboard.press('Tab')
+  const mobbin = bar.getByRole('button', { name: 'Mobbin' })
+  await expect(mobbin).toHaveAttribute('data-lit', '')
+  await expect(google).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Enter')
+  await expect(mobbin).toHaveAttribute('aria-pressed', 'true')
+})
