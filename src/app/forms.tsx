@@ -704,7 +704,6 @@ export function NewProject({ done }: { done: (name: string) => void }) {
   )
 }
 
-// A small spherical patch keeps each reference unique even in a sparse project.
 function BriefDome({
   items,
   selected,
@@ -714,62 +713,147 @@ function BriefDome({
   selected: string[]
   toggle: (id: string) => void
 }) {
-  const [offset, move] = useState(0)
   const [angle, rotate] = useState([0, 0])
-  const drag = useRef<{ x: number; y: number; id: number } | null>(null)
+  const [playing, play] = useState(false)
+  const frame = useRef(0)
+  const drag = useRef<{ x: number; y: number; id: number; time: number; speed: number } | null>(
+    null,
+  )
   const moved = useRef(false)
-  const page = items.slice(offset, offset + previewLimit)
-  const columns = page.length <= 4 ? 2 : 3
-  const clamp = (n: number) => Math.max(-24, Math.min(24, n))
+  const single = items.length === 1
+  const rows = items.length >= 4 ? 2 : 1
+  const step = rows === 2 ? 37 : 48
+
+  function stop() {
+    cancelAnimationFrame(frame.current)
+    play(false)
+  }
+  function spin(speed: number, glide: boolean) {
+    cancelAnimationFrame(frame.current)
+    let last = performance.now()
+    function tick(now: number) {
+      const dt = Math.min(50, Math.max(0, now - last))
+      last = now
+      const delta = speed * dt
+      rotate(([x, y]) => [x + delta, y])
+      if (glide) speed *= Math.exp(-dt / 260)
+      if (Math.abs(speed) > 0.002) frame.current = requestAnimationFrame(tick)
+    }
+    frame.current = requestAnimationFrame(tick)
+  }
+  useEffect(() => {
+    const preference = matchMedia('(prefers-reduced-motion: reduce)')
+    if (!single && !preference.matches) play(true)
+    preference.addEventListener('change', stop)
+    return () => {
+      preference.removeEventListener('change', stop)
+      cancelAnimationFrame(frame.current)
+    }
+  }, [single])
+  useEffect(() => {
+    if (playing) spin(-0.004, false)
+  }, [playing])
+
+  // Keep only the visible arc and its two neighbors mounted. Each column
+  // advances by one item per row, wrapping in either direction.
+  const center = Math.round(-angle[0] / step)
+  const tiles = Array.from({ length: single ? 1 : 5 * rows }, (_, i) => {
+    const column = single ? 0 : center + Math.floor(i / rows) - 2
+    const row = i % rows
+    const index = column * rows + row
+    const item = items[((index % items.length) + items.length) % items.length]
+    const x = column * step + angle[0] + (row ? 6 : 0)
+    const y = rows === 1 ? 0 : (row - 0.5) * 37
+    return { item, index, x, y }
+  })
   return (
     <section className="brief-dome" aria-label="Brief references">
       <div
         className="dome-window"
         onPointerDown={(e) => {
           if (!e.isPrimary || e.button !== 0) return
+          stop()
           moved.current = false
-          drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+          drag.current = {
+            x: e.clientX,
+            y: e.clientY,
+            id: e.pointerId,
+            time: e.timeStamp,
+            speed: 0,
+          }
           ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
         }}
         onPointerMove={(e) => {
           const start = drag.current
-          if (!start || start.id !== e.pointerId) return
+          if (!start || start.id !== e.pointerId || single) return
           const dx = e.clientX - start.x,
             dy = e.clientY - start.y
           if (!moved.current && Math.hypot(dx, dy) < 5) return
+          // A long swipe may rotate the original tile out of the mounted arc.
+          if (!moved.current) e.currentTarget.setPointerCapture(e.pointerId)
           moved.current = true
-          const scale = 90 / e.currentTarget.clientWidth
-          rotate(([x, y]) => [clamp(x + dx * scale), clamp(y + dy * scale)])
+          const scale = 95 / e.currentTarget.clientWidth
+          const speed = (dx * scale) / Math.max(8, e.timeStamp - start.time)
+          start.speed = Math.max(-0.45, Math.min(0.45, speed * 0.65 + start.speed * 0.35))
+          rotate(([x, y]) => [x + dx * scale, Math.max(-16, Math.min(16, y + dy * scale))])
           start.x = e.clientX
           start.y = e.clientY
+          start.time = e.timeStamp
         }}
-        onLostPointerCapture={() => {
+        onPointerUp={(e) => {
+          const start = drag.current
+          if (!start || start.id !== e.pointerId) return
+          drag.current = null
+          if (
+            moved.current &&
+            e.timeStamp - start.time < 90 &&
+            !matchMedia('(prefers-reduced-motion: reduce)').matches
+          )
+            spin(start.speed, true)
+        }}
+        onPointerCancel={() => {
           drag.current = null
         }}
+        onLostPointerCapture={(e) => {
+          if (e.target === e.currentTarget && drag.current?.id === e.pointerId) drag.current = null
+        }}
+        onKeyDown={(e) => {
+          if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || single) return
+          e.preventDefault()
+          stop()
+          const next = center + (e.key === 'ArrowRight' ? 1 : -1)
+          rotate([-next * step, 0])
+          const row = Number((e.target as HTMLElement).dataset.row)
+          e.currentTarget
+            .querySelector<HTMLButtonElement>(`[data-index="${next * rows + row}"]`)
+            ?.focus({ preventScroll: true })
+        }}
       >
-        {page.map((item, i) => {
-          const row = Math.floor(i / columns)
-          const count = Math.min(columns, page.length - row * columns)
-          const x = ((i % columns) - (count - 1) / 2) * (columns === 3 ? 36 : 42)
-          const y = page.length <= columns ? 0 : (row - 0.5) * 37
+        {tiles.map(({ item, index, x, y }) => {
           const position = selected.indexOf(item.id)
+          const blocked = position < 0 && selected.length >= selectionLimit
+          const central = Math.floor(index / rows) === center
           return (
             <button
-              key={item.id}
+              key={index}
               type="button"
               title={item.title}
+              data-index={index}
+              data-row={y > 0 ? 1 : 0}
+              tabIndex={central ? 0 : -1}
               aria-label={'Include ' + item.title}
               aria-pressed={position >= 0}
-              disabled={position < 0 && selected.length >= selectionLimit}
+              aria-disabled={blocked}
               onClick={(e) => {
-                if (!e.detail || !moved.current) toggle(item.id)
+                if (!blocked && (!e.detail || !moved.current)) toggle(item.id)
               }}
               onFocus={(e) => {
-                if (e.currentTarget.matches(':focus-visible')) rotate([0, 0])
+                if (e.currentTarget.matches(':focus-visible')) stop()
               }}
               style={{
-                transform: `translate(-50%,-50%) translateZ(50cqw) rotateX(${angle[1]}deg) rotateY(${-angle[0] - x}deg) rotateX(${y}deg) translateZ(-88cqw)`,
-                width: page.length === 1 ? '95%' : columns === 2 ? '65%' : '53%',
+                visibility: Math.abs(x) > 66 ? 'hidden' : 'visible',
+                transform: `translate(-50%,-50%) translateZ(50cqw) rotateX(${angle[1]}deg) rotateY(${-x}deg) rotateX(${y}deg) translateZ(-88cqw)`,
+                width: single ? '95%' : rows === 1 ? '73%' : '53%',
               }}
             >
               <Artwork item={item} />
@@ -780,25 +864,23 @@ function BriefDome({
       </div>
       <div className="dome-caption">
         <span>
-          {selected.length ? selected.length + ' selected' : 'Drag to explore · Tap to select'}
+          {selected.length
+            ? selected.length + ' selected'
+            : single
+              ? 'Tap to select'
+              : 'Swipe to explore · Tap to select'}
         </span>
-        {(angle[0] !== 0 || angle[1] !== 0) && (
-          <button type="button" className="text-link" onClick={() => rotate([0, 0])}>
-            Recenter
+        {!single && (
+          <button
+            type="button"
+            className="text-link"
+            aria-label={playing ? 'Pause rotation' : 'Play rotation'}
+            onClick={() => (playing ? stop() : play(true))}
+          >
+            {playing ? 'Pause' : 'Play'}
           </button>
         )}
       </div>
-      {items.length > previewLimit && (
-        <PreviewPages
-          gallery
-          offset={offset}
-          total={items.length}
-          move={(n) => {
-            move(n)
-            rotate([0, 0])
-          }}
-        />
-      )}
     </section>
   )
 }
@@ -909,12 +991,10 @@ function ReferencePicker({
 }
 
 function PreviewPages({
-  gallery,
   offset,
   total,
   move,
 }: {
-  gallery?: boolean
   offset: number
   total: number
   move: (offset: number) => void
@@ -924,7 +1004,6 @@ function PreviewPages({
       <button
         className="btn"
         type="button"
-        aria-label={gallery ? 'Previous gallery page' : undefined}
         disabled={offset === 0}
         onClick={() => move(offset - previewLimit)}
       >
@@ -936,7 +1015,6 @@ function PreviewPages({
       <button
         className="btn"
         type="button"
-        aria-label={gallery ? 'Next gallery page' : undefined}
         disabled={offset + previewLimit >= total}
         onClick={() => move(offset + previewLimit)}
       >

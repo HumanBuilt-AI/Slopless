@@ -1900,8 +1900,7 @@ dialog:has(.brief-builder) {
   line-height: 10cqw;
   font-size: 6cqw;
 }
-.dome-caption,
-.brief-dome .preview-pages {
+.dome-caption {
   display: flex;
   align-items: center;
   justify-content: space-between;
