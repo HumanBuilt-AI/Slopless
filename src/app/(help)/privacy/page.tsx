@@ -1,0 +1,96 @@
+export const metadata = {
+  title: 'Slopless privacy policy · HumanBuilt AI',
+  description:
+    'How the hosted Slopless library and its Claude connector handle your account, references, requests and uploads.',
+}
+export default function Privacy() {
+  return (
+    <>
+      <h1>Privacy policy</h1>
+      <p>Last updated December 22, 2026</p>
+      <p>
+        HumanBuilt AI operates the hosted Slopless library and its connector. This policy covers{' '}
+        <a href="/">slopless.humanbuiltai.work</a> and requests to its MCP server. A separate local
+        installation keeps its own library.
+      </p>
+      <h2>What we collect and why</h2>
+      <p>
+        <strong>Account.</strong> We use your email, account ID, sign-in provider and session
+        information to authenticate you and control access. You can add a display name and photo.
+        Your browser stores session information and local preferences so you can stay signed in and
+        resume work.
+      </p>
+      <p>
+        <strong>Library.</strong> We store projects, images, source links, notes, tags, saved
+        preferences, Directions and analysis results to organize references, recommend designs and
+        build briefs. Use only material you have permission to share.
+      </p>
+      <p>
+        <strong>Support.</strong> In-app feedback includes your account ID, message, topic and
+        submission time. We use it to investigate problems and respond to requests. Public GitHub
+        issues are visible to others.
+      </p>
+      <h2>When you connect Claude</h2>
+      <p>
+        Approving access lets Claude request project and Direction names, reference counts, notes,
+        preferences, analysis and selected images across your hosted library. A project choice
+        narrows a request but does not limit the account permission. Claude receives tool results
+        and handles them under its own policies.
+      </p>
+      <p>
+        Slopless processes the arguments Claude sends, such as a task, reference choices, review
+        observations and optional captures. The connector does not fetch your chat history or save
+        review captures, generated briefs or reference usage reports to your library. A prepared
+        upload stores a temporary ticket with the project and any supplied note or source. You
+        choose and confirm the file in Slopless before it is saved.
+      </p>
+      <h2>Services that process data</h2>
+      <p>
+        <strong>Vercel and Supabase</strong> provide hosting, authentication, database and file
+        storage. These services may process technical data such as IP addresses, timestamps, browser
+        information and request logs to operate and protect the service. If you choose a third-party
+        sign-in provider, it handles that sign-in.
+      </p>
+      <p>
+        <strong>OpenAI.</strong> Where optional visual analysis is available, choosing it sends the
+        image and analysis instructions to OpenAI. Slopless requests that the response not be stored
+        by the API. Provider safety logs may still apply. Basic palette extraction runs on the
+        Slopless server.
+      </p>
+      <p>
+        <strong>Discover.</strong> External image searches send the submitted query and any site
+        filter to SerpApi for Google Images, or the query to the Art Institute of Chicago for museum
+        searches. Avoid entering confidential information in external searches.
+      </p>
+      <p>
+        <strong>Umami.</strong> We measure page visits and actions such as sign-ups, search source,
+        saved references, Gut Check progress and successful connector initialization. The site
+        excludes URL queries and fragments from page tracking. Search events identify the source
+        without sending the search text.
+      </p>
+      <h2>Retention and deletion</h2>
+      <p>
+        We keep your hosted library until you remove items or delete your account. Account details
+        and linked feedback remain until account deletion. Upload tickets work once for 15 minutes.
+        Expired tickets may remain until a later cleanup. Guest access expires after seven days
+        unless revoked earlier. Expiration alone does not delete guest data.
+      </p>
+      <p>
+        Use <strong>Connect MCP</strong> to revoke a connection. To delete the account, sign in
+        again and use <strong>Account settings → Account → Delete account</strong> within ten
+        minutes. Successful deletion removes hosted images, the sign-in account and associated
+        database records. Separately stored backups, technical logs and analytics follow the
+        providers’ retention schedules. Copies already shared with Claude, downloaded or posted
+        publicly must be managed separately.
+      </p>
+      <h2>Contact HumanBuilt AI</h2>
+      <p>
+        To request access, correction or deletion, <a href="/">sign in</a> and open{' '}
+        <strong>Account settings → Feedback</strong>. Select General feedback and describe the
+        request. If you cannot sign in,{' '}
+        <a href="https://humanbuiltai.work/#contact">contact HumanBuilt AI directly</a>. See{' '}
+        <a href="/support">support</a> for help. Never include passwords, tokens or private links.
+      </p>
+    </>
+  )
+}

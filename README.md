@@ -67,7 +67,7 @@ Local mode assumes a trusted, single-user machine. Only bind it to loopback. Oth
 
 ## Connect Claude Desktop
 
-In hosted Slopless, open **Connect MCP** and copy the Slopless URL. In [Claude Connectors](https://claude.ai/customize/connectors), choose **Add → Custom → Web**. Enter **Slopless** and paste the URL (`https://slopless.humanbuiltai.work/mcp` for production). Continue, sign in and review library access. In a new Desktop chat, enable Slopless under **+ → Connectors** and paste the test prompt. Check that the Direction and references match your library. The Browser plugin is unrelated.
+In Claude Desktop, open **Plugins → Your plugins → Add custom connector**. Paste `https://slopless.humanbuiltai.work/mcp` and continue. Check the detected name **Slopless** and OAuth, then choose **Add → Connect**. Review access and sign in. See the [setup guide](https://slopless.humanbuiltai.work/docs), [privacy policy](https://slopless.humanbuiltai.work/privacy) and [support](https://slopless.humanbuiltai.work/support).
 
 ## Connect Claude Code and Codex
 

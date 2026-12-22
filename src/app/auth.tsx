@@ -418,6 +418,15 @@ function AccessForm({
             Cancel and sign out
           </button>
         )}
+        <div
+          role="navigation"
+          aria-label="Slopless help"
+          className="flex flex-wrap justify-center gap-5 text-sm underline underline-offset-4"
+        >
+          <a href="/docs">Guide</a>
+          <a href="/privacy">Privacy</a>
+          <a href="/support">Support</a>
+        </div>
       </form>
     </div>
   )

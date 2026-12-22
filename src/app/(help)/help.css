@@ -1,0 +1,113 @@
+.sl-help {
+  width: min(100% - 40px, 980px);
+  margin: auto;
+  overflow-wrap: anywhere;
+}
+.sl-help :is(header, nav, footer) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+.sl-help :is(header, footer) {
+  justify-content: space-between;
+  padding: 26px 0;
+}
+.sl-help nav {
+  flex: none;
+  flex-direction: row;
+}
+.sl-help code {
+  padding: 0;
+  background: none;
+}
+.sl-help header {
+  border-bottom: 1px solid var(--line);
+}
+.sl-help footer {
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+.sl-help main {
+  max-width: 700px;
+  margin: 0 auto;
+  padding: clamp(44px, 7vw, 86px) 0;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.sl-help h1,
+.sl-help h2 {
+  font-family: 'DM Sans Variable', sans-serif;
+  letter-spacing: -0.045em;
+  font-weight: 600;
+  line-height: 1.08;
+  color: white;
+}
+.sl-help h1 {
+  font-size: clamp(40px, 6vw, 68px);
+  text-wrap: balance;
+}
+.sl-help h2 {
+  font-size: clamp(25px, 3vw, 31px);
+  margin: 42px 0 14px;
+}
+.sl-help p,
+.sl-help li {
+  margin-top: 12px;
+}
+.sl-help ol {
+  list-style: decimal;
+  padding-left: 1.4em;
+}
+.sl-help li {
+  padding-left: 6px;
+}
+.sl-help :is(strong, a) {
+  color: white;
+}
+.sl-help main a,
+.sl-help a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.sl-help code,
+.sl-help dt {
+  font: 500 14px/1.6 var(--mono);
+  color: white;
+}
+.sl-help dt {
+  margin-top: 20px;
+}
+.sl-help blockquote {
+  margin: 18px 0;
+  padding-left: 18px;
+  border-left: 2px solid var(--accent);
+  color: white;
+}
+.sl-help .endpoint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 15px 18px;
+  background: var(--pearl);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin: 16px 0;
+}
+.sl-help a:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 4px;
+}
+@media (max-width: 520px) {
+  .sl-help main {
+    font-size: 16px;
+  }
+  .sl-help header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
