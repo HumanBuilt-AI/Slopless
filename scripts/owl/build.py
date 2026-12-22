@@ -23,7 +23,10 @@ def hexed(s):
 TAUPE, SHADE, INDIGO, CREAM, OAT, LID = map(hexed, ('9a8372', '75614f', '574c86', 'ead9bd', 'c9b99f', 'bd907a'))
 SKIN, NAIL, CLAW, BEAK, FOOT, GOLD = map(hexed, ('7f6b62', '6f5850', '4a3b38', '4b4345', '8b6656', 'f0c266'))
 HONEY, AMBER, UMBER, INK = map(hexed, ('ffc247', 'd9791c', '5a2a12', '120c0a'))
-EYE, EYE_SIZE = np.array([1.52, -1.92, 8.93]), 0.8
+EYE, EYE_SIZE = np.array([1.5, -1.86, 8.72]), 1.0
+LID_OPEN, LID_LOW = 56, -56  # where the resting lids stop, in degrees above the middle of the eye
+BLUSH = hexed('e0787a')
+MOUTH = np.array([0, -2.45, 8.0])  # the beak and jaw shrink toward this point
 PINK, ORANGE, YELLOW, LIME, GREEN, TEAL, BLUE, VIOLET, PURPLE, MAGENTA, RED = map(hexed, (
     'f2467f', 'f5853a', 'f3cb35', 'a5d63f', '5fcb5c', '34c4a6', '2fa9dc', '6a5ae0', 'a24bcf', 'dd3fae', 'ec4a45'))
 RAINBOW = [PINK, ORANGE, YELLOW, LIME, TEAL, BLUE, VIOLET, MAGENTA]
@@ -54,10 +57,12 @@ def head(p):
     m = disc(p)
     d = d - 0.2 * ramp(1.04, 0.8, m) * front + 0.1 * np.exp(-((m - 1.06) / 0.06) ** 2) * front
     # The brow folds over the face and meets above the beak.
-    ridge = np.abs(p[..., 2] - (9.95 + 0.32 * x + 0.05 * x * x))
-    d = d - 0.22 * np.exp(-(ridge / 0.34) ** 2) * front * ramp(2.9, 2.2, x)
-    socket = np.hypot((x - 1.5) / 0.92, (p[..., 2] - 8.98) / 0.78)
-    d = d + 0.34 * ramp(1.0, 0.55, socket) * front
+    ridge = np.abs(p[..., 2] - (10.0 + 0.3 * x + 0.05 * x * x))
+    d = d - 0.15 * np.exp(-(ridge / 0.34) ** 2) * front * ramp(2.9, 2.2, x)
+    # Plump cheeks under the glasses
+    d = d - 0.13 * np.exp(-((x - 1.75) / 0.75) ** 2 - ((p[..., 2] - 7.35) / 0.5) ** 2) * front
+    # A hollow around each eyeball shows the lids evenly from corner to corner.
+    d = -join(-d, np.linalg.norm(q - EYE, axis=-1) - EYE_SIZE * 1.05, 0.2)
     return d - 0.03 * lumps(p, 1.4)
 
 
@@ -88,8 +93,9 @@ def color_head(p, n):
     c = mix(c, INDIGO, 0.5 * ramp(10.9, 11.6, p[..., 2]) * ramp(0.5, -0.1, p[..., 1]))
     cream = mix(CREAM, OAT, 0.3 + 0.3 * lumps(p, 2.6))
     x = np.abs(p[..., 0])
-    socket = np.hypot((x - 1.5) / 0.95, (p[..., 2] - 8.98) / 0.8)
-    return mix(c, mix(cream, LID, 0.45 * ramp(1.05, 0.7, socket)), face)
+    blush = np.exp(-((x - 1.95) / 0.62) ** 2 - ((p[..., 2] - 7.42) / 0.42) ** 2)
+    socket = np.hypot((x - EYE[0]) / 1.12, (p[..., 2] - EYE[2]) / 1.02) / EYE_SIZE
+    return mix(c, mix(mix(cream, BLUSH, 0.45 * blush), LID, 0.3 * ramp(1.05, 0.7, socket)), face)
 
 
 def color_torso(p, n):
@@ -187,16 +193,17 @@ def build_head():
 
     # Upper beak and glasses
     def upper(p):
-        q = np.stack([np.abs(p[..., 0]) * 1.12, p[..., 1], p[..., 2]], -1)
-        d = join(cone(q, (0, -2.5, 8.42), (0, -3.05, 8.1), 0.24, 0.36), cone(q, (0, -3.05, 8.1), (0, -3.4, 7.42), 0.34, 0.05), 0.2)
-        d = join(d, cone(q, (0.18, -2.85, 8.0), (0.74, -2.42, 7.84), 0.22, 0.07), 0.18)
-        nostril = np.linalg.norm(q - np.array([0.2, -3.28, 8.33]), axis=-1)
-        return d + 0.09 * np.exp(-(nostril / 0.085) ** 2)
+        p = MOUTH + (p - MOUTH) / 0.72
+        q = np.stack([np.abs(p[..., 0]) * 1.05, p[..., 1], p[..., 2]], -1)
+        d = join(cone(q, (0, -2.5, 8.42), (0, -3.05, 8.12), 0.26, 0.4), cone(q, (0, -3.05, 8.12), (0, -3.36, 7.56), 0.38, 0.09), 0.2)
+        d = join(d, cone(q, (0.18, -2.85, 8.0), (0.74, -2.42, 7.9), 0.22, 0.07), 0.18)
+        nostril = np.linalg.norm(q - np.array([0.2, -3.32, 8.33]), axis=-1)
+        return (d + 0.09 * np.exp(-(nostril / 0.085) ** 2)) * 0.72
     o.smooth.append(sculpt(upper, (-1, -3.8, 7.2), (1, -2, 9), 0.06, lambda p, n: mix(BEAK, BEAK * 0.7, ramp(8.1, 7.4, p[..., 2]))))
 
     a = np.linspace(0, 2 * np.pi, 56, endpoint=False)
     for s in (-1, 1):
-        ring = np.stack([1.56 * s + 1.1 * np.cos(a), -3.16 + 0.14 * (np.abs(1.56 * s + 1.1 * np.cos(a)) - 1.0) ** 2 / 1.5, 8.8 + 1.1 * np.sin(a)], -1)
+        ring = np.stack([1.56 * s + 1.1 * np.cos(a), -3.16 + 0.14 * (np.abs(1.56 * s + 1.1 * np.cos(a)) - 1.0) ** 2 / 1.5, EYE[2] - 0.02 + 1.1 * np.sin(a)], -1)
         o.gold.append(tube(ring, 0.06, GOLD, 8, closed=True))
         middle = ring.mean(0)
         v = np.r_[[middle], ring]
@@ -243,8 +250,9 @@ def rim(center, angle, size, reach=80):
 def build_eyes():
     """Amber eyes, plus the lids that hinge over them. Each returned part turns around the x axis."""
     eyes, upper, lower = Part(), Part(), Part()
+    soft = mix(LID, CREAM, 0.65)
     # Pairs of rings keep the edges of the pupil and iris crisp.
-    rings = [(0, INK), (20, INK), (21.5, UMBER), (24, AMBER), (33, HONEY), (41, HONEY), (45, AMBER), (47.5, UMBER), (49, INK), (62, INK), (80, INK), (100, INK)]
+    rings = [(0, INK), (35, INK), (36.5, UMBER), (39, AMBER), (47, HONEY), (53.5, HONEY), (57, AMBER), (59.5, UMBER), (61, INK), (70, INK), (85, INK), (100, INK)]
     turn = np.linspace(0, 2 * np.pi, 72, endpoint=False)
     for s in (-1, 1):
         c = EYE * [s, 1, 1]
@@ -254,25 +262,26 @@ def build_eyes():
         out = np.radians(8) * s
         n = n @ np.array([[np.cos(out), np.sin(out), 0], [-np.sin(out), np.cos(out), 0], [0, 0, 1]])
         color = np.stack([k for _, k in rings])[:, None] * np.ones((1, 72, 1))
-        streak = 1 + 0.16 * np.sin(turn * 18 + 2 * np.sin(turn * 5)) * np.array([22 < r < 47 for r, _ in rings])[:, None]
+        streak = 1 + 0.16 * np.sin(turn * 18 + 2 * np.sin(turn * 5)) * np.array([37 < r < 59 for r, _ in rings])[:, None]
         # Light falls through the iris and pools low, opposite the highlight.
-        pool = 1 - 0.28 * np.sin(turn) * np.array([22 < r < 47 for r, _ in rings])[:, None]
-        color = np.clip(color * (streak * pool)[..., None], 0, 1)
+        pool = 1 - 0.28 * np.sin(turn) * np.array([37 < r < 59 for r, _ in rings])[:, None]
+        color = color * (streak * pool)[..., None]
+        color = color / np.maximum(1, color.max(-1, keepdims=True))  # brighten without drifting to green
         i, j = [q.reshape(-1) for q in np.meshgrid(np.arange(len(rings) - 1), np.arange(72), indexing='ij')]
         a, b, k = i * 72 + j, (i + 1) * 72 + j, (j + 1) % 72
         f = np.concatenate([np.stack([a, (i + 1) * 72 + k, i * 72 + k], -1), np.stack([a, b, (i + 1) * 72 + k], -1)])
         eyes.eye.append(Mesh(c + n.reshape(-1, 3) * EYE_SIZE, f, color.reshape(-1, 3), n.reshape(-1, 3)))
-        for x, z, r in ((-0.25, 0.27, 0.105), (0.2, -0.2, 0.05)):
+        for x, z, r in ((-0.31, 0.34, 0.2), (0.3, -0.3, 0.095)):
             front = unit(np.array([x, -np.sqrt(EYE_SIZE ** 2 - x * x - z * z), z]))
             across = unit(np.cross(front, [0, 0, 1.0]))
             eyes.spark.append(ball(c + front * EYE_SIZE, (r, r, 0.012), np.ones(3), 20, 8, np.stack([across, np.cross(front, across), front])))
 
-        upper.felt.append(eyelid(c, 41, 148, EYE_SIZE * 1.045, LID, 41))
-        path, k = rim(c, 41, EYE_SIZE * 1.045)
-        upper.gloss.append(tube(path, 0.025 + 0.05 * k ** 0.7, INK, 8))
-        lower.felt.append(eyelid(c, -150, -38, EYE_SIZE * 1.03, LID, -38))
-        path, k = rim(c, -40, EYE_SIZE * 1.03)
-        lower.felt.append(tube(path, 0.02 + 0.06 * k, mix(LID, CREAM, 0.3), 8))
+        upper.felt.append(eyelid(c, LID_OPEN, LID_OPEN + 107, EYE_SIZE * 1.04, soft, LID_OPEN))
+        path, k = rim(c, LID_OPEN, EYE_SIZE * 1.04)
+        upper.gloss.append(tube(path, 0.022 + 0.05 * k ** 0.7, INK, 8))
+        lower.felt.append(eyelid(c, LID_LOW - 112, LID_LOW, EYE_SIZE * 1.03, soft, LID_LOW))
+        path, k = rim(c, LID_LOW - 2, EYE_SIZE * 1.03)
+        lower.felt.append(tube(path, 0.02 + 0.02 * k, mix(LID, CREAM, 0.8), 8))
     return eyes, upper, lower
 
 
@@ -280,12 +289,15 @@ def build_jaw():
     o = Part()
 
     def lower(p):
+        p = MOUTH + (p - MOUTH) / 0.9
         q = np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)
-        d = join(cone(q, (0.0, -3.08, 7.22), (0.0, -2.5, 7.35), 0.17, 0.3), cone(q, (0.08, -3.05, 7.24), (0.68, -2.45, 7.78), 0.17, 0.08), 0.12)
-        hollow = ellipsoid(p, (0, -2.85, 7.72), (0.5, 0.62, 0.4))
-        return np.maximum(d, -hollow)
-    o.smooth.append(sculpt(lower, (-1, -3.6, 6.9), (1, -2, 8.1), 0.06, lambda p, n: mix(BEAK, BEAK * 0.6, ramp(7.35, 7.6, p[..., 2]))))
-    o.smooth.append(ball((0, -2.86, 7.42), (0.22, 0.36, 0.11), hexed('c4696b'), 14, 10))
+        d = join(cone(q, (0.0, -3.0, 7.42), (0.0, -2.5, 7.5), 0.17, 0.3), cone(q, (0.1, -3.0, 7.42), (0.6, -2.78, 7.72), 0.16, 0.075), 0.12)
+        # The corners curl up into a smile.
+        d = join(d, cone(q, (0.6, -2.78, 7.72), (0.78, -2.64, 8.0), 0.075, 0.035), 0.08)
+        hollow = ellipsoid(p, (0, -2.85, 7.9), (0.56, 0.62, 0.4))
+        return np.maximum(d, -hollow) * 0.9
+    o.smooth.append(sculpt(lower, (-1, -3.6, 6.9), (1, -2, 8.2), 0.05, lambda p, n: mix(BEAK, BEAK * 0.6, ramp(7.35, 7.6, p[..., 2]))))
+    o.smooth.append(ball((0, -2.78, 7.64), (0.27, 0.32, 0.11), hexed('d0696f'), 14, 10))
     return o
 
 
@@ -561,7 +573,7 @@ def clips():
     def lids(t, blinks=(), smile=0.0, rest=0.0):
         """Degrees the upper and lower lids close by. A smile lifts the lower lid until they meet in an arch."""
         shut = max([max(0, 1 - abs(t - at) / 0.03) for at in blinks], default=0) * (1 - smile)
-        return dict(lids=(max(rest, 64 * shut, 25 * smile), max(9 * shut, 43 * smile)))
+        return dict(lids=(max(rest, (LID_OPEN + 23) * shut, (LID_OPEN - 21) * smile), max((-29 - LID_LOW) * shut, (19 - LID_LOW) * smile)))
 
     def idle(t):
         return dict(gaze=0, **lids(t, (0.28, 0.76, 0.84)), lift=0, breath=0.012 * wave(t, 2), head=(1.5 * wave(t, 2, 0.1), 5 * wave(t), 3 * wave(t, 1, 0.2)),
@@ -606,7 +618,7 @@ def main(path):
         smooth=glb.material(name='Horn', pbrMetallicRoughness=dict(rough, roughnessFactor=0.42)),
         gold=glb.material(name='Gold', pbrMetallicRoughness=dict(metallicFactor=1, roughnessFactor=0.24)),
         gloss=glb.material(name='Lashes', pbrMetallicRoughness=dict(rough, roughnessFactor=0.2)),
-        eye=glb.material(name='Eyes', pbrMetallicRoughness=dict(rough, roughnessFactor=0.12)),
+        eye=glb.material(name='Eyes', pbrMetallicRoughness=dict(rough, roughnessFactor=0.28)),
         spark=glb.material(name='Highlights', emissiveFactor=[1, 1, 1], pbrMetallicRoughness=dict(rough, roughnessFactor=1)),
         glass=glb.material(name='Phone', alphaMode='BLEND', pbrMetallicRoughness=dict(rough, roughnessFactor=0.15, baseColorFactor=[1, 1, 1, 0.55])),
         lens=glb.material(name='Lenses', alphaMode='BLEND', doubleSided=True, pbrMetallicRoughness=dict(rough, roughnessFactor=0.05, baseColorFactor=[1, 1, 1, 0.07])),
