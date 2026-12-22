@@ -693,7 +693,7 @@ export function DirectionFlow({
                   </label>
                 )}
                 {error && <p role="alert">{error}</p>}
-                <ActionButton disabled={pending || !draft.name.trim()}>
+                <ActionButton specular={tour} disabled={pending || !draft.name.trim()}>
                   {pending ? 'Saving…' : tour ? 'Save and preview brief' : 'Save direction'}
                   <ArrowRight />
                 </ActionButton>
@@ -746,7 +746,7 @@ export function DirectionFlow({
                 <input value={task} maxLength={1500} onChange={(e) => change(e.target.value)} />
               </label>
               <div className="actions">
-                <ActionButton onClick={connect}>
+                <ActionButton specular type="button" onClick={connect}>
                   <Unplug />
                   Connect Codex
                 </ActionButton>

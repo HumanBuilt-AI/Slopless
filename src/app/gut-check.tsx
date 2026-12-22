@@ -1,7 +1,7 @@
 import { track } from './analytics'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { Undo2, Maximize2 } from 'lucide-react'
-import { Modal, useAction } from './shared'
+import { ActionButton, Modal, useAction } from './shared'
 import { api, cloud } from './client'
 import type { Settings } from '@/lib/directions'
 import { designIds as ids, gutDraftKey, gutPreferences, type GutResult } from '@/lib/gut-check'
@@ -418,13 +418,14 @@ export function GutCheck({
               ) : (
                 <div className="gut-actions">
                   {!matchesSaved && (
-                    <button
-                      className="btn primary"
+                    <ActionButton
+                      type="button"
+                      specular={!!prefs}
                       disabled={pending}
                       onClick={() => persist({ ...result, enabled: !!prefs })}
                     >
                       {pending ? 'Saving…' : prefs ? 'Save and use in briefs' : 'Save round'}
-                    </button>
+                    </ActionButton>
                   )}
                   {matchesSaved && prefs && (
                     <button

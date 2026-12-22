@@ -1,3 +1,4 @@
+import SpecularButton from './SpecularButton'
 import { BrandMark } from './brand-mark'
 export { BrandMark } from './brand-mark'
 import { useEffect, useRef, useState } from 'react'
@@ -14,8 +15,15 @@ function lightEdge(event: React.PointerEvent<HTMLButtonElement>) {
 
 export function ActionButton({
   primary = true,
+  specular = false,
   ...props
-}: Omit<React.ComponentProps<'button'>, 'className' | 'onPointerMove'> & { primary?: boolean }) {
+}: Omit<React.ComponentProps<'button'>, 'className' | 'onPointerMove'> & {
+  primary?: boolean
+  specular?: boolean
+}) {
+  if (primary && specular) {
+    return <SpecularButton type="submit" {...props} className="btn primary" />
+  }
   return (
     <button
       {...props}
