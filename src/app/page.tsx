@@ -50,6 +50,7 @@ import { AuthGate } from './auth'
 import { api, cloud, message, type State } from './client'
 import { Brief, Editor, EditProject, NewProject, type Draft } from './forms'
 import { Connection, Consent } from './connection'
+import { Helper } from './helper'
 
 type Panel =
   'gut' | 'manage' | 'upload' | 'edit' | 'project' | 'brief' | 'connect' | 'settings' | 'menu'
@@ -881,6 +882,7 @@ function Workspace({ user }: { user: string }) {
           </>
         )}
       </main>
+      <Helper view={view} ai={lib.vision} />
       {notice && (
         <div role="status" className="toast">
           <Check />
