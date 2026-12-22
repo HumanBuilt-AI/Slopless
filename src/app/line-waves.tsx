@@ -11,7 +11,7 @@ const settings = {
   color2: [1, 1, 1],
   color3: [1, 1, 1],
   cycleSpeed: 1.8,
-  speed: 0.204,
+  speed: 0.1632,
   lines: 25,
   width: 1.3,
   glow: 0.6,
