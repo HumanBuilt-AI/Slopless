@@ -14,6 +14,9 @@
 .reference-stream img {
   position: absolute;
   width: 61%;
+  height: auto;
+  aspect-ratio: 10 / 7;
+  background: var(--accent-color) center / cover;
   top: 18%;
   left: 24%;
   border-radius: 1.6cqw;
