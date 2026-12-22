@@ -59,19 +59,29 @@
   border: 1.5px dashed rgb(239 227 204 / 65%);
   border-radius: 50%;
 }
-/* The circle cuts off the owl's chest. The head is free to rise above it. */
-.owl-peek {
-  position: absolute;
-  inset: -20px 0 0;
-  border-radius: 0 0 calc(var(--peek) / 2) calc(var(--peek) / 2);
-  overflow: hidden;
-}
-.owl-peek img {
+/* The circle cuts off the owl's chest. The head is free to rise above it and turn. */
+.owl-figure.owl-peek {
+  --round: calc(var(--peek) / 2);
   position: absolute;
   bottom: 0;
-  left: 2%;
-  width: 96%;
-  height: auto;
+  left: calc(var(--peek) * -0.2);
+  width: calc(var(--peek) * 1.4);
+  height: calc(var(--peek) * 1.44);
+  filter: none;
+  mask:
+    linear-gradient(#000 0 0) top / 100% calc(100% - var(--round)) no-repeat,
+    radial-gradient(
+      circle at 50% calc(100% - var(--round)),
+      #000 calc(var(--round) - 0.5px),
+      transparent var(--round)
+    );
+  /* The empty corners around the head let clicks through. */
+  pointer-events: none;
+}
+.owl-launcher.tucked::after {
+  content: '';
+  position: absolute;
+  inset: -20px 0 0;
 }
 .owl-ask {
   position: absolute;
@@ -337,14 +347,16 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .owl-figure > * {
-    transition: opacity 0.4s;
-  }
-  .owl-peek img {
-    transition: scale 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+      opacity 0.4s,
+      scale 0.25s cubic-bezier(0.22, 1, 0.36, 1);
     transform-origin: 50% 100%;
   }
-  .owl-launcher.tucked:is(:hover, :focus-visible) .owl-peek img {
+  .owl-launcher.tucked:is(:hover, :focus-visible) .owl-figure > * {
     scale: 1.07;
+  }
+  .owl-ask {
+    animation: owl-float 2.5s ease-in-out infinite alternate;
   }
   .owl-chat {
     animation: owl-chat-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
@@ -364,6 +376,11 @@
   from {
     opacity: 0;
     transform: translateY(10px) scale(0.97);
+  }
+}
+@keyframes owl-float {
+  to {
+    transform: translateY(-3px) rotate(-4deg);
   }
 }
 @keyframes owl-dot {

@@ -19,10 +19,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 export type Mood = 'Idle' | 'Greet' | 'Talk' | 'Think' | 'Celebrate'
 const once: Mood[] = ['Greet', 'Celebrate']
-const facing = -0.24
 
-/** Draws the owl on a transparent canvas. Rejects when the device can't render it smoothly. */
-export async function createOwl(canvas: HTMLCanvasElement) {
+/**
+ * Draws the owl on a transparent canvas. Rejects when the device can't render it smoothly.
+ * A peek shows only the head and chest, framed like public/owl/head.webp.
+ */
+export async function createOwl(canvas: HTMLCanvasElement, peek = false) {
+  const facing = peek ? -0.14 : -0.24
   const renderer = new WebGLRenderer({
     canvas,
     alpha: true,
@@ -51,9 +54,9 @@ export async function createOwl(canvas: HTMLCanvasElement) {
   rim.position.set(6, 9, -9)
   scene.add(sun, rim)
   // Leaves room above the ears for the celebration hop.
-  const camera = new PerspectiveCamera(22, 1, 1, 100)
-  camera.position.set(0, 8, 37)
-  camera.lookAt(0.2, 6.35, 0)
+  const camera = new PerspectiveCamera(peek ? 19.3 : 22, 1, 1, 100)
+  camera.position.set(0, peek ? 8.75 : 8, 37)
+  camera.lookAt(peek ? 0 : 0.2, peek ? 8.75 : 6.35, 0)
 
   let stopped = false
   let request = 0
@@ -82,6 +85,9 @@ export async function createOwl(canvas: HTMLCanvasElement) {
   }
   const owl = model.scene
   owl.rotation.y = facing
+  if (peek)
+    for (const part of ['Legs', 'Tail', 'ThumbWing', 'PhoneWing'])
+      owl.getObjectByName(part)!.visible = false
   scene.add(owl)
 
   const mixer = new AnimationMixer(owl)
