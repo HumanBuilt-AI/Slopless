@@ -28,9 +28,7 @@ export const captures = z
         .string()
         .min(4)
         .max(131072)
-        .describe(
-          'Raw base64 PNG or JPEG, up to 96 KiB. Only submit authorized, non-sensitive renders.',
-        ),
+        .describe('Authorized, non-sensitive render as raw base64 PNG or JPEG, up to 96 KiB.'),
       measurements: measurements
         .optional()
         .describe('Optional browser readings from the Slopless capture helper.'),

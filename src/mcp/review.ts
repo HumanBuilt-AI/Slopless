@@ -59,8 +59,10 @@ const snapshot = z.strictObject({
   audit: auditState.optional(),
 })
 export const reviewInput = {
-  task: task.describe('Use the same task as get_design_brief.'),
-  revision: revision.describe('Identify the inspected render, e.g. a commit and build number.'),
+  task: task.describe('Original task from the design brief.'),
+  revision: revision.describe(
+    'Identifier of the inspected render, such as a commit and build number.',
+  ),
   evidence: z
     .array(
       z.discriminatedUnion('status', [
@@ -70,14 +72,12 @@ export const reviewInput = {
     )
     .max(8)
     .describe(
-      'One row per check. Describe the observed UI or the reason inspection was unavailable. Include a proposed fix for each issue.',
+      'One row per check with the observed UI or reason inspection was unavailable. Each issue requires a proposed fix.',
     ),
   preserve: choices
     .optional()
     .describe('Intentional design choices to protect when addressing issues.'),
-  previous: snapshot
-    .optional()
-    .describe('Pass the previous result snapshot unchanged to recheck a new revision.'),
+  previous: snapshot.optional().describe('Unmodified previous result snapshot for a new revision.'),
 }
 
 export function reviewDesign(
