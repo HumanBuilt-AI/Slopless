@@ -1037,7 +1037,7 @@ export function Brief({
   reference?: Reference
   onBrief: (matches: Reference[]) => void
 }) {
-  const [project, choose] = useState(start),
+  const [project, choose] = useState(library.projects.length === 1 ? library.projects[0] : start),
     [task, change] = useState(''),
     [brief, show] = useState<ReturnType<typeof makeBrief>>()
   const [override, prefer] = useState(initial)
@@ -1261,21 +1261,23 @@ export function Brief({
           if (task.trim()) generate()
         }}
       >
-        <label>
-          Project
-          <select
-            value={project}
-            onChange={(e) => {
-              choose(e.target.value)
-              choices([], [])
-            }}
-          >
-            <option value="">None · Direction only</option>
-            {library.projects.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </select>
-        </label>
+        {library.projects.length > 1 && (
+          <label>
+            Project
+            <select
+              value={project}
+              onChange={(e) => {
+                choose(e.target.value)
+                choices([], [])
+              }}
+            >
+              <option value="">None · Direction only</option>
+              {library.projects.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </select>
+          </label>
+        )}
         {library.settings.directions.length > 1 && (
           <>
             <label>
