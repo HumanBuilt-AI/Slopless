@@ -12,6 +12,9 @@ export const metadata = {
   description:
     'Collect design references and turn them into project-specific briefs for your coding tools.',
   robots: { index: false, follow: false },
+  appleWebApp: { title: 'Slopless', statusBarStyle: 'black' },
+  // Next only writes mobile-web-app-capable, which older iPhones ignore.
+  other: { 'apple-mobile-web-app-capable': 'yes' },
 }
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
