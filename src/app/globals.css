@@ -38,7 +38,7 @@ body {
   letter-spacing: -0.012em;
   -webkit-font-smoothing: antialiased;
 }
-/* Paint the gradient and transparent waves behind the library and its sheets. */
+/* Paint the owl backdrop and transparent waves behind the library and its sheets. */
 body::before,
 .line-waves {
   position: fixed;
@@ -55,50 +55,39 @@ body::before,
     display: none;
   }
 }
-/* One second of the sampled 8⅓-second cycle spans the viewport.
-   Stops run in reverse because the ribbon moves from left to right. */
+/* The owl, blown up and heavily blurred, is the light behind the glass. Blur stands
+   in for the detail a 400px image doesn't have, and a slow pan keeps it alive. */
 body::before {
   content: '';
+  inset: -12%;
+  background: url('/owl/owl.webp') 58% 38% / cover no-repeat;
+  filter: blur(64px) saturate(135%) brightness(0.62);
+  opacity: 0.9;
+  transform-origin: 60% 40%;
+  will-change: transform;
+}
+/* Darken the edges and the lower half so text and cards stay readable. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
-    linear-gradient(to bottom, transparent, #05060966 15%, #050609db 32%, #050609fa 61%, #050609),
-    linear-gradient(
-      to right,
-      #2043a0 0%,
-      #20419a 7%,
-      #323f95 10%,
-      #553789 13%,
-      #77307f 16%,
-      #90335f 19%,
-      #976122 22%,
-      #a37712 28%,
-      #a4840e 31%,
-      #86860b 34%,
-      #558309 37%,
-      #357d19 40%,
-      #19762e 43%,
-      #0f7530 46%,
-      #016d39 52%,
-      #006553 55%,
-      #0b5c6e 58%,
-      #185289 61%,
-      #1a4a98 67%,
-      #2043a0 73%
-    );
-  background-size:
-    100% 100%,
-    833.333333% 100%;
-  background-repeat: no-repeat, repeat-x;
+    radial-gradient(120% 90% at 60% 30%, transparent 30%, #050609cc 75%, #050609),
+    linear-gradient(to bottom, transparent 40%, #050609b3);
 }
 @media (prefers-reduced-motion: no-preference) {
   body::before {
-    animation: sky-drift 8.333333s linear infinite;
+    animation: owl-drift 54s ease-in-out infinite alternate;
   }
 }
-@keyframes sky-drift {
+@keyframes owl-drift {
+  from {
+    transform: scale(1.05) translate(-2%, 1%);
+  }
   to {
-    background-position:
-      0 0,
-      -113.636364% 0;
+    transform: scale(1.22) translate(3%, -3%) rotate(4deg);
   }
 }
 button,
