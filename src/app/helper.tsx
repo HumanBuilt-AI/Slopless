@@ -95,7 +95,7 @@ export function Answer({ text }: { text: string }) {
   return <>{blocks}</>
 }
 
-function Figure({ mood }: { mood: { name: Mood; at: number } }) {
+function Figure({ mood, peek }: { mood: { name: Mood; at: number }; peek: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const owl = useRef<Owl>(undefined)
   const latest = useRef(mood)
@@ -123,7 +123,7 @@ function Figure({ mood }: { mood: { name: Mood; at: number } }) {
       try {
         const { createOwl } = await import('./owl-scene')
         if (!active) return
-        const made = await createOwl(node)
+        const made = await createOwl(node, peek)
         if (!active) return made.dispose()
         owl.current = made
         made.play(latest.current.name)
@@ -148,10 +148,18 @@ function Figure({ mood }: { mood: { name: Mood; at: number } }) {
       owl.current?.dispose()
       owl.current = undefined
     }
-  }, [])
+  }, [peek])
   return (
-    <span className="owl-figure" data-ready={ready || undefined} aria-hidden="true">
-      <img src="/owl/owl.webp" alt="" width={400} height={440} />
+    <span
+      className={peek ? 'owl-figure owl-peek' : 'owl-figure'}
+      data-ready={ready || undefined}
+      aria-hidden="true"
+    >
+      {peek ? (
+        <img src="/owl/head.webp" alt="" width={286} height={294} />
+      ) : (
+        <img src="/owl/owl.webp" alt="" width={400} height={440} />
+      )}
       <canvas ref={canvas} />
     </span>
   )
@@ -387,18 +395,15 @@ export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>;
         aria-expanded={open}
         aria-controls={open ? 'owl-chat' : undefined}
         onClick={toggle}
+        onPointerEnter={(e) => {
+          if (hidden && !open && !pending && e.pointerType === 'mouse') feel('Greet')
+        }}
       >
-        {hidden ? (
-          <>
-            <span className="owl-peek">
-              <img src="/owl/head.webp" alt="" width={230} height={283} />
-            </span>
-            <span className="owl-ask" aria-hidden="true">
-              ?
-            </span>
-          </>
-        ) : (
-          <Figure mood={mood} />
+        <Figure key={hidden ? 'peek' : 'owl'} mood={mood} peek={hidden} />
+        {hidden && (
+          <span className="owl-ask" aria-hidden="true">
+            ?
+          </span>
         )}
       </button>
     </div>
