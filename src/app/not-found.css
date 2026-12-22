@@ -28,10 +28,10 @@
   position: absolute;
   inset: auto 0 18% 0;
   text-align: center;
-  font-family: 'DM Sans Variable', sans-serif;
+  font-family: var(--display);
   font-weight: 760;
   font-size: clamp(110px, 17vw, 210px);
-  letter-spacing: -0.07em;
+  letter-spacing: -0.04em;
   line-height: 1;
   color: transparent;
   -webkit-text-stroke: 2px rgb(255 255 255 / 34%);
@@ -64,10 +64,8 @@
 }
 .sl-lost h1 {
   margin: 14px 0 0;
-  font-family: 'DM Sans Variable', sans-serif;
   font-weight: 640;
   font-size: clamp(40px, 5.6vw, 64px);
-  letter-spacing: -0.045em;
   line-height: 1.04;
   text-wrap: balance;
 }

@@ -55,12 +55,11 @@
 .flow h1 {
   font-size: clamp(36px, 3.4vw, 54px);
   font-weight: 640;
-  letter-spacing: -0.04em;
   line-height: 1.07;
 }
 .intro h1 {
   font-size: clamp(50px, 5.35vw, 88px);
-  letter-spacing: -0.052em;
+  letter-spacing: -0.025em;
   font-weight: 660;
 }
 .intro p,
@@ -113,7 +112,7 @@
   margin-bottom: clamp(69px, 11vh, 115px);
   container-type: inline-size;
   color: #171816;
-  font-family: 'DM Sans Variable', sans-serif;
+  font-family: var(--text);
 }
 .print {
   border-radius: 1.65cqw;
