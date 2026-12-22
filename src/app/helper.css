@@ -24,7 +24,9 @@
   position: relative;
   width: var(--owl);
   height: calc(var(--owl) * 1.1);
-  filter: drop-shadow(0 8px 12px rgb(5 6 20 / 45%));
+  /* The dark shadow lifts the owl off images. The faint light behind it shows on the
+     near-black page, where a dark shadow disappears. */
+  filter: drop-shadow(0 6px 9px rgb(3 4 14 / 75%)) drop-shadow(0 0 18px rgb(218 210 255 / 36%));
 }
 .owl-figure > * {
   position: absolute;
