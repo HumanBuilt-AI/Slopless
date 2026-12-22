@@ -92,13 +92,14 @@
   display: none;
 }
 /* Cream felt, like the owl's belly, so the chat stands apart from the dark pages behind it.
+   A little of the page shows through, softened so it never competes with the words.
    Everything inside uses these colors instead of the page's. */
 .owl-chat {
   color-scheme: light;
   --ink: #2c2130;
-  --muted: #5e5060;
+  --muted: #463a48;
   --thread: #574c86;
-  --tint: rgb(255 253 247 / 78%);
+  --tint: #fbf7ed;
   --hover: #fffdf7;
   --pearl: rgb(87 76 134 / 9%);
   --accent: var(--thread);
@@ -110,12 +111,20 @@
   max-height: min(560px, calc(100dvh - var(--owl) * 1.1 - 40px));
   border-radius: 24px;
   color: var(--ink);
-  background: #efe3cc
+  /* Lighter than the felt itself, because the dark pages behind it pull the color down. */
+  background: rgb(255 243 218 / 80%)
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .35' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .26 0 0 0 0 .2 0 0 0 .5 -.17'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23f)' opacity='.42'/%3E%3C/svg%3E");
+  backdrop-filter: blur(12px);
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 45%),
     0 24px 80px rgb(8 10 30 / 45%);
   overflow: hidden;
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .owl-chat {
+    background-color: #efe3cc;
+    backdrop-filter: none;
+  }
 }
 .owl-chat :focus-visible {
   outline-color: var(--thread);
@@ -124,7 +133,7 @@
   color: var(--muted);
 }
 .owl-chat [role='alert'] {
-  color: #9b2238;
+  color: #7d1529;
 }
 .owl-helper:has(.tucked) .owl-chat {
   max-height: min(560px, calc(100dvh - var(--peek) - 60px));
@@ -177,8 +186,8 @@
   flex-direction: column;
   gap: 14px;
   padding: 18px 20px;
-  /* Messages fade out before they reach the stitch. */
-  mask-image: linear-gradient(transparent, #000 16px);
+  /* Messages fade out before they reach the stitch or the question box. */
+  mask-image: linear-gradient(transparent 4px, #000 20px calc(100% - 16px), transparent);
   font-size: 14.5px;
   line-height: 1.5;
 }
