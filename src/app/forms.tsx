@@ -704,6 +704,105 @@ export function NewProject({ done }: { done: (name: string) => void }) {
   )
 }
 
+// A small spherical patch keeps each reference unique even in a sparse project.
+function BriefDome({
+  items,
+  selected,
+  toggle,
+}: {
+  items: Reference[]
+  selected: string[]
+  toggle: (id: string) => void
+}) {
+  const [offset, move] = useState(0)
+  const [angle, rotate] = useState([0, 0])
+  const drag = useRef<{ x: number; y: number; id: number } | null>(null)
+  const moved = useRef(false)
+  const page = items.slice(offset, offset + previewLimit)
+  const columns = page.length <= 4 ? 2 : 3
+  const clamp = (n: number) => Math.max(-24, Math.min(24, n))
+  return (
+    <section className="brief-dome" aria-label="Brief references">
+      <div
+        className="dome-window"
+        onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0) return
+          moved.current = false
+          drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+          ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+        }}
+        onPointerMove={(e) => {
+          const start = drag.current
+          if (!start || start.id !== e.pointerId) return
+          const dx = e.clientX - start.x,
+            dy = e.clientY - start.y
+          if (!moved.current && Math.hypot(dx, dy) < 5) return
+          moved.current = true
+          const scale = 90 / e.currentTarget.clientWidth
+          rotate(([x, y]) => [clamp(x + dx * scale), clamp(y + dy * scale)])
+          start.x = e.clientX
+          start.y = e.clientY
+        }}
+        onLostPointerCapture={() => {
+          drag.current = null
+        }}
+      >
+        {page.map((item, i) => {
+          const row = Math.floor(i / columns)
+          const count = Math.min(columns, page.length - row * columns)
+          const x = ((i % columns) - (count - 1) / 2) * (columns === 3 ? 36 : 42)
+          const y = page.length <= columns ? 0 : (row - 0.5) * 37
+          const position = selected.indexOf(item.id)
+          return (
+            <button
+              key={item.id}
+              type="button"
+              title={item.title}
+              aria-label={'Include ' + item.title}
+              aria-pressed={position >= 0}
+              disabled={position < 0 && selected.length >= selectionLimit}
+              onClick={(e) => {
+                if (!e.detail || !moved.current) toggle(item.id)
+              }}
+              onFocus={(e) => {
+                if (e.currentTarget.matches(':focus-visible')) rotate([0, 0])
+              }}
+              style={{
+                transform: `translate(-50%,-50%) translateZ(50cqw) rotateX(${angle[1]}deg) rotateY(${-angle[0] - x}deg) rotateX(${y}deg) translateZ(-88cqw)`,
+                width: page.length === 1 ? '95%' : columns === 2 ? '65%' : '53%',
+              }}
+            >
+              <Artwork item={item} />
+              {position >= 0 && <b>{position + 1}</b>}
+            </button>
+          )
+        })}
+      </div>
+      <div className="dome-caption">
+        <span>
+          {selected.length ? selected.length + ' selected' : 'Drag to explore · Tap to select'}
+        </span>
+        {(angle[0] !== 0 || angle[1] !== 0) && (
+          <button type="button" className="text-link" onClick={() => rotate([0, 0])}>
+            Recenter
+          </button>
+        )}
+      </div>
+      {items.length > previewLimit && (
+        <PreviewPages
+          gallery
+          offset={offset}
+          total={items.length}
+          move={(n) => {
+            move(n)
+            rotate([0, 0])
+          }}
+        />
+      )}
+    </section>
+  )
+}
+
 function ReferencePicker({
   items,
   selected,
@@ -810,10 +909,12 @@ function ReferencePicker({
 }
 
 function PreviewPages({
+  gallery,
   offset,
   total,
   move,
 }: {
+  gallery?: boolean
   offset: number
   total: number
   move: (offset: number) => void
@@ -823,6 +924,7 @@ function PreviewPages({
       <button
         className="btn"
         type="button"
+        aria-label={gallery ? 'Previous gallery page' : undefined}
         disabled={offset === 0}
         onClick={() => move(offset - previewLimit)}
       >
@@ -834,6 +936,7 @@ function PreviewPages({
       <button
         className="btn"
         type="button"
+        aria-label={gallery ? 'Next gallery page' : undefined}
         disabled={offset + previewLimit >= total}
         onClick={() => move(offset + previewLimit)}
       >
@@ -1070,76 +1173,93 @@ export function Brief({
       </div>
     )
   return (
-    <form
-      className="stack pad"
-      onSubmit={(e) => {
-        e.preventDefault()
-        if (task.trim()) generate()
-      }}
+    <div
+      className={items.some((item) => !excluded.includes(item.id)) ? 'brief-builder' : undefined}
     >
-      <label>
-        Project
-        <select
-          value={project}
-          onChange={(e) => {
-            choose(e.target.value)
-            choices([], [])
-          }}
-        >
-          <option value="">None · Direction only</option>
-          {library.projects.map((p) => (
-            <option key={p}>{p}</option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Direction
-        <select
-          value={override}
-          onChange={(e) => {
-            prefer(e.target.value)
-            choices([], [])
-          }}
-        >
-          <option value="">
-            {direction.name} · {origin}
-          </option>
-          {library.settings.directions.map((d) => (
-            <option key={d.id}>{d.name}</option>
-          ))}
-        </select>
-      </label>
-      <p className="helper">Changing direction here affects only this brief.</p>
-      <label>
-        What are you designing?
-        <textarea
-          rows={3}
-          required
-          value={task}
-          maxLength={1500}
-          placeholder="A portfolio homepage for an architecture studio"
-          onChange={(e) => change(e.target.value)}
-        />
-      </label>
-      {items.length > 0 && (
-        <ReferencePicker
-          key={JSON.stringify([project, override])}
-          items={items}
-          selected={selected}
-          excluded={excluded}
-          onChange={choices}
-        />
-      )}
-      {selected.length > 0 && (
-        <label className="opt">
-          <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />
-          Use only my selections
+      <form
+        className="stack pad"
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (task.trim()) generate()
+        }}
+      >
+        <label>
+          Project
+          <select
+            value={project}
+            onChange={(e) => {
+              choose(e.target.value)
+              choices([], [])
+            }}
+          >
+            <option value="">None · Direction only</option>
+            {library.projects.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
         </label>
+        <label>
+          Direction
+          <select
+            value={override}
+            onChange={(e) => {
+              prefer(e.target.value)
+              choices([], [])
+            }}
+          >
+            <option value="">
+              {direction.name} · {origin}
+            </option>
+            {library.settings.directions.map((d) => (
+              <option key={d.id}>{d.name}</option>
+            ))}
+          </select>
+        </label>
+        <p className="helper">Changing direction here affects only this brief.</p>
+        <label>
+          What are you designing?
+          <textarea
+            rows={3}
+            required
+            value={task}
+            maxLength={1500}
+            placeholder="A portfolio homepage for an architecture studio"
+            onChange={(e) => change(e.target.value)}
+          />
+        </label>
+        {items.length > 0 && (
+          <ReferencePicker
+            key={JSON.stringify([project, override])}
+            items={items}
+            selected={selected}
+            excluded={excluded}
+            onChange={choices}
+          />
+        )}
+        {selected.length > 0 && (
+          <label className="opt">
+            <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />
+            Use only my selections
+          </label>
+        )}
+        {problem && <p role="alert">{problem}</p>}
+        <SpecularButton type="submit" className="btn primary" disabled={!task.trim()}>
+          Generate brief <ArrowRight />
+        </SpecularButton>
+      </form>
+      {items.some((item) => !excluded.includes(item.id)) && (
+        <BriefDome
+          key={JSON.stringify([project, override, excluded])}
+          items={items.filter((item) => !excluded.includes(item.id))}
+          selected={selected}
+          toggle={(id) =>
+            choices(
+              selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id],
+              excluded,
+            )
+          }
+        />
       )}
-      {problem && <p role="alert">{problem}</p>}
-      <SpecularButton type="submit" className="btn primary" disabled={!task.trim()}>
-        Generate brief <ArrowRight />
-      </SpecularButton>
-    </form>
+    </div>
   )
 }
