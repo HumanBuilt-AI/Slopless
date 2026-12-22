@@ -38,7 +38,7 @@ body {
   letter-spacing: -0.012em;
   -webkit-font-smoothing: antialiased;
 }
-/* Paint the gradient and transparent waves behind the library and its sheets. */
+/* Paint the photo backdrop and transparent waves behind the library and its sheets. */
 body::before,
 .line-waves {
   position: fixed;
@@ -55,50 +55,64 @@ body::before,
     display: none;
   }
 }
-/* One second of the sampled 8⅓-second cycle spans the viewport.
-   Stops run in reverse because the ribbon moves from left to right. */
+/* Scott's photos, lightly blurred and darkened, crossfade behind the glass. Five
+   frames share a 50-second loop: each fades in, pans slowly for ten seconds, then
+   fades out under the next. */
 body::before {
   content: '';
-  background:
-    linear-gradient(to bottom, transparent, #05060966 15%, #050609db 32%, #050609fa 61%, #050609),
-    linear-gradient(
-      to right,
-      #2043a0 0%,
-      #20419a 7%,
-      #323f95 10%,
-      #553789 13%,
-      #77307f 16%,
-      #90335f 19%,
-      #976122 22%,
-      #a37712 28%,
-      #a4840e 31%,
-      #86860b 34%,
-      #558309 37%,
-      #357d19 40%,
-      #19762e 43%,
-      #0f7530 46%,
-      #016d39 52%,
-      #006553 55%,
-      #0b5c6e 58%,
-      #185289 61%,
-      #1a4a98 67%,
-      #2043a0 73%
-    );
-  background-size:
-    100% 100%,
-    833.333333% 100%;
-  background-repeat: no-repeat, repeat-x;
+  z-index: -2;
+  background: #050609;
 }
-@media (prefers-reduced-motion: no-preference) {
-  body::before {
-    animation: sky-drift 8.333333s linear infinite;
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.backdrop div {
+  position: absolute;
+  inset: -6%;
+  background: center / cover no-repeat;
+  filter: blur(14px) saturate(115%) brightness(0.5);
+  opacity: 0;
+  animation: photo-cycle 50s linear infinite;
+}
+.backdrop div:first-child {
+  opacity: 1;
+}
+/* Darken the edges and lower half so text and cards stay readable. */
+.backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(120% 90% at 55% 30%, transparent 35%, #050609b3 78%, #050609e6),
+    linear-gradient(to bottom, transparent 45%, #05060999);
+}
+@keyframes photo-cycle {
+  0% {
+    opacity: 0;
+    transform: scale(1.04) translate(0, 0);
+  }
+  4% {
+    opacity: 1;
+  }
+  20% {
+    opacity: 1;
+  }
+  24% {
+    opacity: 0;
+    transform: scale(1.12) translate(-1.5%, -1%);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12) translate(-1.5%, -1%);
   }
 }
-@keyframes sky-drift {
-  to {
-    background-position:
-      0 0,
-      -113.636364% 0;
+@media (prefers-reduced-motion: reduce) {
+  .backdrop div {
+    animation: none;
   }
 }
 button,
