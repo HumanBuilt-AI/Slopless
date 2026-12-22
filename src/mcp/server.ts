@@ -225,7 +225,15 @@ async function deliver(
 // New server per authenticated HTTP request, or one for the lifetime of a local stdio connection.
 export function createSloplessServer(store: Store, origin: string) {
   const server = new McpServer(
-    { name: 'slopless', version: '0.3.0' },
+    {
+      name: 'slopless',
+      title: 'Slopless',
+      version: '0.3.1',
+      websiteUrl: 'https://slopless.humanbuiltai.work',
+      icons: [{ src: 'https://slopless.humanbuiltai.work/icon.svg', mimeType: 'image/svg+xml' }],
+      description:
+        'Slopless by HumanBuilt AI turns your saved design references and preferences into a design brief and helps you review the result against your creative direction.',
+    },
     {
       instructions:
         'This server reads the ' +
