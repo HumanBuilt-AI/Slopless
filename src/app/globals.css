@@ -1927,3 +1927,133 @@ dialog:has(.brief-builder) {
     height: 70cqw;
   }
 }
+
+.agents {
+  gap: 22px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.agents h3 {
+  font-size: 18px;
+  letter-spacing: -0.03em;
+  margin-bottom: 10px;
+}
+.agent-list,
+.agent-command,
+.agent-options {
+  background: var(--pearl);
+  border-radius: 14px;
+}
+.agent-list > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 15px;
+}
+.agent-list > div + div {
+  border-top: 1px solid var(--line);
+}
+.agent-list strong {
+  margin-right: auto;
+  font-size: 16px;
+}
+.agent-list span {
+  color: #94efbf;
+  font-size: 13px;
+}
+.agent-list button {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: 44px;
+  height: 40px;
+  flex: none;
+}
+.agent-list button::before {
+  content: '';
+  background: #20b777;
+  width: 44px;
+  height: 26px;
+  border-radius: 20px;
+}
+.agent-list button::after {
+  content: '';
+  position: absolute;
+  right: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 1px 4px #1235;
+}
+.agent-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 4px;
+  margin-bottom: 16px;
+}
+.agent-options button {
+  transition: none;
+  border-radius: 10px;
+  min-height: 40px;
+  font-weight: 600;
+  font-size: clamp(12px, 3.3vw, 14px);
+}
+.agent-options button:hover {
+  background: var(--tint);
+}
+.agent-options button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--on-accent);
+}
+.agents ol {
+  list-style: decimal;
+  padding-left: 20px;
+}
+.agents li {
+  padding-left: 4px;
+}
+.agents li::marker {
+  font-weight: 700;
+}
+.agent-command {
+  margin: 10px 0 14px -24px;
+  padding: 13px;
+  display: grid;
+  gap: 8px;
+}
+.agent-command code {
+  background: none;
+  padding: 0;
+  min-width: 0;
+}
+.agents .btn {
+  justify-self: end;
+  font-size: 13px;
+  min-height: 34px;
+  height: auto;
+  padding: 6px 12px;
+}
+.agents details {
+  border-top: 1px solid var(--line);
+}
+.agents summary {
+  padding: 13px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.agents details > :is(code, blockquote) {
+  display: block;
+  background: var(--pearl);
+  border-radius: 12px;
+  padding: 12px;
+  margin: 10px 0;
+}
+.agents details .btn {
+  margin-bottom: 12px;
+}
+.agents .helper {
+  margin-top: -12px;
+  font-size: 13px;
+  color: var(--muted);
+}

@@ -435,7 +435,51 @@ test('Claude Desktop setup copies the hosted URL and offers a chat test without 
   await button('Claude Code').click()
   await expect(button('Copy command')).toBeVisible()
   await button('Connect MCP').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Claude Code' }).click()
+  await page.getByText('Using Claude Desktop?').click()
   await expect(
     page.getByRole('dialog').getByRole('link', { name: /Claude Connectors/ }),
   ).toHaveAttribute('href', 'https://claude.ai/customize/connectors')
+})
+
+test('MCP agent setup and revocation', async ({ page }, info) => {
+  await setup(page)
+  let connected = true
+  await page.route('**/user/oauth/grants**', (route) => {
+    if (route.request().method() === 'DELETE') {
+      expect(route.request().url()).toContain('client_id=codex')
+      connected = false
+      return route.fulfill({ status: 204 })
+    }
+    return route.fulfill({ json: connected ? [{ client: { id: 'codex', name: 'Codex' } }] : [] })
+  })
+  await page.getByText('Continue with Google').click()
+  await page.getByText('Skip to library').click()
+  await page.getByRole('button', { name: 'Connect MCP' }).click()
+  const dialog = page.getByRole('dialog')
+  const toggle = dialog.getByRole('switch', { name: 'Disconnect Codex' })
+  await expect(toggle).toBeChecked()
+  await expect(dialog).toContainText('codex mcp login slopless_cloud')
+  await page.screenshot({ path: info.outputPath('desktop.png') })
+  await page.setViewportSize({ width: 375, height: 812 })
+  for (const [name, command] of [
+    ['Claude Code', 'claude mcp add --transport http'],
+    ['Antigravity', 'agy mcp add --type http'],
+  ]) {
+    await dialog.getByRole('button', { name, exact: true }).click()
+    await expect(dialog).toContainText(command)
+    expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy()
+  }
+  await expect(dialog.getByRole('button', { name: 'Antigravity', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.screenshot({ path: info.outputPath('phone.png') })
+  page.once('dialog', (d) => d.dismiss())
+  await toggle.click()
+  await expect(toggle).toBeChecked()
+  page.once('dialog', (d) => d.accept())
+  await toggle.click()
+  await expect(dialog).toContainText('No agents connected')
+  expect(connected).toBe(false)
 })

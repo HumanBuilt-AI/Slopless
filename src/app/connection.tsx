@@ -68,146 +68,242 @@ export function Connection({
   setActive: (b: boolean) => void
   defaultName: string
 }) {
-  const [key, token] = useState(''),
-    [grants, list] = useState<OAuthGrant[]>([]),
-    [problem, setProblem] = useState('')
+  const [key, token] = useState('')
   const { pending, error, run } = useAction()
   const endpoint = mcpEndpoint(window.location.origin, Boolean(cloud))
-  const serverName = cloud ? 'slopless_cloud' : 'slopless_http'
   const command =
-    'codex mcp add ' +
-    serverName +
-    ' --url ' +
-    endpoint +
-    (cloud ? '\ncodex mcp login ' + serverName : ' --bearer-token-env-var SLOPLESS_TOKEN')
+    'codex mcp add slopless_http --url ' + endpoint + ' --bearer-token-env-var SLOPLESS_TOKEN'
   const prompt =
     'Use Slopless to call get_design_brief for a design festival homepage. Tell me which direction and references you received, and what you would borrow from each. Leave the files unchanged.'
-  useEffect(() => {
-    if (cloud)
-      cloud.auth.oauth
-        .listGrants()
-        .then(({ data, error }) => (error ? setProblem(error.message) : list(data)))
-  }, [])
+  if (cloud) return <AgentSetup endpoint={endpoint} defaultName={defaultName} prompt={prompt} />
 
   const webSetup = (
     <div className="stack">
       <label>
         Streamable HTTP endpoint<code>{endpoint}</code>
       </label>
-      {!cloud && (
+
+      {key ? (
         <>
-          {key ? (
-            <>
-              <p className="helper">
-                Save this token now. Set SLOPLESS_TOKEN in the environment where you start Codex.
-                Closing this window hides the token.
-              </p>
-              <code>{key}</code>
-              <CopyButton value={key} label="Copy token" />
-            </>
-          ) : (
-            <p>
-              {active
-                ? 'A local HTTP token is active. Revoking it leaves your project connection in place.'
-                : 'Keep the web app running. Other local clients can connect with a token.'}
-            </p>
-          )}
-          <button
-            className="btn"
-            disabled={pending}
-            onClick={() =>
-              run(async () => {
-                const response = await api({ action: 'key', mode: active ? 'revoke' : 'create' })
-                token(response.key || '')
-                setActive(Boolean(response.key))
-              })
-            }
-          >
-            {active ? 'Revoke local token' : 'Create local token'}
-          </button>
+          <p className="helper">
+            Save this token now. Set SLOPLESS_TOKEN in the environment where you start Codex.
+            Closing this window hides the token.
+          </p>
+          <code>{key}</code>
+          <CopyButton value={key} label="Copy token" />
         </>
+      ) : (
+        <p>
+          {active
+            ? 'A local HTTP token is active. Revoking it leaves your project connection in place.'
+            : 'Keep the web app running. Other local clients can connect with a token.'}
+        </p>
       )}
+      <button
+        className="btn"
+        disabled={pending}
+        onClick={() =>
+          run(async () => {
+            const response = await api({ action: 'key', mode: active ? 'revoke' : 'create' })
+            token(response.key || '')
+            setActive(Boolean(response.key))
+          })
+        }
+      >
+        {active ? 'Revoke local token' : 'Create local token'}
+      </button>
       <label>
         Codex CLI<code>{command}</code>
       </label>
       <CopyButton value={command} label="Copy setup command" />
-      {cloud && (
-        <>
-          <label>
-            Google Antigravity CLI<code>{antigravityCommand(endpoint)}</code>
-          </label>
-          <CopyButton value={antigravityCommand(endpoint)} label="Copy Antigravity command" />
-          <p>
-            Run this in Terminal with the Antigravity CLI installed. Open Antigravity and sign in to
-            Slopless when prompted. Run <code>agy mcp list</code> to check the connection.
-          </p>
-        </>
-      )}
+      {error && <p role="alert">{error}</p>}
     </div>
   )
   return (
     <div className="stack pad connection">
-      {cloud && <ClaudeDesktop endpoint={endpoint} />}
-      {cloud ? (
-        <details>
-          <summary>Codex, Google Antigravity and other MCP clients</summary>
-          {webSetup}
-        </details>
-      ) : (
-        <section>
-          <h3>
-            <small>01</small>Connect once
-          </h3>
-          <p>
-            Run this in the Slopless folder. Codex starts the server for this project whenever you
-            open a new chat.
-          </p>
-          <div className="line">
-            <code>npm run mcp:connect</code>
-            <CopyButton value="npm run mcp:connect" label="Copy command" />
-          </div>
-        </section>
-      )}
       <section>
         <h3>
-          {!cloud && <small>02</small>}
-          {cloud ? 'Test your connection' : 'Test in Codex'}
+          <small>01</small>Connect once
         </h3>
         <p>
-          Open a new chat{!cloud && ' in this project'} and paste the prompt below. Look for{' '}
+          Run this in the Slopless folder. Codex starts the server for this project whenever you
+          open a new chat.
+        </p>
+        <div className="line">
+          <code>npm run mcp:connect</code>
+          <CopyButton value="npm run mcp:connect" label="Copy command" />
+        </div>
+      </section>
+      <section>
+        <h3>
+          <small>02</small>Test in Codex
+        </h3>
+        <p>
+          Open a new chat in this project and paste the prompt below. Look for{' '}
           <strong>{defaultName}</strong>, your default direction, in the response.
         </p>
         <blockquote>{prompt}</blockquote>
         <CopyButton value={prompt} label="Copy test prompt" />
       </section>
-      {grants.map((g) => (
-        <div className="line" key={g.client.id}>
-          {g.client.name}
-          <button
-            className="btn"
-            onClick={() =>
-              run(async () => {
-                const { error } = await cloud!.auth.oauth.revokeGrant({ clientId: g.client.id })
-                if (error) throw error
-                list(grants.filter((a) => a.client.id !== g.client.id))
-              })
-            }
-          >
-            Disconnect
-          </button>
-        </div>
-      ))}
-      {(problem || error) && <p role="alert">{problem || error}</p>}
       <p className="helper">
         Connected clients can read directions, notes and screenshots across your library. You
         confirm each upload in Slopless.
       </p>
-      {!cloud && (
+      <details>
+        <summary>Connect another client over HTTP{active ? ' · Token active' : ''}</summary>
+        {webSetup}
+      </details>
+    </div>
+  )
+}
+
+function AgentSetup({
+  endpoint,
+  defaultName,
+  prompt,
+}: {
+  endpoint: string
+  defaultName: string
+  prompt: string
+}) {
+  const [grants, list] = useState<OAuthGrant[]>()
+  const [problem, setProblem] = useState('')
+  const [agent, select] = useState(0)
+  const { pending, error, run } = useAction()
+  const agents = [
+    {
+      name: 'Codex',
+      command:
+        'codex mcp add slopless_cloud --url ' + endpoint + '\ncodex mcp login slopless_cloud',
+      auth: 'Sign in to Slopless in your browser and allow access. Start a new Codex chat.',
+    },
+    {
+      name: 'Claude Code',
+      command: 'claude mcp add --transport http --scope user slopless_cloud ' + endpoint,
+      auth: 'Open Claude Code and type /mcp. Choose slopless_cloud, select Authenticate and allow access in your browser.',
+    },
+    {
+      name: 'Antigravity',
+      command: antigravityCommand(endpoint),
+      auth: 'Open Antigravity CLI and type /mcp. Choose slopless_cloud, select Authenticate and allow access in your browser.',
+    },
+  ]
+  const current = agents[agent]
+  useEffect(() => {
+    let version = 0
+    async function refresh() {
+      const request = ++version
+      try {
+        const { data, error } = await cloud!.auth.oauth.listGrants()
+        if (error) throw error
+        if (request === version) {
+          list(data)
+          setProblem('')
+        }
+      } catch (e) {
+        if (request === version) setProblem(message(e))
+      }
+    }
+    if (!pending) {
+      void refresh()
+      window.addEventListener('focus', refresh)
+    }
+    return () => {
+      version++
+      window.removeEventListener('focus', refresh)
+    }
+  }, [pending])
+  return (
+    <div className="pad stack agents">
+      <section>
+        <h3>Connected agents</h3>
+        {problem ? (
+          <p role="alert">{problem}</p>
+        ) : !grants ? (
+          <p>Checking access…</p>
+        ) : !grants.length ? (
+          <p>No agents connected yet. Choose one below to get started.</p>
+        ) : (
+          <div className="agent-list">
+            {grants.map(({ client }) => (
+              <div key={client.id}>
+                <strong>{client.name}</strong>
+                <span>Authorized</span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label={'Disconnect ' + client.name}
+                  disabled={pending}
+                  onClick={() => {
+                    if (
+                      !window.confirm(
+                        'Disconnect ' +
+                          client.name +
+                          '? You’ll need to sign in again to reconnect.',
+                      )
+                    )
+                      return
+                    run(async () => {
+                      const { error } = await cloud!.auth.oauth.revokeGrant({ clientId: client.id })
+                      if (error) throw error
+                      list((previous) => previous?.filter((g) => g.client.id !== client.id))
+                    })
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+        {error && <p role="alert">{error}</p>}
+      </section>
+      <section>
+        <h3>Set up an agent</h3>
+        <div className="agent-options" role="group" aria-label="Installation instructions">
+          {agents.map(({ name }, index) => (
+            <button key={name} aria-pressed={agent === index} onClick={() => select(index)}>
+              {name}
+            </button>
+          ))}
+        </div>
+        <ol key={current.name}>
+          <li>
+            Run in Terminal with the {current.name} CLI installed.
+            <div className="agent-command">
+              <code>{current.command}</code>
+              <CopyButton value={current.command} label="Copy command" />
+            </div>
+          </li>
+          <li>{current.auth}</li>
+        </ol>
+        {current.name === 'Claude Code' && (
+          <details>
+            <summary>Using Claude Desktop?</summary>
+            <ClaudeDesktop endpoint={endpoint} />
+          </details>
+        )}
+      </section>
+      <div>
         <details>
-          <summary>Connect another client over HTTP{active ? ' · Token active' : ''}</summary>
-          {webSetup}
+          <summary>Test in {current.name}</summary>
+          <p>
+            Paste this in a new chat. Look for your default direction,{' '}
+            <strong>{defaultName}</strong>, in the response.
+          </p>
+          <blockquote>{prompt}</blockquote>
+          <CopyButton value={prompt} label="Copy test prompt" />
         </details>
-      )}
+        <details>
+          <summary>Manual setup</summary>
+          <p>Use this Streamable HTTP endpoint in your MCP client and sign in to Slopless.</p>
+          <code>{endpoint}</code>
+          <CopyButton value={endpoint} label="Copy URL" />
+        </details>
+      </div>
+      <p className="helper">
+        Authorized agents can read directions, Gut Check reactions, notes and screenshots across
+        projects. You approve each upload in Slopless.
+      </p>
     </div>
   )
 }
