@@ -71,7 +71,7 @@ export function Connection({
     [grants, list] = useState<OAuthGrant[]>([]),
     [problem, setProblem] = useState('')
   const { pending, error, run } = useAction()
-  const endpoint = mcpEndpoint(window.location.origin)
+  const endpoint = mcpEndpoint(window.location.origin, Boolean(cloud))
   const serverName = cloud ? 'slopless_cloud' : 'slopless_http'
   const command =
     'codex mcp add ' +

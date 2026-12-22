@@ -49,7 +49,7 @@ export async function connect(root, args) {
   const print = args.includes('--print')
   const options = args.filter((arg) => arg !== '--print')
   if (options.length && (options.length !== 2 || options[0] !== '--hosted'))
-    throw Error('Usage: npm run mcp:connect -- [--hosted https://your-site.example] [--print]')
+    throw Error('Usage: npm run mcp:connect -- [--hosted https://slopless.humanbuiltai.work/mcp] [--print]')
   const origin = options.length ? httpsURL(options[1], ['/', '/mcp']).origin : null
   const local = [
     '[mcp_servers.slopless]',

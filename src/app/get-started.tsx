@@ -114,7 +114,7 @@ export function GetStarted({
   const agents = ['Claude Code', 'Codex']
   if (cloud) agents.push('Google Antigravity')
   const claude = agent === 'Claude Code'
-  const url = mcpEndpoint(window.location.origin)
+  const url = mcpEndpoint(window.location.origin, Boolean(cloud))
   const name = cloud ? 'slopless_cloud' : 'slopless'
   const command = antigravity
     ? antigravityCommand(url)

@@ -1,7 +1,5 @@
-export function mcpEndpoint(origin: string) {
-  return origin === 'https://slopless-lake.vercel.app'
-    ? 'https://slopless.humanbuiltai.work/mcp'
-    : origin + '/mcp'
+export function mcpEndpoint(origin: string, hosted: boolean) {
+  return hosted ? 'https://slopless.humanbuiltai.work/mcp' : origin + '/mcp'
 }
 
 export function antigravityCommand(endpoint: string) {
