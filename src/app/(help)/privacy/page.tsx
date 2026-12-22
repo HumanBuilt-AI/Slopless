@@ -85,11 +85,10 @@ export default function Privacy() {
       </p>
       <h2>Contact HumanBuilt AI</h2>
       <p>
-        To request access, correction or deletion, <a href="/">sign in</a> and open{' '}
-        <strong>Account settings → Feedback</strong>. Select General feedback and describe the
-        request. If you cannot sign in,{' '}
-        <a href="https://humanbuiltai.work/#contact">contact HumanBuilt AI directly</a>. See{' '}
-        <a href="/support">support</a> for help. Never include passwords, tokens or private links.
+        For questions about your data or to request access, correction or deletion, email{' '}
+        <a href="mailto:slopless@humanbuiltai.work">slopless@humanbuiltai.work</a> or use{' '}
+        <strong>Account settings → Feedback</strong> in Slopless. See <a href="/support">support</a>{' '}
+        for help. Never include passwords, tokens or private links.
       </p>
     </>
   )

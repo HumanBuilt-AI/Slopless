@@ -16,6 +16,11 @@ for (const width of [320, 390, 1440]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       )
+      if (path !== 'docs') {
+        await expect(
+          page.getByRole('link', { name: 'slopless@humanbuiltai.work' }),
+        ).toHaveAttribute('href', 'mailto:slopless@humanbuiltai.work')
+      }
       if (path === 'docs') {
         await expect(page.locator('dt')).toHaveCount(5)
         const copy = page.getByRole('button', { name: 'Copy URL' })

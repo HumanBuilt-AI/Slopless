@@ -7,14 +7,14 @@ export default function Support() {
     <>
       <h1>Slopless support</h1>
       <p>
-        For help with your account or a privacy request, <a href="/">sign in to Slopless</a>, open{' '}
-        <strong>Account settings → Feedback</strong> and select General feedback. Your message goes
-        to HumanBuilt AI with your account ID.
+        Email <a href="mailto:slopless@humanbuiltai.work">slopless@humanbuiltai.work</a> for help
+        with sign-in, account access, privacy or security. Describe the problem without including
+        passwords, private files or upload links.
       </p>
       <p>
-        If you can’t sign in or need to report a security issue, use the{' '}
-        <a href="https://humanbuiltai.work/#contact">HumanBuilt AI contact page</a>. Mention
-        Slopless and describe the problem without attaching private data.
+        If you’re signed in, you can also send a message through{' '}
+        <strong>Account settings → Feedback</strong>. Your message goes to HumanBuilt AI with your
+        account ID.
       </p>
       <p>
         For a public bug report,{' '}
