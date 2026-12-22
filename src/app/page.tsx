@@ -36,6 +36,7 @@ import {
 import { purposeLines, type Reference } from '@/lib/model'
 import { DirectionFlow, Directions, ProjectDirection } from './directions'
 import { ProjectFolders } from './project-folders'
+import { GlassSurface } from './GlassSurface'
 import { GutCheck } from './gut-check'
 import { GetStarted, SetupReminder, SidebarReplay, useSetupReplay } from './get-started'
 import { setupProgress } from '@/lib/setup'
@@ -562,7 +563,7 @@ function Workspace({ user }: { user: string }) {
           Drop a screenshot to add it
         </div>
       )}
-      <aside id="library-sidebar" data-setup={reminder || undefined}>
+      <GlassSurface as="aside" depth={42} id="library-sidebar" data-setup={reminder || undefined}>
         <div className="rail-top">
           <Brand home={() => begin(true)} />
           <button
@@ -578,7 +579,7 @@ function Workspace({ user }: { user: string }) {
           </button>
         </div>
         {navigation}
-      </aside>
+      </GlassSurface>
       <div className="mobile">
         <Brand home={() => begin(true)} />
         <button className="icon" aria-label="Open navigation" onClick={() => open('menu')}>
@@ -766,6 +767,7 @@ function Workspace({ user }: { user: string }) {
                 </select>
               </label>
               <div className="toggle" role="group" aria-label="Reference layout">
+                <GlassSurface className="layout-lens" depth={14} aria-hidden="true" />
                 <button
                   className="icon"
                   title="Grid view"

@@ -382,17 +382,23 @@
   color: var(--ink);
   border-radius: 46px;
   box-shadow:
-    var(--edge),
-    0 4px 24px #11133638;
+    var(--glass-edge),
+    0 6px 24px #0b0f3959;
   z-index: 1;
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  @media (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-    .pick-bar {
-      background: rgb(30 33 70 / 82%);
-      -webkit-backdrop-filter: blur(14px);
-      backdrop-filter: blur(14px);
-    }
+  .pick-bar {
+    background: linear-gradient(160deg, #ebf4ff1c, transparent 44%), rgb(21 24 62 / 67%);
+    -webkit-backdrop-filter: blur(10px) saturate(145%);
+    backdrop-filter: blur(6px) var(--refraction, blur(8px)) saturate(145%);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active), (prefers-contrast: more) {
+  .pick-bar {
+    background: #292e58;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
   }
 }
 .selection-count {

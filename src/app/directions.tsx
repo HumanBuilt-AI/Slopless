@@ -25,6 +25,7 @@ import { purposeLines, same, type Reference } from '@/lib/model'
 import { gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
 import { Editor, NewProject } from './forms'
+import { GlassSurface } from './GlassSurface'
 import { ActionButton, Artwork, Brand, CopyButton, Modal, useAction } from './shared'
 import { api, mcpLibrary, type State } from './client'
 
@@ -513,7 +514,7 @@ export function DirectionFlow({
           </div>
         )}
         {isChoosing && (
-          <div className="pick-bar">
+          <GlassSurface className="pick-bar" depth={34}>
             <div className="selection-count" aria-live="polite">
               <span>{picks.length} selected</span>
               {picks.length === 0 && <small>Images are optional</small>}
@@ -542,7 +543,7 @@ export function DirectionFlow({
               {picks.length ? 'Continue' : 'Start with words'}
               <ArrowRight />
             </ActionButton>
-          </div>
+          </GlassSurface>
         )}
         {step === 'refine' && (
           <div className="refine-page">

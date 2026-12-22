@@ -40,14 +40,18 @@ test('glass actions and layout controls respect accessibility settings', async (
   await expect.poll(moving).toBe(false)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const segment = page.getByRole('group', { name: 'Reference layout' })
-  expect(await segment.evaluate((el) => getComputedStyle(el, '::before').transitionDuration)).toBe(
-    '0s',
-  )
+  const lens = segment.locator('.layout-lens')
+  await expect(lens).toHaveCSS('transition-duration', '0s')
+  await expect(lens).toHaveCSS('backdrop-filter', /url\(/)
+  await expect(page.locator('#library-sidebar')).toHaveCSS('backdrop-filter', /url\(/)
+  expect(await lens.boundingBox()).toEqual(await list.boundingBox())
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const session = await page.context().newCDPSession(page)
   await session.send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
   })
+  await expect(lens).toHaveCSS('backdrop-filter', 'none')
+  await expect(page.locator('#library-sidebar')).toHaveCSS('backdrop-filter', 'none')
   expect(
     await add.evaluate((el) => {
       const style = getComputedStyle(el)
@@ -57,6 +61,19 @@ test('glass actions and layout controls respect accessibility settings', async (
   await add.hover()
   await expect(add).toHaveCSS('background-color', 'rgb(255, 255, 255)')
   expect(await edge()).toBe('none')
+
+  await page.getByRole('navigation').getByText('Directions').click()
+  await page.getByRole('button', { name: 'New direction' }).click()
+  const bar = page.locator('.pick-bar')
+  await expect(bar).toHaveCSS('backdrop-filter', 'none')
+  await session.send('Emulation.setEmulatedMedia', { features: [] })
+  await expect(bar).toHaveCSS('backdrop-filter', /url\(/)
+  await page.getByRole('button', { name: 'Select Forma Studio' }).click()
+  await expect(bar).toContainText('1 selected')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expect(bar).toBeInViewport({ ratio: 1 })
+  await bar.getByRole('button', { name: 'Deselect Forma Studio' }).click()
+  await expect(bar).toContainText('0 selected')
 })
 
 test('All references groups artwork by project and keeps search and stars at image level', async ({
