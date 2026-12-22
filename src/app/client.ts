@@ -15,12 +15,17 @@ export type State = Library & {
   vision: boolean
   keyActive: boolean
 }
-export async function request(query = '', body?: unknown) {
-  const headers = new Headers({ 'X-Slopless': '1' })
+export async function authHeaders(init?: HeadersInit) {
+  const headers = new Headers(init)
+  headers.set('X-Slopless', '1')
   if (cloud) {
     const { data } = await cloud.auth.getSession()
     if (data.session) headers.set('Authorization', 'Bearer ' + data.session.access_token)
   }
+  return headers
+}
+export async function request(query = '', body?: unknown) {
+  const headers = await authHeaders()
   if (body && !(body instanceof FormData)) headers.set('Content-Type', 'application/json')
   const res = await fetch('/api/library' + query, {
     cache: query.startsWith('?preview=') ? 'default' : 'no-store',

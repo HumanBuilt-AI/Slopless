@@ -1,0 +1,263 @@
+.owl-helper {
+  --owl: 148px;
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 3;
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  /* Only the owl and the open chat take clicks, not the space around them. */
+  pointer-events: none;
+}
+.owl-helper > * {
+  pointer-events: auto;
+}
+.owl-launcher {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 40px;
+}
+.owl-figure {
+  display: block;
+  position: relative;
+  width: var(--owl);
+  height: calc(var(--owl) * 1.1);
+  filter: drop-shadow(0 8px 12px rgb(5 6 20 / 45%));
+}
+.owl-figure > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.owl-figure canvas,
+.owl-figure[data-ready] img {
+  opacity: 0;
+}
+.owl-figure[data-ready] canvas {
+  opacity: 1;
+}
+.owl-launcher.tucked {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: rgb(36 38 70 / 88%);
+  backdrop-filter: var(--frost);
+  box-shadow:
+    var(--edge),
+    0 6px 20px rgb(8 10 30 / 40%);
+}
+.owl-chat {
+  display: flex;
+  flex-direction: column;
+  width: min(384px, calc(100vw - 24px));
+  max-height: min(560px, calc(100dvh - var(--owl) * 1.1 - 40px));
+  border-radius: 24px;
+  background: rgb(30 32 60 / 94%);
+  backdrop-filter: var(--frost);
+  box-shadow:
+    var(--edge),
+    0 24px 80px rgb(8 10 30 / 45%);
+  overflow: hidden;
+}
+.owl-helper:has(.tucked) .owl-chat {
+  max-height: min(560px, calc(100dvh - 100px));
+}
+.owl-chat header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 10px 10px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.owl-chat h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 16px;
+}
+.owl-chat .icon:hover:not(:disabled) {
+  background: var(--hover);
+}
+.owl-log {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 20px;
+  font-size: 14.5px;
+  line-height: 1.5;
+}
+.owl-log p,
+.owl-log ol,
+.owl-log ul {
+  margin: 0;
+}
+.owl-says {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  overflow-wrap: anywhere;
+}
+.owl-says ol,
+.owl-says ul {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+}
+.owl-says ol {
+  list-style: decimal;
+}
+.owl-says ul {
+  list-style: disc;
+}
+.owl-says a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.owl-says :is(p, li) code {
+  padding: 2px 5px;
+  border-radius: 6px;
+}
+.helper-command {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--pearl);
+}
+.helper-command code {
+  justify-self: stretch;
+  padding: 0;
+  background: none;
+}
+.helper-command .btn {
+  height: auto;
+  min-height: 32px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+.you-say {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 9px 14px;
+  border-radius: 18px 18px 5px;
+  background: var(--hover);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.owl-starters {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.owl-starters button {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--tint);
+  box-shadow: var(--edge);
+  text-align: left;
+}
+.owl-starters button:hover {
+  background: var(--hover);
+}
+.owl-thinking {
+  color: var(--muted);
+}
+.owl-chat form {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin: 0 12px;
+  padding: 6px 6px 6px 16px;
+  border-radius: 22px;
+  background: var(--tint);
+}
+.owl-chat form:focus-within {
+  outline: 3px solid #9edaff;
+  outline-offset: 1px;
+}
+.owl-chat textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  max-height: 120px;
+  padding: 7px 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  background: none;
+  box-shadow: none;
+  /* iOS zooms the page when a focused field is smaller than this. */
+  font-size: 16px;
+  line-height: 1.4;
+  field-sizing: content;
+}
+.owl-chat form .icon {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.owl-chat form .icon:disabled {
+  background: transparent;
+  color: inherit;
+}
+.owl-note {
+  margin: 0;
+  padding: 8px 20px 13px;
+  font-size: 12px;
+  color: var(--muted);
+}
+/* Keep the last row of the library clear of the owl. */
+.shell:has(.owl-launcher:not(.tucked)) main {
+  padding-bottom: 190px;
+}
+@media (max-width: 640px) {
+  .owl-helper {
+    --owl: 104px;
+    right: 12px;
+  }
+}
+@media (max-height: 560px) {
+  .owl-helper {
+    --owl: 72px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .owl-figure > * {
+    transition: opacity 0.4s;
+  }
+  .owl-chat {
+    animation: owl-chat-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    transform-origin: calc(100% - 60px) 100%;
+  }
+  .owl-thinking i {
+    animation: owl-dot 1.2s infinite;
+  }
+  .owl-thinking i:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .owl-thinking i:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+@keyframes owl-chat-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+@keyframes owl-dot {
+  50% {
+    opacity: 0.2;
+  }
+}

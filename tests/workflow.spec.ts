@@ -152,8 +152,11 @@ test('portrait references keep their framing and align with adjacent previews', 
       json: { ...library, references, settings: { ...initialSettings(), revision: 1 } },
     }),
   )
+  // The click leaves the pointer over a card, which lifts on hover. Measure the cards at rest.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await page.getByRole('button', { name: 'Open Studio site folder' }).click()
+  await page.mouse.move(0, 0)
   const thumbs = page.locator('.library-grid .thumb')
   await expect(thumbs).toHaveCount(3)
   for (const width of [390, 1440]) {

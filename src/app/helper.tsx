@@ -1,0 +1,395 @@
+'use client'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowUp, EyeOff, MessageCircleQuestion, RotateCcw, Square, X } from 'lucide-react'
+import {
+  historyLimit,
+  messageLimit,
+  type HelperMessage,
+  type HelperRequest,
+} from '@/lib/helper-chat'
+import { authHeaders, message } from './client'
+import { CopyButton } from './shared'
+import type { Mood, Owl } from './owl-scene'
+import './helper.css'
+
+const hiddenKey = 'slopless-owl-hidden'
+const starters: Record<string, string[]> = {
+  directions: [
+    'What is a Direction?',
+    'What is Design memory for?',
+    'How do I get better designs?',
+  ],
+  discover: ['How does Discover work?', 'What makes a good reference?', 'What is Gut Check?'],
+  rules: ['What are design rules?', 'Why is my review incomplete?', 'How do I write a good brief?'],
+}
+const fallbackStarters = [
+  'Where should I start?',
+  'What is an MCP server?',
+  'How do I connect Claude Code?',
+]
+
+const links = /^(\/(docs|support|privacy)|https:\/\/modelcontextprotocol\.io(\/[\w./-]*)?)$/
+function inline(text: string): ReactNode[] {
+  return text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\([^)\s]+\))/g).map((part, i) => {
+    if (/^`.+`$/.test(part)) return <code key={i}>{part.slice(1, -1)}</code>
+    if (/^\*\*.+\*\*$/.test(part)) return <strong key={i}>{part.slice(2, -2)}</strong>
+    const link = part.match(/^\[(.+)\]\((.+)\)$/)
+    if (!link) return <Fragment key={i}>{part}</Fragment>
+    return links.test(link[2]) ? (
+      <a key={i} href={link[2]} target="_blank" rel="noopener noreferrer">
+        {link[1]}
+      </a>
+    ) : (
+      <Fragment key={i}>{link[1]}</Fragment>
+    )
+  })
+}
+
+/** Renders the few marks the owl uses. Everything else stays plain text. */
+export function Answer({ text }: { text: string }) {
+  const blocks: ReactNode[] = []
+  text.split(/^```.*$/m).forEach((part, i) => {
+    if (i % 2) {
+      const command = part.trim()
+      if (command)
+        blocks.push(
+          <div className="helper-command" key={'c' + i}>
+            <code>{command}</code>
+            <CopyButton value={command} label="Copy command" />
+          </div>,
+        )
+      return
+    }
+    let items: { ordered: boolean; rows: string[] } | null = null
+    let lines: string[] = []
+    const flush = () => {
+      const key = i + '-' + blocks.length
+      if (lines.length) blocks.push(<p key={key}>{inline(lines.join(' '))}</p>)
+      if (items) {
+        const rows = items.rows.map((row, n) => <li key={n}>{inline(row)}</li>)
+        blocks.push(items.ordered ? <ol key={key}>{rows}</ol> : <ul key={key}>{rows}</ul>)
+      }
+      lines = []
+      items = null
+    }
+    for (const raw of part.split('\n')) {
+      const line = raw.trim()
+      const item = line.match(/^(?:([-*•])|\d+[.)])\s+(.*)$/)
+      if (item) {
+        const ordered = !item[1]
+        if (!items || items.ordered !== ordered) {
+          flush()
+          items = { ordered, rows: [] }
+        }
+        items.rows.push(item[2])
+      } else if (!line) {
+        // Models often leave a blank line between list items.
+        if (!items) flush()
+      } else {
+        if (items) flush()
+        lines.push(line.replace(/^#+\s*/, ''))
+      }
+    }
+    flush()
+  })
+  return <>{blocks}</>
+}
+
+function Figure({ mood }: { mood: { name: Mood; at: number } }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const owl = useRef<Owl>(undefined)
+  const latest = useRef(mood)
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    latest.current = mood
+    owl.current?.play(mood.name)
+  }, [mood])
+  useEffect(() => {
+    const node = canvas.current!
+    const still = matchMedia('(prefers-reduced-motion: reduce)')
+    let active = true
+    let running = false
+    // Rest while nobody can see the owl move, or a sheet covers it.
+    const run = () => {
+      const next = !document.hidden && !still.matches && !document.querySelector('dialog[open]')
+      if (!owl.current || next === running) return
+      running = next
+      owl.current.run(next)
+    }
+    const glance = (e: PointerEvent) => owl.current?.glance((e.clientX / innerWidth) * 2 - 1)
+    // The picture is already on screen, so the model can wait until the page has settled.
+    const load = setTimeout(async () => {
+      if (still.matches) return
+      try {
+        const { createOwl } = await import('./owl-scene')
+        if (!active) return
+        const made = await createOwl(node)
+        if (!active) return made.dispose()
+        owl.current = made
+        made.play(latest.current.name)
+        run()
+        setReady(true)
+      } catch {
+        // The still picture remains when 3D is unavailable or too slow.
+      }
+    }, 600)
+    const dialogs = new MutationObserver(run)
+    dialogs.observe(document.body, { subtree: true, childList: true, attributeFilter: ['open'] })
+    document.addEventListener('visibilitychange', run)
+    still.addEventListener('change', run)
+    window.addEventListener('pointermove', glance, { passive: true })
+    return () => {
+      active = false
+      clearTimeout(load)
+      dialogs.disconnect()
+      document.removeEventListener('visibilitychange', run)
+      still.removeEventListener('change', run)
+      window.removeEventListener('pointermove', glance)
+      owl.current?.dispose()
+      owl.current = undefined
+    }
+  }, [])
+  return (
+    <span className="owl-figure" data-ready={ready || undefined} aria-hidden="true">
+      <img src="/owl/owl.webp" alt="" width={400} height={440} />
+      <canvas ref={canvas} />
+    </span>
+  )
+}
+
+export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>; ai: boolean }) {
+  const [open, setOpen] = useState(false)
+  const [hidden, setHidden] = useState(() => localStorage.getItem(hiddenKey) === 'yes')
+  const [mood, setMood] = useState<{ name: Mood; at: number }>({ name: 'Idle', at: 0 })
+  const [chat, setChat] = useState<HelperMessage[]>([])
+  const [draft, setDraft] = useState('')
+  const [partial, setPartial] = useState('')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const input = useRef<HTMLTextAreaElement>(null)
+  const launcher = useRef<HTMLButtonElement>(null)
+  const log = useRef<HTMLDivElement>(null)
+  const request = useRef<AbortController>(undefined)
+  const feel = (name: Mood) => setMood({ name, at: Date.now() })
+
+  useEffect(() => () => request.current?.abort(), [])
+  useEffect(() => {
+    if (open) input.current?.focus()
+  }, [open])
+  useEffect(() => {
+    const node = log.current
+    if (node) node.scrollTop = node.scrollHeight
+  }, [chat, partial, pending, error])
+
+  function toggle() {
+    if (!open) feel('Greet')
+    setOpen(!open)
+  }
+  function close() {
+    setOpen(false)
+    launcher.current?.focus()
+  }
+  function tuck(next: boolean) {
+    setHidden(next)
+    if (next) localStorage.setItem(hiddenKey, 'yes')
+    else localStorage.removeItem(hiddenKey)
+  }
+  function reset() {
+    request.current?.abort()
+    setChat([])
+    setError('')
+    setPartial('')
+    input.current?.focus()
+  }
+
+  async function ask(question: string, history = chat) {
+    const text = question.trim()
+    if (!text || pending) return
+    const next: HelperMessage[] = [...history, { role: 'user', text }]
+    setChat(next)
+    setDraft('')
+    setError('')
+    setPartial('')
+    setPending(true)
+    const grateful = /\bthank(s| you)\b/i.test(text)
+    feel(grateful ? 'Celebrate' : 'Think')
+    const control = new AbortController()
+    request.current = control
+    let answer = ''
+    let failed = ''
+    try {
+      const res = await fetch('/api/helper', {
+        method: 'POST',
+        headers: await authHeaders({ 'Content-Type': 'application/json' }),
+        signal: control.signal,
+        body: JSON.stringify({
+          messages: next.slice(-historyLimit),
+          answered: next.filter((m) => m.role === 'owl').length,
+          view,
+        } satisfies HelperRequest),
+      })
+      if (!res.ok || !res.body)
+        throw Error(
+          (await res.json().catch(() => null))?.error || 'I couldn’t answer that. Please retry.',
+        )
+      const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (!answer && !grateful) feel('Talk')
+        answer += value
+        setPartial(answer)
+      }
+    } catch (e) {
+      if (!control.signal.aborted) failed = message(e)
+    }
+    // Starting over replaces this request, so its answer no longer belongs in the chat.
+    if (request.current !== control) return
+    request.current = undefined
+    setPending(false)
+    setPartial('')
+    const reply = answer.trim().slice(0, 6000)
+    if (reply) setChat([...next, { role: 'owl', text: reply }])
+    else if (failed) {
+      setChat(history)
+      setDraft(text)
+    } else setChat(history)
+    if (failed) setError(answer ? 'The answer was cut short. Ask again to retry.' : failed)
+    window.setTimeout(
+      () => setMood((m) => (m.name === 'Greet' ? m : { name: 'Idle', at: Date.now() })),
+      900,
+    )
+  }
+
+  return (
+    <div className="owl-helper" role="complementary" aria-label="Slopless helper">
+      {open && (
+        <section
+          id="owl-chat"
+          className="owl-chat"
+          role="dialog"
+          aria-label="Ask the owl"
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return
+            e.stopPropagation()
+            close()
+          }}
+        >
+          <header>
+            <h2>Ask the owl</h2>
+            {chat.length > 0 && (
+              <button
+                className="icon"
+                aria-label="Start a new chat"
+                title="New chat"
+                onClick={reset}
+              >
+                <RotateCcw />
+              </button>
+            )}
+            <button
+              className="icon"
+              aria-label={hidden ? 'Show the owl' : 'Hide the owl'}
+              title={hidden ? 'Show the owl' : 'Hide the owl'}
+              onClick={() => tuck(!hidden)}
+            >
+              {hidden ? <MessageCircleQuestion /> : <EyeOff />}
+            </button>
+            <button className="icon" aria-label="Close chat" title="Close" onClick={close}>
+              <X />
+            </button>
+          </header>
+          <div className="owl-log" ref={log} role="log" aria-live="polite" aria-busy={pending}>
+            <div className="owl-says">
+              <p>
+                Good to see you. I know my way around Slopless, and a fair bit about MCP servers and
+                coding agents. What are you trying to do?
+              </p>
+            </div>
+            {!chat.length && (
+              <div className="owl-starters">
+                {(starters[view] ?? fallbackStarters).map((s) => (
+                  <button key={s} onClick={() => ask(s)}>
+                    {s}
+                  </button>
+                ))}
+              </div>
+            )}
+            {chat.map((m, i) => (
+              <div key={i} className={m.role === 'owl' ? 'owl-says' : 'you-say'}>
+                <span className="sr-only">{m.role === 'owl' ? 'Owl: ' : 'You: '}</span>
+                {m.role === 'owl' ? <Answer text={m.text} /> : <p>{m.text}</p>}
+              </div>
+            ))}
+            {partial ? (
+              <div className="owl-says" aria-hidden="true">
+                <Answer text={partial} />
+              </div>
+            ) : (
+              pending && (
+                <p className="owl-thinking" role="status">
+                  Thinking<i>.</i>
+                  <i>.</i>
+                  <i>.</i>
+                </p>
+              )
+            )}
+            {error && <p role="alert">{error}</p>}
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              ask(draft)
+            }}
+          >
+            <textarea
+              ref={input}
+              rows={1}
+              aria-label="Your question"
+              placeholder="Ask about Slopless or MCP"
+              maxLength={messageLimit}
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                  e.preventDefault()
+                  ask(draft)
+                }
+              }}
+            />
+            {pending ? (
+              <button
+                type="button"
+                className="icon"
+                aria-label="Stop answering"
+                onClick={() => request.current?.abort()}
+              >
+                <Square />
+              </button>
+            ) : (
+              <button className="icon" aria-label="Send" disabled={!draft.trim()}>
+                <ArrowUp />
+              </button>
+            )}
+          </form>
+          <p className="owl-note">
+            {ai
+              ? 'Questions are sent to OpenAI. The owl can’t see your library and can be wrong.'
+              : 'Answers come from the Slopless guide. The owl can’t see your library.'}
+          </p>
+        </section>
+      )}
+      <button
+        ref={launcher}
+        className={hidden ? 'owl-launcher tucked' : 'owl-launcher'}
+        aria-label={open ? 'Close the owl chat' : 'Ask the owl'}
+        title={open ? undefined : 'Ask the owl'}
+        aria-expanded={open}
+        aria-controls={open ? 'owl-chat' : undefined}
+        onClick={toggle}
+      >
+        {hidden ? <MessageCircleQuestion /> : <Figure mood={mood} />}
+      </button>
+    </div>
+  )
+}

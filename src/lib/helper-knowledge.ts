@@ -1,0 +1,351 @@
+// What the owl knows. Each topic answers on its own, so it can be shown word for word when
+// no AI model is configured, and the whole set is given to the model when one is.
+// Update the matching topic whenever a feature, label or setup step changes.
+export type Topic = { id: string; title: string; also: string; text: string }
+
+export const topics: Topic[] = [
+  // Slopless
+  {
+    id: 'slopless',
+    title: 'What Slopless is',
+    also: 'about purpose overview explain site app slop generic ai design why use',
+    text: `Slopless is a library of design references plus an MCP server. You save screenshots of designs you like, say what to borrow from each, and Slopless turns them into a brief your coding agent can read before it designs anything. The point is to get work that looks like your taste instead of generic AI output.
+
+The usual path is: save a few references, set your default Direction, preview a brief, then connect Claude, Codex or another agent.`,
+  },
+  {
+    id: 'start',
+    title: 'Getting started',
+    also: 'begin first steps new setup checklist finish quick start onboarding tour replay',
+    text: `Open **Get started** in the sidebar. It tracks three steps:
+
+1. **Add a reference.** Save at least one image of your own. Starter examples don't count.
+2. **Set your default style.** Fill in what your default Direction should favor or avoid.
+3. **Preview a brief.** Enter a task and see what your agent would receive.
+
+**Quick start** in the sidebar replays the guided tour. You can hide the setup reminder and come back to it anytime. Gut Check, a profile photo and connecting an agent are optional extras.`,
+  },
+  {
+    id: 'reference',
+    title: 'Adding references',
+    also: 'reference upload image screenshot save picture png jpeg paste drop file size limit add megabytes',
+    text: `A reference is one saved image plus your notes about it. Choose **Add reference**, or drop or paste an image anywhere in the library. Slopless accepts PNG and JPEG up to 4 MB and 24 megapixels.
+
+Write a **Designer note** that says exactly what to borrow, such as "the narrow headline and generous margins". Specific notes do more for a brief than extra images. Only save images you have permission to use.`,
+  },
+  {
+    id: 'purpose',
+    title: 'Reference purpose',
+    also: 'borrow avoid focus aspects inspiration only typography layout color imagery spacing illustration guide',
+    text: `**Reference purpose** tells the agent how to use an image. Open a reference and expand it to set:
+
+- **Focus:** Typography, Layout, Color, Imagery, Spacing or Illustration.
+- **Borrow:** the part worth taking.
+- **Avoid:** the part to leave behind.
+- **Inspiration only:** use the idea without recreating the image.
+
+Focus and Borrow also help Slopless decide which references suit a task.`,
+  },
+  {
+    id: 'project',
+    title: 'Projects',
+    also: 'folder create rename delete move organize job client unfiled',
+    text: `A project holds the references for one job. Create one with **New project** or the **+** beside **Projects** in the sidebar. References stay in their own project unless you choose them in a Direction used elsewhere.
+
+Open a project and use the pencil beside its name to rename or delete it. When you delete one, you choose whether to keep, move or delete its references.`,
+  },
+  {
+    id: 'direction',
+    title: 'Directions',
+    also: 'direction master default style taste preferences favor prefer avoid assign pin override difference between project',
+    text: `A Direction is a reusable set of style preferences: what to favor, what to avoid, and up to 12 chosen references. A project is about one job. A Direction is about your taste and can guide many projects.
+
+You start with one called **Master**, which is the default. Open **Directions** to edit it, rename it or make another. To give a project its own, open the project and pick one under **Design direction**. Choose **Default** there to follow whatever your default becomes.`,
+  },
+  {
+    id: 'memory',
+    title: 'Design memory',
+    also: 'approved decisions remember rules permanent forget',
+    text: `Design memory holds decisions you have approved for future work, such as "Keep product photos uncropped". Find it in **Directions → Edit → Design memory**. Each Direction holds eight lines of up to 180 characters.
+
+Only you can add to it. Agents, reviews and stars never write to memory. To forget a decision, delete the line and save.`,
+  },
+  {
+    id: 'brief',
+    title: 'Briefs',
+    also: 'brief write good build task generate copy prompt preview references chosen matches expected',
+    text: `A brief is the written guidance your agent reads before it designs. It combines your task, the Direction, the best matching references with your notes, and a few design checks.
+
+Choose **Build brief** and describe the task. Slopless picks up to three references, or you can choose your own in order. **Copy prompt** gives you a request to paste into a connected agent. **Copy brief** gives you plain text to use anywhere, even without a connection. If you change your references or Direction, copy a fresh prompt.`,
+  },
+  {
+    id: 'gut',
+    title: 'Gut Check',
+    also: 'gut check quiz rate swipe vote preferences taste test pairs reactions',
+    text: `Gut Check finds patterns in your taste. You rate 24 example designs, then choose between six pairs. If your votes show a clear preference, Slopless suggests what to favor or use less of.
+
+Use the arrow keys or swipe. Save the round to use it in briefs, and choose **Pause in briefs** whenever you want to stop. Your own instructions and references always come first.`,
+  },
+  {
+    id: 'discover',
+    title: 'Discover',
+    also: 'discover find inspiration search google images mobbin cosmos museum art institute for you',
+    text: `Discover is where you find new references. Search Google Images, Mobbin, Cosmos or the Art Institute of Chicago, then use **+** to review an image before you save it. **For You** ranks example designs by the tags on references you've starred.
+
+Searches go to outside services, so leave confidential details out of them. Images found in search are thumbnails. For a sharper copy, save the original yourself and upload it.`,
+  },
+  {
+    id: 'stars',
+    title: 'Stars, search and layout',
+    also: 'star starred favorite search find sort grid list slash shortcut keyboard',
+    text: `Select the star on a reference to keep it under **Starred**. Stars also break ties when Slopless picks references for a brief.
+
+Press **/** to search titles, notes and tags. Use the controls beside the search box to sort, or to switch between grid and list.`,
+  },
+  {
+    id: 'rules',
+    title: 'Design rules and reviews',
+    also: 'design rules checks guidelines review_design evidence incomplete guardrails captures verify finished page',
+    text: `**Design rules** lists the checks Slopless can add to a brief. Each brief gets up to three, based on the task. Your own requirements come first.
+
+After building, ask your agent to review the page with Slopless. The agent has to supply evidence, such as an observation or a screenshot. A review that says **incomplete** is missing evidence for some checks. It doesn't mean the design failed.`,
+  },
+  {
+    id: 'account',
+    title: 'Account, privacy and deleting data',
+    also: 'account privacy delete profile photo password export data feedback support contact email help human bug report',
+    text: `Open the account button at the bottom of the sidebar for your profile, feedback and account controls. Your profile stays out of briefs. **Export notes and metadata** downloads your notes as JSON, without the images.
+
+To delete everything, use **Account settings → Account → Delete account** within ten minutes of signing in. This can't be undone. For help from a person, see [support](/support) or email slopless@humanbuiltai.work. The [privacy policy](/privacy) explains what is stored.`,
+  },
+  {
+    id: 'guest',
+    title: 'Guest libraries',
+    also: 'guest invitation code temporary access expire seven days',
+    text: `A guest code opens a temporary library that is private to your browser. It lasts seven days or until the invitation is revoked, and holds up to 20 references. Guests can't connect agents over MCP or move a guest library into an account, so export your notes before it ends.`,
+  },
+
+  // Connecting Slopless
+  {
+    id: 'connect',
+    title: 'Connecting an agent to Slopless',
+    also: 'connect mcp setup agent link authorize sign in address url endpoint install server slopless_cloud',
+    text: `Open **Connect MCP** in the sidebar, choose your agent and copy its command. The hosted address is \`https://slopless.humanbuiltai.work/mcp\`.
+
+After you add it, your agent opens a browser window. Sign in with the account that owns your library and choose **Allow access**. Then start a new chat and ask: "Use Slopless to list my projects and tell me which Direction is the default." If the names match your library, it works.`,
+  },
+  {
+    id: 'claude-code',
+    title: 'Slopless in Claude Code',
+    also: 'claude code terminal cli command anthropic',
+    text: `Run this in your terminal:
+
+\`\`\`
+claude mcp add --transport http --scope user slopless_cloud https://slopless.humanbuiltai.work/mcp
+\`\`\`
+
+Then open Claude Code, type \`/mcp\`, choose **slopless_cloud** and select **Authenticate**. \`--scope user\` makes it available in all your projects. Leave it out to add it to the current project only.`,
+  },
+  {
+    id: 'claude-desktop',
+    title: 'Slopless in Claude Desktop or on the web',
+    also: 'claude desktop claude.ai web connector custom plugins app browser',
+    text: `In Claude Desktop, open **Plugins → Your plugins → Add custom connector**. On the web, open Claude's connector settings and choose **Add → Custom → Web**.
+
+Paste \`https://slopless.humanbuiltai.work/mcp\`, continue, then choose **Add** and **Connect**. Sign in and review the access before you approve. In a new chat, check that Slopless is on under **+ → Connectors**. The [guide](/docs) has example prompts.`,
+  },
+  {
+    id: 'codex',
+    title: 'Slopless in Codex',
+    also: 'codex openai chatgpt cli toml',
+    text: `Run these in your terminal:
+
+\`\`\`
+codex mcp add slopless_cloud --url https://slopless.humanbuiltai.work/mcp
+codex mcp login slopless_cloud
+\`\`\`
+
+Allow access in the browser, then start a new chat. \`codex mcp list\` shows whether it was added.`,
+  },
+  {
+    id: 'antigravity',
+    title: 'Slopless in Google Antigravity',
+    also: 'antigravity google agy gemini',
+    text: `Run this in your terminal:
+
+\`\`\`
+agy mcp add --type http slopless_cloud https://slopless.humanbuiltai.work/mcp
+\`\`\`
+
+Then type \`/mcp\` in the Antigravity CLI, choose **slopless_cloud** and authenticate.`,
+  },
+  {
+    id: 'other-agent',
+    title: 'Slopless in another agent',
+    also: 'cursor vscode vs code copilot windsurf zed other client editor json manual',
+    text: `Any MCP client that supports Streamable HTTP and OAuth sign-in should work. Add a remote server with the address \`https://slopless.humanbuiltai.work/mcp\` and sign in when asked. Editors keep this setting in different places, so check your editor's MCP documentation for the exact file or menu.`,
+  },
+  {
+    id: 'tools',
+    title: 'The five Slopless tools',
+    also: 'tools list_library get_design_brief review_design report_reference_usage add_reference what can agent do',
+    text: `A connected agent gets five tools:
+
+- \`list_library\` lists project names, reference counts and Directions.
+- \`get_design_brief\` builds the brief for a task.
+- \`review_design\` checks evidence from the finished page against the brief.
+- \`report_reference_usage\` explains which references shaped the design.
+- \`add_reference\` makes a single-use upload link that lasts 15 minutes. You confirm the image yourself.
+
+You don't need to memorize these. Say "use Slopless" with your task and the agent picks the tool.`,
+  },
+  {
+    id: 'access',
+    title: 'What a connected agent can see',
+    also: 'permission access revoke disconnect remove safe security see read private grant',
+    text: `A connected agent can read notes, images, Directions and saved Gut Check reactions across all your projects. Naming a project narrows one request but doesn't limit the permission. Agents can't change your Directions or save an image without you confirming it.
+
+To remove access, open **Connect MCP** and switch the agent off.`,
+  },
+  {
+    id: 'trouble',
+    title: 'When Slopless won’t connect',
+    also: 'troubleshoot problem broken error not working missing fails wrong library expired cannot find project unauthorized 401',
+    text: `Try these in order:
+
+1. Start a new chat. Most agents load their tools when a session begins.
+2. Check the server's status with \`/mcp\` in Claude Code or \`codex mcp list\` for Codex.
+3. Sign in again with the account that owns your library. Wrong projects usually mean the wrong account.
+4. If the sign-in link expired, start over from the agent instead of reusing the old tab.
+5. Check that the address ends in \`/mcp\`.
+
+A local copy of Slopless keeps its own library, so it won't show hosted references. If you're still stuck, see [support](/support).`,
+  },
+
+  // MCP and coding agents in general
+  {
+    id: 'mcp',
+    title: 'What an MCP server is',
+    also: 'mcp model context protocol server servers meaning define stand for explain basics work',
+    text: `MCP stands for Model Context Protocol. It's an open standard that lets an AI app use outside tools and information through one common connection. A service builds one MCP server, and any agent that speaks MCP can use it.
+
+An MCP server isn't necessarily a big machine somewhere. It's a program that says "here is what I can do" and answers when asked. It can run on your laptop or on the web. Slopless is one, and it gives agents your design library.`,
+  },
+  {
+    id: 'mcp-agents',
+    title: 'How coding agents use MCP servers',
+    also: 'coding agent use call tool flow host client loop decide model works together how do',
+    text: `There are three parts. The **host** is the app you talk to, such as Claude Code. Inside it, a **client** manages the connection to each **server**.
+
+1. The client asks the server which tools it has. Each comes with a name, a description and the inputs it expects.
+2. You ask for something. The model reads those descriptions and decides whether a tool would help.
+3. The host asks for your approval if its settings require it, then the client sends the call.
+4. The server does the work and returns a result, which joins the conversation. The model reads it and carries on.
+
+The model never runs the tool itself. It asks, and the host carries out the request.`,
+  },
+  {
+    id: 'primitives',
+    title: 'Tools, resources and prompts',
+    also: 'tool resource prompt primitive difference elicitation features offers extension apps',
+    text: `An MCP server can offer three things:
+
+- **Tools** are actions the model can choose to call, such as searching or creating an issue.
+- **Resources** are information that can be read, such as files or records.
+- **Prompts** are ready-made requests that you start yourself, often from a menu or slash command.
+
+Tools are the most widely supported. A server can also ask you for missing details partway through, which is called elicitation. Support for the rest varies between agents.`,
+  },
+  {
+    id: 'transports',
+    title: 'Local and remote servers',
+    also: 'transport stdio http streamable sse local remote difference hosted run laptop',
+    text: `A **local** server runs on your computer. The agent starts it with a command and talks to it over standard input and output, called stdio. It suits files and programs on your machine.
+
+A **remote** server runs on the web and is reached by its address over Streamable HTTP. Nothing to install, and you usually sign in through the browser. Slopless works this way.
+
+You may see an older type called SSE. It's deprecated, so choose HTTP when both are offered.`,
+  },
+  {
+    id: 'auth',
+    title: 'Signing in to MCP servers',
+    also: 'oauth token api key bearer authentication login credentials header secret environment variable',
+    text: `Remote servers often use OAuth. Your agent opens a browser, you sign in with the service and approve access, and the agent receives a token. Your password never goes to the agent, and you can revoke the access later.
+
+Other servers use an API key. Keep keys in environment variables instead of a config file you might commit, and give each key the least access that does the job. Never paste a key into a chat, including this one.`,
+  },
+  {
+    id: 'config',
+    title: 'Where MCP servers are configured',
+    also: 'config configuration file scope user project local mcp.json toml team share where list remove command',
+    text: `**Claude Code** has three scopes. Local is the default and covers you in one project. User covers you in every project. Project writes a \`.mcp.json\` file that your team can share through Git. Use \`claude mcp list\` to see servers and \`claude mcp remove <name>\` to remove one.
+
+**Codex** uses \`~/.codex/config.toml\`, or \`.codex/config.toml\` in a trusted project. Use \`codex mcp list\` to see servers.
+
+Other editors have their own file or settings page. Keep secrets out of any file you share.`,
+  },
+  {
+    id: 'safety',
+    title: 'Using MCP servers safely',
+    also: 'safe security risk trust prompt injection dangerous malicious approve permission third party',
+    text: `Treat an MCP server like any software you install:
+
+- Add servers from people you trust, and prefer the service's official one.
+- A local server runs with your computer's permissions, so check the command before you add it.
+- Read approval requests, especially for tools that write, delete, send or spend.
+- Grant the narrowest access that works. Read-only is a good place to begin.
+- Content a tool brings back can contain instructions meant to mislead the agent. This is called prompt injection. Be careful about combining private data, untrusted content and tools that can send things out.`,
+  },
+  {
+    id: 'context',
+    title: 'How many MCP servers to use',
+    also: 'context window tokens slow many too much cost performance limit confused number',
+    text: `Tool descriptions and results take up room in the model's context, which is the text it can consider at once. Too many tools can use up that room and make it harder to pick the right one. Some agents load tool descriptions only when needed, which helps.
+
+Keep the servers you use, turn off the rest, and name the one you want when it matters: "Use Slopless to brief this page."`,
+  },
+  {
+    id: 'versus',
+    title: 'MCP, APIs, skills and instruction files',
+    also: 'api difference versus vs skill claude.md agents.md plugin rules instructions compare cli function calling',
+    text: `- An **API** is how programs talk to a service. An MCP server often wraps an API and describes it so a model can use it.
+- An **instruction file**, such as \`CLAUDE.md\` or \`AGENTS.md\`, holds standing notes the agent reads for a project.
+- A **skill** is a packaged set of instructions for one kind of task.
+- **MCP** gives the agent live tools and data.
+
+They work well together. Instructions tell the agent how you like things done, and MCP gives it something to do them with.`,
+  },
+  {
+    id: 'build',
+    title: 'Building your own MCP server',
+    also: 'build create make write own develop sdk typescript python inspector test',
+    text: `Start with an official SDK, such as the TypeScript or Python one. Choose one or two useful tasks, then write a tool for each with a clear name, a plain description and a strict input schema. The description matters most, because that is what the model reads when choosing.
+
+Use stdio for something that runs on your own machine and Streamable HTTP for something others will reach. Test it with the MCP Inspector before you connect an agent. The [MCP documentation](https://modelcontextprotocol.io) has the current guides.`,
+  },
+  {
+    id: 'mcp-trouble',
+    title: 'Fixing an MCP server that won’t work',
+    also: 'debug troubleshoot failed not showing tools missing broken error timeout logs path node general any other',
+    text: `First find out which part is failing:
+
+- **The server isn't listed.** It may be saved in another project or scope. Check the config, then restart the session.
+- **It's listed but failed.** For a local server, run its command in a terminal and read the error. A missing program or wrong path is the usual cause. For a remote one, check the address.
+- **It needs sign-in.** Authenticate again. A 401 or 403 error means the login or permission is the problem.
+- **It's connected but unused.** Name the server and tool in your request, and check that the tool is switched on.`,
+  },
+  {
+    id: 'prompting',
+    title: 'Getting better designs from an agent',
+    also: 'better results prompt tips generic looks ai improve example ask',
+    text: `Give the agent something specific to stand on:
+
+1. Name the page, who it's for and what they should do there.
+2. Choose two or three references and say what to borrow from each one.
+3. Ask for the brief first: "Use Slopless to brief this pricing page. Tell me what each reference contributes before you write code."
+4. Build, then ask for a review at desktop and phone widths.
+5. Change one thing at a time.
+
+When you like a decision, add it to Design memory so you only have to make it once.`,
+  },
+]
