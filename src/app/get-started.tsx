@@ -1,6 +1,6 @@
 import { ClaudeDesktop } from './claude-desktop'
 import { antigravityCommand, mcpEndpoint } from './mcp-setup'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, ChevronDown, ArrowRight, Heart, UserRound } from 'lucide-react'
 import type { setupProgress } from '@/lib/setup'
 import './setup.css'
@@ -29,22 +29,78 @@ function StepMark({ done, index }: { done: boolean; index: number }) {
   )
 }
 
-export function SetupReminder({ progress, actions }: SetupProps) {
-  const [expanded, toggle] = useState(false)
+function SetupMeter({ steps }: { steps: boolean[] }) {
+  const count = steps.filter(Boolean).length
   return (
-    <section className="setup-reminder" aria-label="Setup progress">
+    <svg
+      className="setup-meter"
+      viewBox="0 0 32 32"
+      role="progressbar"
+      aria-label="Steps complete"
+      aria-valuemin={0}
+      aria-valuemax={steps.length}
+      aria-valuenow={count}
+    >
+      {steps.map((done, i) => (
+        <circle
+          key={titles[i]}
+          cx="16"
+          cy="16"
+          r="13"
+          pathLength="360"
+          transform={`rotate(${i * 120 - 82} 16 16)`}
+          strokeDasharray="104 256"
+          data-done={done}
+        />
+      ))}
+      {count === steps.length && <path d="M10 16l4 4 8-9" />}
+    </svg>
+  )
+}
+
+export function SetupReminder({ progress, actions }: SetupProps) {
+  const [pinned, toggle] = useState(false)
+  const [hover, preview] = useState(false)
+  const complete = progress.next === -1
+  const [finished, finish] = useState(complete)
+  if (!complete && finished) finish(false)
+  useEffect(() => {
+    if (!complete) return
+    const timer = setTimeout(() => finish(true), 1500)
+    return () => clearTimeout(timer)
+  }, [complete])
+  if (finished && complete) return null
+  const expanded = !complete && (pinned || hover)
+  return (
+    <section
+      className="setup-reminder"
+      aria-label="Setup progress"
+      onPointerLeave={() => preview(false)}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && expanded) {
+          e.currentTarget.querySelector('button')?.focus()
+          preview(false)
+          toggle(false)
+        }
+      }}
+    >
       <button
         aria-expanded={expanded}
+        disabled={complete}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse' && !pinned) preview(true)
+        }}
         onClick={(e) => {
           const panel = e.currentTarget.parentElement
-          toggle(!expanded)
-          if (!expanded) requestAnimationFrame(() => panel?.scrollIntoView({ block: 'nearest' }))
+          preview(false)
+          toggle(!pinned)
+          if (!pinned) requestAnimationFrame(() => panel?.scrollIntoView({ block: 'nearest' }))
         }}
       >
-        Finish Slopless setup <span>{progress.count}/3</span>
-        <ChevronDown aria-hidden="true" />
+        <SetupMeter steps={progress.steps} />
+        {complete ? 'Setup complete' : 'Finish Slopless setup'} <span>{progress.count}/3</span>
+        {!complete && <ChevronDown aria-hidden="true" />}
       </button>
-      <progress max={3} value={progress.count} aria-label="Steps complete" />
       {titles.map((title, i) =>
         expanded || i === progress.next ? (
           <button
@@ -133,9 +189,11 @@ export function GetStarted({
       <div className="setup">
         <div className="setup-heading">
           <h2>{complete ? 'Slopless is set up' : 'Finish Slopless setup'}</h2>
-          <span role="status">{count} of 3 complete</span>
+          <span role="status">
+            <SetupMeter steps={steps} />
+            {count} of 3 complete
+          </span>
         </div>
-        <progress max={3} value={count} aria-label="Steps complete" />
         <ol>
           {titles.map((title, i) => (
             <li key={title} aria-current={i === next ? 'step' : undefined}>

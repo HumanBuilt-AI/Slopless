@@ -52,6 +52,10 @@ test('setup credits saved work, opens the current default and hands off the same
   await expect(rail).toContainText('0/3')
   await expect(rail.getByRole('button')).toHaveCount(2)
   await page.screenshot({ path: 'test-results/setup-compact.jpg' })
+  await rail.getByRole('progressbar').hover()
+  await expect(rail.getByRole('button')).toHaveCount(4)
+  await page.mouse.move(0, 0)
+  await expect(rail.getByRole('button')).toHaveCount(2)
   await rail.getByRole('button').first().press('Enter')
   await expect(rail.getByRole('button')).toHaveCount(4)
   await page.screenshot({ path: 'test-results/setup-rail.jpg' })
@@ -108,6 +112,8 @@ test('setup credits saved work, opens the current default and hands off the same
     expect(prompt).toContain(phrase)
   await button('Close').click()
   await expect(setup).toContainText('3 of 3')
+  await expect(setup.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '3')
+  await expect(setup.locator('.setup-meter path')).toBeVisible()
   await page.reload()
   await expect(button('Get started')).toBeVisible()
   await expect(rail).toHaveCount(0)
@@ -149,4 +155,21 @@ test('setup reminder hides and restores on mobile and ignores starter-only brief
   await button('Open navigation').click()
   await button('Setup, Add a reference').click()
   await expect(page.getByRole('dialog', { name: 'Add reference' })).toBeVisible()
+})
+
+test('setup meter credits style before a reference and opens on touch', async ({ browser }) => {
+  const page = await browser.newPage({ hasTouch: true, viewport: { width: 375, height: 812 } })
+  const settings = initialSettings()
+  settings.directions[0].prefer = 'Large type'
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...settings, revision: 1 } } }),
+  )
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Open navigation' }).tap()
+  const rail = page.locator('.setup-reminder:visible')
+  await rail.getByRole('progressbar').tap()
+  await expect(rail.getByRole('button')).toHaveCount(4)
+  await expect(rail.locator('circle[data-done=true]')).toHaveCount(1)
+  await expect(rail.locator('circle').nth(1)).toHaveAttribute('data-done', 'true')
+  await page.close()
 })

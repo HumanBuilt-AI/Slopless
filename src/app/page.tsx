@@ -500,7 +500,9 @@ function Workspace({ user }: { user: string }) {
         <BookOpenText />
         Get started
       </button>
-      {reminder && view !== 'guide' && <SetupReminder progress={progress} actions={setupActions} />}
+      {!setup.dismissed && view !== 'guide' && (
+        <SetupReminder progress={progress} actions={setupActions} />
+      )}
       <div className="lower">
         <button onClick={() => begin(true)}>
           <CirclePlay />
