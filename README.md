@@ -70,7 +70,7 @@ The owl in the corner of the library answers questions about Slopless, its terms
 pip install numpy pillow scikit-image bpy
 python scripts/owl/build.py owl.glb
 npx @gltf-transform/cli weld owl.glb owl-weld.glb
-npx @gltf-transform/cli simplify owl-weld.glb owl-small.glb --ratio 0.5 --error 0.0015
+npx @gltf-transform/cli simplify owl-weld.glb owl-small.glb --ratio 0.5 --error 0.0008
 npx @gltf-transform/cli meshopt owl-small.glb public/owl/owl.glb --level high
 ```
 
