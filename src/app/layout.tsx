@@ -3,6 +3,7 @@ import '@fontsource-variable/dm-sans/wght.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './globals.css'
 import './directions.css'
+import LineWaves from './line-waves'
 export const metadata = {
   title: 'Slopless — Reference library',
   description:
@@ -23,7 +24,10 @@ export default function Root({ children }: { children: React.ReactNode }) {
           />
         )}
       </head>
-      <body>{children}</body>
+      <body>
+        <LineWaves />
+        {children}
+      </body>
     </html>
   )
 }
