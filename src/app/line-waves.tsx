@@ -10,7 +10,7 @@ const settings = {
   color2: [1, 1, 1],
   color3: [1, 1, 1],
   cycleSpeed: 1.8,
-  speed: 0.3,
+  speed: 0.204,
   lines: 25,
   width: 1.3,
   glow: 0.6,
@@ -22,7 +22,7 @@ const settings = {
   rotation: (-33 * Math.PI) / 180,
   edge: 0,
   influence: 2,
-  opacity: 0.2,
+  opacity: 0.1,
   maxRatio: 2,
 }
 
