@@ -453,7 +453,7 @@ footer,
 /* Confine the reflection to the edge. Text and icons stay at full contrast. */
 @supports (mask-composite: exclude) {
   @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (prefers-reduced-transparency: no-preference) and (forced-colors: none) {
-    .btn.primary:not(.danger-bg, :disabled)::before {
+    .btn.primary:not(.danger-bg, .specular-button, :disabled)::before {
       content: '';
       position: absolute;
       inset: 0;
@@ -468,7 +468,7 @@ footer,
       opacity: 0;
       transition: opacity 180ms ease-out;
     }
-    .btn.primary:not(.danger-bg, :disabled, :active):hover::before {
+    .btn.primary:not(.danger-bg, .specular-button, :disabled, :active):hover::before {
       opacity: 1;
     }
   }

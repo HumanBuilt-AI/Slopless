@@ -1,3 +1,4 @@
+import SpecularButton from './SpecularButton'
 import { track } from './analytics'
 import { useEffect, useRef, useState } from 'react'
 import { Upload, Trash2, ArrowUpRight, ArrowRight, Plus } from 'lucide-react'
@@ -1136,9 +1137,9 @@ export function Brief({
         </label>
       )}
       {problem && <p role="alert">{problem}</p>}
-      <ActionButton disabled={!task.trim()}>
+      <SpecularButton type="submit" className="btn primary" disabled={!task.trim()}>
         Generate brief <ArrowRight />
-      </ActionButton>
+      </SpecularButton>
     </form>
   )
 }

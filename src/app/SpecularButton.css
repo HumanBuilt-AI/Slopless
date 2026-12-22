@@ -1,0 +1,31 @@
+.specular-button {
+  isolation: isolate;
+}
+.specular-button__light {
+  position: absolute;
+  inset: -24px;
+  z-index: 1;
+  display: block;
+  width: calc(100% + 48px);
+  height: calc(100% + 48px);
+  pointer-events: none;
+}
+
+.specular-button__label {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: inherit;
+}
+
+.specular-button:disabled .specular-button__light {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce),
+  (forced-colors: active),
+  (prefers-reduced-transparency: reduce) {
+  .specular-button__light {
+    display: none;
+  }
+}
