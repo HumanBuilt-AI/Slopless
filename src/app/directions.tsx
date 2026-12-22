@@ -386,10 +386,10 @@ export function DirectionFlow({
             ) : (
               <ReferenceTransform />
             )}
-            <h1>Show AI what you like.</h1>
+            <h1>Less slop. More you.</h1>
             <p>
-              Create original, on-brand designs that are ready to ship. Slopless turns your
-              screenshots and notes into a creative brief for Claude or Codex.
+              That folder full of screenshots? It’s finally got a job. Slopless turns your
+              inspiration into creative direction for Claude, Codex, or Antigravity.
             </p>
             <div className="actions">
               <ActionButton onClick={start}>
