@@ -1,6 +1,6 @@
 import { ClaudeDesktop } from './claude-desktop'
 import { antigravityCommand, mcpEndpoint } from './mcp-setup'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RotateCcw, Check, ChevronDown, ArrowRight, Heart, UserRound } from 'lucide-react'
 import type { setupProgress } from '@/lib/setup'
 import './setup.css'
@@ -137,8 +137,12 @@ export function useSetupReplay(inGuide: boolean) {
 }
 
 export function SidebarReplay({ replay }: { replay: ReturnType<typeof useSetupReplay> }) {
+  const panel = useRef<HTMLElement>(null)
+  useEffect(() => {
+    panel.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
   return (
-    <section className="setup-reminder" aria-label="Setup replay">
+    <section ref={panel} className="setup-reminder" aria-label="Setup replay">
       <button onClick={replay.toggle} aria-label="Stop sidebar replay">
         <SetupMeter steps={replay.steps} />
         Stop replay{' '}
@@ -146,6 +150,15 @@ export function SidebarReplay({ replay }: { replay: ReturnType<typeof useSetupRe
           {replay.frame}/{titles.length}
         </span>
       </button>
+      <ol className="replay-steps">
+        {titles.map((title, i) => (
+          <li key={title} aria-current={i === replay.frame ? 'step' : undefined}>
+            <StepMark index={i} done={replay.steps[i]} />
+            {replay.steps[i] && <span className="sr-only">Completed, </span>}
+            {title}
+          </li>
+        ))}
+      </ol>
     </section>
   )
 }

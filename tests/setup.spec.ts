@@ -128,6 +128,12 @@ test('setup credits saved work, opens the current default and hands off the same
   await expect(meter).toHaveAttribute('aria-valuenow', '3')
   await button('Replay setup').click()
   for (const value of ['0', '1', '2', '3']) {
+    const rows = sidebar.getByRole('listitem')
+    await expect(rows).toHaveCount(3)
+    await expect(rows.last()).toBeInViewport()
+    await expect(sidebar.locator('.setup-mark svg')).toHaveCount(Number(value))
+    if (Number(value) < 3)
+      await expect(rows.nth(Number(value))).toHaveAttribute('aria-current', 'step')
     await expect(sidebar.getByRole('progressbar')).toHaveAttribute('aria-valuenow', value)
     await expect(meter).toHaveAttribute('aria-valuenow', value)
   }

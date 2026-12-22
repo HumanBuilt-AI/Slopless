@@ -95,6 +95,24 @@ nav .setup-reminder button > .setup-mark:not(.avatar) {
   color: var(--muted);
   margin: 0;
 }
+.replay-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.replay-steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px;
+  min-height: 34px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.replay-steps [aria-current='step'] {
+  font-weight: 620;
+}
+.replay-steps .setup-mark,
 nav .setup-reminder button > .setup-mark:not(.avatar) {
   width: 18px;
   height: 18px;
