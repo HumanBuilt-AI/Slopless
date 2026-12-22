@@ -37,7 +37,7 @@ import { purposeLines, type Reference } from '@/lib/model'
 import { DirectionFlow, Directions, ProjectDirection } from './directions'
 import { ProjectFolders } from './project-folders'
 import { GutCheck } from './gut-check'
-import { GetStarted, SetupReminder } from './get-started'
+import { GetStarted, SetupReminder, SidebarReplay, useSetupReplay } from './get-started'
 import { setupProgress } from '@/lib/setup'
 import { useSetup } from './use-setup'
 import { Discover } from './discover'
@@ -100,6 +100,7 @@ function Workspace({ user }: { user: string }) {
     [query, search] = useState(''),
     [sort, order] = useState('Newest first'),
     [list, rows] = useState(false)
+  const replay = useSetupReplay(view === 'guide')
   useSearchTracking(query, 'library')
   const backButton = useRef<HTMLButtonElement>(null)
   const collection = useRef<HTMLDivElement>(null)
@@ -329,7 +330,8 @@ function Workspace({ user }: { user: string }) {
       open('brief')
     },
   ]
-  const reminder = !setup.dismissed && progress.next !== -1
+  const playing = replay.frame !== null && progress.next === -1
+  const reminder = playing || (!setup.dismissed && progress.next !== -1)
   const title =
     view === 'guide'
       ? 'Get started'
@@ -500,6 +502,7 @@ function Workspace({ user }: { user: string }) {
         <BookOpenText />
         Get started
       </button>
+      {playing && <SidebarReplay replay={replay} />}
       {!setup.dismissed && view !== 'guide' && (
         <SetupReminder progress={progress} actions={setupActions} />
       )}
@@ -684,6 +687,7 @@ function Workspace({ user }: { user: string }) {
         )}
         {view === 'guide' ? (
           <GetStarted
+            replay={replay}
             progress={progress}
             hidden={setup.dismissed}
             dismiss={setup.dismiss}

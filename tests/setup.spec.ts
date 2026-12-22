@@ -121,6 +121,17 @@ test('setup credits saved work, opens the current default and hands off the same
   await expect(setup).toContainText('Slopless is set up')
   const saved = JSON.stringify(settings)
   const meter = setup.getByRole('progressbar')
+  const sidebar = page.getByRole('region', { name: 'Setup replay' })
+  await button('Replay setup').click()
+  await sidebar.getByRole('button').click()
+  await expect(sidebar).toHaveCount(0)
+  await expect(meter).toHaveAttribute('aria-valuenow', '3')
+  await button('Replay setup').click()
+  for (const value of ['0', '1', '2', '3']) {
+    await expect(sidebar.getByRole('progressbar')).toHaveAttribute('aria-valuenow', value)
+    await expect(meter).toHaveAttribute('aria-valuenow', value)
+  }
+  await expect(sidebar).toHaveCount(0)
   await page.setViewportSize({ width: 375, height: 812 })
   await button('Replay setup').click()
   await expect(meter).toHaveAttribute('aria-valuenow', '0')

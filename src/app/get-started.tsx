@@ -118,7 +118,40 @@ export function SetupReminder({ progress, actions }: SetupProps) {
   )
 }
 
+export function useSetupReplay(inGuide: boolean) {
+  const [frame, setFrame] = useState<number | null>(null)
+  if (!inGuide && frame !== null) setFrame(null)
+  useEffect(() => {
+    if (frame === null) return
+    const timer = window.setTimeout(
+      () => setFrame(frame === titles.length ? null : frame + 1),
+      frame === titles.length ? 1500 : 1100,
+    )
+    return () => window.clearTimeout(timer)
+  }, [frame])
+  return {
+    frame,
+    steps: titles.map((_, i) => i < (frame ?? 0)),
+    toggle: () => setFrame(frame === null ? 0 : null),
+  }
+}
+
+export function SidebarReplay({ replay }: { replay: ReturnType<typeof useSetupReplay> }) {
+  return (
+    <section className="setup-reminder" aria-label="Setup replay">
+      <button onClick={replay.toggle} aria-label="Stop sidebar replay">
+        <SetupMeter steps={replay.steps} />
+        Stop replay{' '}
+        <span>
+          {replay.frame}/{titles.length}
+        </span>
+      </button>
+    </section>
+  )
+}
+
 export function GetStarted({
+  replay,
   progress,
   actions,
   hidden,
@@ -130,6 +163,7 @@ export function GetStarted({
   directions,
   gutCheck,
 }: SetupProps & {
+  replay: ReturnType<typeof useSetupReplay>
   hidden: boolean
   dismiss: (hide: boolean) => void
   avatar: boolean
@@ -142,17 +176,8 @@ export function GetStarted({
   const [agent, select] = useState('Claude Code')
   const { personal, direction, steps, count, next } = progress
   const complete = next === -1
-  const [frame, setFrame] = useState<number | null>(null)
-  const replaying = complete && frame !== null
-  useEffect(() => {
-    if (frame === null) return
-    const timer = window.setTimeout(
-      () => setFrame(frame === titles.length ? null : frame + 1),
-      frame === titles.length ? 1500 : 1100,
-    )
-    return () => window.clearTimeout(timer)
-  }, [frame])
-  const shownSteps = replaying ? steps.map((_, i) => i < frame) : steps
+  const replaying = complete && replay.frame !== null
+  const shownSteps = replaying ? replay.steps : steps
   const descriptions = [
     personal.length
       ? personal.length +
@@ -205,13 +230,10 @@ export function GetStarted({
           <div className="setup-controls">
             <span role="status">
               <SetupMeter steps={shownSteps} />
-              {replaying ? frame : count} of 3 complete
+              {replaying ? replay.frame : count} of 3 complete
             </span>
             {complete && (
-              <button
-                className="text-link setup-replay"
-                onClick={() => setFrame(replaying ? null : 0)}
-              >
+              <button className="text-link setup-replay" onClick={replay.toggle}>
                 <RotateCcw aria-hidden="true" />
                 {replaying ? 'Stop replay' : 'Replay setup'}
               </button>
