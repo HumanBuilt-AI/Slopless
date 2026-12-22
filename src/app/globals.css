@@ -223,6 +223,7 @@ aside {
   display: flex;
   align-items: center;
   gap: 10px;
+  white-space: nowrap;
   letter-spacing: -0.052em;
   font-weight: 720;
   font-size: 26px;
@@ -245,16 +246,24 @@ aside {
   gap: 14px;
 }
 .rail-top {
+  container-type: inline-size;
   justify-content: space-between;
+  gap: 8px;
   padding-left: 12px;
   margin-bottom: 36px;
 }
+/* The rail narrows with the window, so the whole lockup scales with it instead of wrapping. */
 .rail-top .brand {
-  font-size: 24px;
-  gap: 7px;
+  font-size: clamp(17px, calc(14cqi - 7.5px), 24px);
+  gap: 0.29em;
 }
 .rail-top .brand svg {
-  width: 28px;
+  width: 1.167em;
+  height: 1.167em;
+}
+.rail-top .beta-tag {
+  padding-inline: 0.6em;
+  font-size: clamp(9px, 0.42em, 10px);
 }
 .focused aside {
   display: none;
@@ -2043,6 +2052,7 @@ dialog:has(.brief-builder) {
 }
 /* A small outlined pill marks the hosted library as a beta wherever the wordmark appears. */
 .beta-tag {
+  flex: none;
   align-self: center;
   margin-left: 2px;
   padding: 2px 7px 3px;
