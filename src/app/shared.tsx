@@ -1,5 +1,5 @@
 import SpecularButton from './SpecularButton'
-import { BrandMark } from './brand-mark'
+import { BetaTag, BrandMark } from './brand-mark'
 export { BrandMark } from './brand-mark'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, LoaderCircle, X, ImageOff } from 'lucide-react'
@@ -38,6 +38,7 @@ export function Brand({ home }: { home?: () => void }) {
     <>
       <BrandMark />
       Slopless
+      <BetaTag />
     </>
   )
   return home ? (

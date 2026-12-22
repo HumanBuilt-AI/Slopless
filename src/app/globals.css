@@ -2027,3 +2027,15 @@ dialog:has(.brief-builder) {
   font-size: 13px;
   color: var(--muted);
 }
+/* A small outlined pill marks the hosted library as a beta wherever the wordmark appears. */
+.beta-tag {
+  align-self: center;
+  margin-left: 2px;
+  padding: 2px 7px 3px;
+  border: 1px solid rgb(255 255 255 / 86%);
+  border-radius: 100px;
+  color: #fff;
+  font: 600 10px/1.2 'DM Sans Variable', sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}

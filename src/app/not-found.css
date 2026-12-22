@@ -1,0 +1,108 @@
+.sl-lost {
+  width: min(100% - 40px, 980px);
+  min-height: 100dvh;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+}
+.sl-lost header {
+  padding: 26px 0;
+  border-bottom: 1px solid var(--line);
+}
+.sl-lost main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 64px);
+  padding: clamp(32px, 6vw, 72px) 0;
+}
+.sl-lost-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+/* An outlined 404 sits behind the owl so the owl reads as the one who lost it. */
+.sl-lost-code {
+  position: absolute;
+  inset: auto 0 18% 0;
+  text-align: center;
+  font-family: 'DM Sans Variable', sans-serif;
+  font-weight: 760;
+  font-size: clamp(110px, 17vw, 210px);
+  letter-spacing: -0.07em;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 2px rgb(255 255 255 / 34%);
+}
+.sl-lost-art img {
+  position: relative;
+  width: min(100%, 340px);
+  height: auto;
+  filter: drop-shadow(0 24px 40px rgb(0 0 0 / 55%));
+  transform-origin: 50% 90%;
+  animation: sl-lost-look 4.8s ease-in-out infinite;
+}
+@keyframes sl-lost-look {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  30% {
+    transform: rotate(-4deg) translateY(-6px);
+  }
+  60% {
+    transform: rotate(3deg) translateY(-2px);
+  }
+}
+.sl-lost-kicker {
+  font: 500 13px/1 var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sl-lost h1 {
+  margin: 14px 0 0;
+  font-family: 'DM Sans Variable', sans-serif;
+  font-weight: 640;
+  font-size: clamp(40px, 5.6vw, 64px);
+  letter-spacing: -0.045em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+.sl-lost-copy > p:not(.sl-lost-kicker) {
+  margin-top: 16px;
+  max-width: 34ch;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.sl-lost-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+.sl-lost-actions .btn {
+  text-decoration: none;
+}
+@media (max-width: 720px) {
+  .sl-lost main {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+  .sl-lost-art img {
+    width: min(70%, 260px);
+  }
+  .sl-lost-copy > p:not(.sl-lost-kicker) {
+    margin-inline: auto;
+  }
+  .sl-lost-actions {
+    justify-content: center;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-lost-art img {
+    animation: none;
+  }
+}

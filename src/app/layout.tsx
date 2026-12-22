@@ -4,6 +4,8 @@ import '@fontsource/ibm-plex-mono/latin-500.css'
 import './globals.css'
 import './directions.css'
 import LineWaves from './line-waves'
+import { Splash, splashDecision } from './splash'
+import './splash.css'
 export const metadata = {
   title: 'Slopless — Reference library',
   description:
@@ -12,8 +14,9 @@ export const metadata = {
 }
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: splashDecision }} />
         {process.env.VERCEL_ENV === 'production' && (
           <script
             defer
@@ -25,6 +28,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
         )}
       </head>
       <body>
+        <Splash />
         <LineWaves />
         {children}
       </body>

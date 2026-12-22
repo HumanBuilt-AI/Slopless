@@ -1,0 +1,60 @@
+#sl-splash {
+  display: none;
+}
+html[data-splash] #sl-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: #050609;
+  touch-action: none;
+  animation: sl-splash-out 260ms 2.05s ease-out forwards;
+}
+#sl-splash svg {
+  width: min(32vw, 40vh, 240px);
+  height: auto;
+}
+#sl-splash mask path {
+  fill: none;
+  stroke: white;
+  stroke-width: 9;
+  stroke-linecap: butt;
+  stroke-dasharray: 1 2;
+  animation: sl-splash-draw 1.2s both;
+}
+#sl-band-2 path {
+  animation-delay: 200ms;
+}
+#sl-band-3 path {
+  animation-delay: 400ms;
+}
+/* Ease out of the top cut, hold speed through the curves, then settle into the bottom cut. */
+@keyframes sl-splash-draw {
+  0% {
+    stroke-dashoffset: 1;
+    animation-timing-function: cubic-bezier(0.333, 0, 0.667, 0.333);
+  }
+  18% {
+    stroke-dashoffset: 0.86;
+    animation-timing-function: linear;
+  }
+  78% {
+    stroke-dashoffset: 0.16;
+    animation-timing-function: cubic-bezier(0.333, 0.667, 0.667, 1);
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes sl-splash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-splash] #sl-splash {
+    display: none;
+  }
+}

@@ -14,3 +14,6 @@ export function BrandMark() {
     </svg>
   )
 }
+export function BetaTag() {
+  return <span className="beta-tag">Beta</span>
+}
