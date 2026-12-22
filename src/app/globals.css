@@ -17,6 +17,8 @@
   --hover: rgb(255 255 255 / 21%);
   --edge: inset 0 1px 0 rgb(255 255 255 / 15%), inset 0 0 0 1px rgb(255 255 255 / 10%);
   --frost: blur(38px) saturate(130%);
+  --text: 'Figtree Variable', sans-serif;
+  --display: 'Gabarito Variable', sans-serif;
   --mono: 'IBM Plex Mono', monospace;
   --rail: clamp(235px, 18.5vw, 282px);
   --inset: clamp(12px, 1.25vw, 24px);
@@ -29,13 +31,8 @@ body {
   margin: 0;
   background-color: #050609;
   color: var(--ink);
-  font:
-    15px/1.45 -apple-system,
-    BlinkMacSystemFont,
-    'DM Sans Variable',
-    'Segoe UI',
-    sans-serif;
-  letter-spacing: -0.012em;
+  font: 15px/1.45 var(--text);
+  letter-spacing: -0.004em;
   -webkit-font-smoothing: antialiased;
 }
 /* Paint the photo backdrop and transparent waves behind the library and its sheets. */
@@ -162,15 +159,15 @@ h1,
 h2,
 h3,
 .brand {
+  font-family: var(--display);
   line-height: 1.16;
   text-wrap: balance;
   overflow-wrap: anywhere;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.018em;
 }
 h1 {
   min-width: 0;
   font-weight: 660;
-  letter-spacing: -0.042em;
   font-size: clamp(32px, 2.65vw, 44px);
 }
 h2 {
@@ -179,7 +176,6 @@ h2 {
 }
 h3 {
   font-size: 17px;
-  letter-spacing: -0.021em;
   font-weight: 600;
 }
 p {
@@ -211,8 +207,7 @@ aside {
   overflow: auto;
   scrollbar-width: thin;
   background:
-    linear-gradient(135deg, #deedff2e, transparent 32%, #11163c1c 73%, #cbdcff14),
-    var(--pearl);
+    linear-gradient(135deg, #deedff2e, transparent 32%, #11163c1c 73%, #cbdcff14), var(--pearl);
   backdrop-filter: blur(3px) var(--refraction, blur(2px)) saturate(130%);
   border-radius: 30px;
   box-shadow:
@@ -223,7 +218,6 @@ aside {
   display: flex;
   align-items: center;
   gap: 10px;
-  letter-spacing: -0.052em;
   font-weight: 720;
   font-size: 26px;
 }
@@ -1916,7 +1910,6 @@ dialog:has(.brief-builder) {
 }
 .agents h3 {
   font-size: 18px;
-  letter-spacing: -0.03em;
   margin-bottom: 10px;
 }
 .agent-list,
@@ -2049,7 +2042,7 @@ dialog:has(.brief-builder) {
   border: 1px solid rgb(255 255 255 / 86%);
   border-radius: 100px;
   color: #fff;
-  font: 600 10px/1.2 'DM Sans Variable', sans-serif;
+  font: 600 10px/1.2 var(--text);
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }

@@ -16,7 +16,8 @@
     "mcp:check": "node scripts/check-mcp.mjs"
   },
   "dependencies": {
-    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource-variable/figtree": "5.3.1",
+    "@fontsource-variable/gabarito": "5.3.1",
     "@fontsource/ibm-plex-mono": "5.3.2",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@supabase/supabase-js": "2.120.1",
