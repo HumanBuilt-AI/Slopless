@@ -119,6 +119,24 @@ test('setup credits saved work, opens the current default and hands off the same
   await expect(rail).toHaveCount(0)
   await button('Get started').click()
   await expect(setup).toContainText('Slopless is set up')
+  const saved = JSON.stringify(settings)
+  const meter = setup.getByRole('progressbar')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await button('Replay setup').click()
+  await expect(meter).toHaveAttribute('aria-valuenow', '0')
+  await expect(button('Edit style')).toBeDisabled()
+  await button('Stop replay').click()
+  await expect(meter).toHaveAttribute('aria-valuenow', '3')
+  await button('Replay setup').click()
+  for (const value of ['0', '1', '2', '3']) {
+    await expect(meter).toHaveAttribute('aria-valuenow', value)
+    await expect(setup.locator('.setup-mark svg')).toHaveCount(Number(value))
+  }
+  await expect(button('Replay setup')).toBeVisible()
+  await expect(button('Edit style')).toBeEnabled()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+  expect(JSON.stringify(settings)).toBe(saved)
+  await page.setViewportSize({ width: 1280, height: 720 })
   const storage = await page.evaluate(() =>
     Object.entries(localStorage).filter(([k]) => k.startsWith('slopless-setup')),
   )

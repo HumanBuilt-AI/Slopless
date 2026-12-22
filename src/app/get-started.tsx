@@ -1,7 +1,7 @@
 import { ClaudeDesktop } from './claude-desktop'
 import { antigravityCommand, mcpEndpoint } from './mcp-setup'
 import { useEffect, useState } from 'react'
-import { Check, ChevronDown, ArrowRight, Heart, UserRound } from 'lucide-react'
+import { RotateCcw, Check, ChevronDown, ArrowRight, Heart, UserRound } from 'lucide-react'
 import type { setupProgress } from '@/lib/setup'
 import './setup.css'
 import { cloud } from './client'
@@ -142,6 +142,17 @@ export function GetStarted({
   const [agent, select] = useState('Claude Code')
   const { personal, direction, steps, count, next } = progress
   const complete = next === -1
+  const [frame, setFrame] = useState<number | null>(null)
+  const replaying = complete && frame !== null
+  useEffect(() => {
+    if (frame === null) return
+    const timer = window.setTimeout(
+      () => setFrame(frame === titles.length ? null : frame + 1),
+      frame === titles.length ? 1500 : 1100,
+    )
+    return () => window.clearTimeout(timer)
+  }, [frame])
+  const shownSteps = replaying ? steps.map((_, i) => i < frame) : steps
   const descriptions = [
     personal.length
       ? personal.length +
@@ -188,31 +199,44 @@ export function GetStarted({
     <article className="guide connection">
       <div className="setup">
         <div className="setup-heading">
-          <h2>{complete ? 'Slopless is set up' : 'Finish Slopless setup'}</h2>
-          <span role="status">
-            <SetupMeter steps={steps} />
-            {count} of 3 complete
-          </span>
+          <h2>
+            {replaying ? 'Setup replay' : complete ? 'Slopless is set up' : 'Finish Slopless setup'}
+          </h2>
+          <div className="setup-controls">
+            <span role="status">
+              <SetupMeter steps={shownSteps} />
+              {replaying ? frame : count} of 3 complete
+            </span>
+            {complete && (
+              <button
+                className="text-link setup-replay"
+                onClick={() => setFrame(replaying ? null : 0)}
+              >
+                <RotateCcw aria-hidden="true" />
+                {replaying ? 'Stop replay' : 'Replay setup'}
+              </button>
+            )}
+          </div>
         </div>
         <ol>
           {titles.map((title, i) => (
             <li key={title} aria-current={i === next ? 'step' : undefined}>
-              <StepMark done={steps[i]} index={i} />
+              <StepMark done={shownSteps[i]} index={i} />
               <div>
                 <h3>
-                  {steps[i] && <span className="sr-only">Completed, </span>}
+                  {shownSteps[i] && <span className="sr-only">Completed, </span>}
                   {title}
                 </h3>
                 <p>{descriptions[i]}</p>
                 {i === 1 && (
-                  <button className="text-link" onClick={directions}>
+                  <button className="text-link" disabled={replaying} onClick={directions}>
                     View Directions
                   </button>
                 )}
               </div>
               <button
                 className={i === next ? 'btn primary' : 'btn'}
-                disabled={i === 2 && !personal.length}
+                disabled={replaying || (i === 2 && !personal.length)}
                 onClick={actions[i]}
               >
                 {labels[i]}

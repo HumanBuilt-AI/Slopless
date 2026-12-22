@@ -23,6 +23,22 @@ nav .setup-reminder button:first-child svg.lucide {
 .setup-reminder [aria-expanded='false'] svg.lucide {
   transform: rotate(-90deg);
 }
+.setup-controls,
+.setup-replay {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.setup-replay {
+  gap: 6px;
+  min-height: 40px;
+  font-size: 14px;
+}
+.setup-replay svg {
+  width: 16px;
+  height: 16px;
+}
 .setup-heading [role='status'] {
   display: inline-flex;
   align-items: center;
