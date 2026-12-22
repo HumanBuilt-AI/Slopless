@@ -22,6 +22,8 @@ def hexed(s):
 
 TAUPE, SHADE, INDIGO, CREAM, OAT, LID = map(hexed, ('9a8372', '75614f', '574c86', 'ead9bd', 'c9b99f', 'bd907a'))
 SKIN, NAIL, CLAW, BEAK, FOOT, GOLD = map(hexed, ('7f6b62', '6f5850', '4a3b38', '4b4345', '8b6656', 'f0c266'))
+HONEY, AMBER, UMBER, INK = map(hexed, ('ffc247', 'd9791c', '5a2a12', '120c0a'))
+EYE, EYE_SIZE = np.array([1.52, -1.92, 8.93]), 0.8
 PINK, ORANGE, YELLOW, LIME, GREEN, TEAL, BLUE, VIOLET, PURPLE, MAGENTA, RED = map(hexed, (
     'f2467f', 'f5853a', 'f3cb35', 'a5d63f', '5fcb5c', '34c4a6', '2fa9dc', '6a5ae0', 'a24bcf', 'dd3fae', 'ec4a45'))
 RAINBOW = [PINK, ORANGE, YELLOW, LIME, TEAL, BLUE, VIOLET, MAGENTA]
@@ -87,7 +89,7 @@ def color_head(p, n):
     cream = mix(CREAM, OAT, 0.3 + 0.3 * lumps(p, 2.6))
     x = np.abs(p[..., 0])
     socket = np.hypot((x - 1.5) / 0.95, (p[..., 2] - 8.98) / 0.8)
-    return mix(c, mix(cream, LID, 0.75 * ramp(1.05, 0.7, socket)), face)
+    return mix(c, mix(cream, LID, 0.45 * ramp(1.05, 0.7, socket)), face)
 
 
 def color_torso(p, n):
@@ -131,7 +133,7 @@ def running(field, points, colors, length=0.34, gap=0.16, slant=0.0, r=0.055):
 class Part:
     def __init__(self):
         self.felt, self.fuzz, self.thread, self.smooth, self.gold = [], [], [], [], []
-        self.gloss, self.glass, self.lens = [], [], []
+        self.gloss, self.glass, self.lens, self.eye, self.spark = [], [], [], [], []
 
 
 def build_head():
@@ -183,22 +185,6 @@ def build_head():
         o.thread += swirl(head, (2.0 * s, 2.2, 7.1), (-s, 0, 0), 0.3, PINK, 1)
         o.thread += swirl(head, (0.65 * s, 2.8, 7.2), (-s, 0, 0), 0.28, LIME, 1)
 
-    # Smiling eyes
-    for s in (-1, 1):
-        c = cast(head, np.array([1.5 * s, -5, 8.98]), (0, 1, 0))
-        center = c + [0, 0.33, 0]
-        o.felt.append(ball(center, (0.8, 0.62, 0.66), LID, 24, 16))
-        x = np.linspace(-0.64, 0.64, 21)
-        arch = 0.36 * (1 - (x / 0.64) ** 2) - 0.1
-
-        def lid(x, z):
-            y = 0.62 * np.sqrt(np.clip(1 - (x / 0.8) ** 2 - (z / 0.66) ** 2, 0, 1))
-            return center + np.stack([x, -y - 0.01, z], -1)
-        o.gloss.append(tube(lid(x, arch - 0.05), 0.03 + 0.11 * (1 - (x / 0.64) ** 2) ** 0.7, hexed('17120f'), 8))
-        cheek = np.linspace(-0.5, 0.5, 15)
-        fold = lid(cheek, -0.24 + 0.2 * (1 - (cheek / 0.5) ** 2))
-        o.felt.append(tube(fold, 0.05 + 0.07 * (1 - (cheek / 0.5) ** 2), mix(LID, CREAM, 0.25), 8))
-
     # Upper beak and glasses
     def upper(p):
         q = np.stack([np.abs(p[..., 0]) * 1.12, p[..., 1], p[..., 2]], -1)
@@ -235,6 +221,59 @@ def smooth(points, count=40):
     u = (t - i)[:, None]
     a, b, c, d = p[i], p[i + 1], p[i + 2], p[i + 3]
     return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u ** 3)
+
+
+def eyelid(center, low, high, size, color, edge):
+    """A strip of a sphere between two angles above the horizon, hinged at the corners of the eye."""
+    side, up = np.radians(np.linspace(-88, 88, 25)), np.radians(np.linspace(low, high, 20))
+    a, b = np.meshgrid(side, up, indexing='ij')
+    n = np.stack([np.sin(a), -np.cos(a) * np.cos(b), np.cos(a) * np.sin(b)], -1).reshape(-1, 3)
+    i, j = [q.reshape(-1) for q in np.meshgrid(np.arange(24), np.arange(19), indexing='ij')]
+    p, q = i * 20 + j, (i + 1) * 20 + j
+    f = np.concatenate([np.stack([p, q, q + 1], -1), np.stack([p, q + 1, p + 1], -1)])
+    near = ramp(24, 0, np.abs(np.degrees(b) - edge)).reshape(-1)
+    return Mesh(center + n * size, f, mix(color, color * 0.86, near), n)
+
+
+def rim(center, angle, size, reach=80):
+    a, b = np.radians(np.linspace(-reach, reach, 31)), np.radians(angle)
+    return center + size * np.stack([np.sin(a), -np.cos(a) * np.cos(b), np.cos(a) * np.sin(b)], -1), np.cos(a)
+
+
+def build_eyes():
+    """Amber eyes, plus the lids that hinge over them. Each returned part turns around the x axis."""
+    eyes, upper, lower = Part(), Part(), Part()
+    # Pairs of rings keep the edges of the pupil and iris crisp.
+    rings = [(0, INK), (20, INK), (21.5, UMBER), (24, AMBER), (33, HONEY), (41, HONEY), (45, AMBER), (47.5, UMBER), (49, INK), (62, INK), (80, INK), (100, INK)]
+    turn = np.linspace(0, 2 * np.pi, 72, endpoint=False)
+    for s in (-1, 1):
+        c = EYE * [s, 1, 1]
+        w = np.radians([r for r, _ in rings])
+        n = np.stack([np.sin(w)[:, None] * np.cos(turn), -np.cos(w)[:, None] * np.ones(72), np.sin(w)[:, None] * np.sin(turn)], -1)
+        # The face curves away, so aim each eye outward to center it between its lids.
+        out = np.radians(8) * s
+        n = n @ np.array([[np.cos(out), np.sin(out), 0], [-np.sin(out), np.cos(out), 0], [0, 0, 1]])
+        color = np.stack([k for _, k in rings])[:, None] * np.ones((1, 72, 1))
+        streak = 1 + 0.16 * np.sin(turn * 18 + 2 * np.sin(turn * 5)) * np.array([22 < r < 47 for r, _ in rings])[:, None]
+        # Light falls through the iris and pools low, opposite the highlight.
+        pool = 1 - 0.28 * np.sin(turn) * np.array([22 < r < 47 for r, _ in rings])[:, None]
+        color = np.clip(color * (streak * pool)[..., None], 0, 1)
+        i, j = [q.reshape(-1) for q in np.meshgrid(np.arange(len(rings) - 1), np.arange(72), indexing='ij')]
+        a, b, k = i * 72 + j, (i + 1) * 72 + j, (j + 1) % 72
+        f = np.concatenate([np.stack([a, (i + 1) * 72 + k, i * 72 + k], -1), np.stack([a, b, (i + 1) * 72 + k], -1)])
+        eyes.eye.append(Mesh(c + n.reshape(-1, 3) * EYE_SIZE, f, color.reshape(-1, 3), n.reshape(-1, 3)))
+        for x, z, r in ((-0.25, 0.27, 0.105), (0.2, -0.2, 0.05)):
+            front = unit(np.array([x, -np.sqrt(EYE_SIZE ** 2 - x * x - z * z), z]))
+            across = unit(np.cross(front, [0, 0, 1.0]))
+            eyes.spark.append(ball(c + front * EYE_SIZE, (r, r, 0.012), np.ones(3), 20, 8, np.stack([across, np.cross(front, across), front])))
+
+        upper.felt.append(eyelid(c, 41, 148, EYE_SIZE * 1.045, LID, 41))
+        path, k = rim(c, 41, EYE_SIZE * 1.045)
+        upper.gloss.append(tube(path, 0.025 + 0.05 * k ** 0.7, INK, 8))
+        lower.felt.append(eyelid(c, -150, -38, EYE_SIZE * 1.03, LID, -38))
+        path, k = rim(c, -40, EYE_SIZE * 1.03)
+        lower.felt.append(tube(path, 0.02 + 0.06 * k, mix(LID, CREAM, 0.3), 8))
+    return eyes, upper, lower
 
 
 def build_jaw():
@@ -454,7 +493,9 @@ def shade(parts):
     global TREE
     import bpy  # noqa: F401  (provides mathutils)
     from mathutils.bvhtree import BVHTree
-    solid = merge([Mesh(m.v, m.f, m.c, m.n) for o in parts.values() for m in o.felt + o.smooth])
+    # The lids slide out from under the brow, so they keep their own even tone.
+    lids = [parts.pop(name) for name in ('Eyes', 'UpperLids', 'LowerLids')]
+    solid = merge([Mesh(m.v, m.f, m.c, m.n) for o in parts.values() for m in o.felt + o.smooth] + lids[0].eye)
     TREE = BVHTree.FromPolygons(solid.v.tolist(), solid.f.tolist())
     rays = unit(rng.normal(size=(20, 3)))
     meshes = [m for o in parts.values() for m in o.felt + o.smooth + o.fuzz + o.thread]
@@ -469,6 +510,7 @@ def shade(parts):
                 k = np.clip(1 - strength * ao[i:i + len(m.v)], 0.26, 1)[:, None]
                 m.c = m.c * k ** np.array([0.92, 1.0, 0.94])
                 i += len(m.v)
+    parts.update(zip(('Eyes', 'UpperLids', 'LowerLids'), lids))
 
 
 def felt_maps(folder, size=512):
@@ -516,26 +558,31 @@ def clips():
     def bump(t, a, b, c, d):
         return ramp(a, b, t) * (1 - ramp(c, d, t))
 
+    def lids(t, blinks=(), smile=0.0, rest=0.0):
+        """Degrees the upper and lower lids close by. A smile lifts the lower lid until they meet in an arch."""
+        shut = max([max(0, 1 - abs(t - at) / 0.03) for at in blinks], default=0) * (1 - smile)
+        return dict(lids=(max(rest, 64 * shut, 25 * smile), max(9 * shut, 43 * smile)))
+
     def idle(t):
-        return dict(lift=0, breath=0.012 * wave(t, 2), head=(1.5 * wave(t, 2, 0.1), 5 * wave(t), 3 * wave(t, 1, 0.2)),
+        return dict(gaze=0, **lids(t, (0.28, 0.76, 0.84)), lift=0, breath=0.012 * wave(t, 2), head=(1.5 * wave(t, 2, 0.1), 5 * wave(t), 3 * wave(t, 1, 0.2)),
                     jaw=6 + 2 * wave(t, 2), thumb=(0, 0, 2.5 * wave(t, 2, 0.15)), phone=(1.5 * wave(t, 2), 0, -2 * wave(t, 2, 0.1)), tail=(3 * wave(t, 2), 4 * wave(t), 0))
 
     def greet(t):
         up = bump(t, 0, 0.22, 0.74, 1)
-        return dict(lift=0.35 * up * abs(wave(t, 1.5)), breath=0.02 * wave(t, 3) * up, head=(-5 * up, 0, 9 * up + 3 * wave(t, 3) * up),
+        return dict(gaze=0, **lids(t, (0.5,)), lift=0.35 * up * abs(wave(t, 1.5)), breath=0.02 * wave(t, 3) * up, head=(-5 * up, 0, 9 * up + 3 * wave(t, 3) * up),
                     jaw=12 * up, thumb=(-22 * up, 0, -(24 * up + 11 * wave(t, 4) * up)), phone=(0, 0, 8 * up), tail=(8 * wave(t, 4) * up, 0, 0))
 
     def talk(t):
-        return dict(lift=0, breath=0.012 * wave(t, 2), head=(2.5 * wave(t, 3), 4 * wave(t), 3 * wave(t, 2, 0.3)),
+        return dict(gaze=0, **lids(t, (0.2, 0.7)), lift=0, breath=0.012 * wave(t, 2), head=(2.5 * wave(t, 3), 4 * wave(t), 3 * wave(t, 2, 0.3)),
                     jaw=9 + 6 * wave(t, 6) + 4 * wave(t, 9, 0.2), thumb=(-5 + 4 * wave(t, 2), 0, -4 - 4 * wave(t, 3)), phone=(3 * wave(t, 2, 0.4), 0, 3 * wave(t, 1)), tail=(2 * wave(t, 2), 0, 0))
 
     def think(t):
-        return dict(lift=0, breath=0.012 * wave(t, 2), head=(6 + 1.5 * wave(t, 2), 20 + 3 * wave(t), -7 + 2 * wave(t, 1, 0.2)),
+        return dict(gaze=15, **lids(t, (0.6,)), lift=0, breath=0.012 * wave(t, 2), head=(6 + 1.5 * wave(t, 2), 20 + 3 * wave(t), -7 + 2 * wave(t, 1, 0.2)),
                     jaw=0, thumb=(0, 0, 2 * wave(t, 2)), phone=(-7 + 2 * wave(t, 2), 0, -5 + 1.5 * wave(t)), tail=(0, 5 * wave(t, 2), 0))
 
     def celebrate(t):
         up = bump(t, 0, 0.12, 0.86, 1)
-        return dict(lift=1.1 * up * abs(wave(t, 1.5)), breath=-0.05 * up * wave(t, 3, 0.25), head=(-7 * up, 0, 7 * wave(t, 1.5) * up),
+        return dict(gaze=0, **lids(t, smile=up), lift=1.1 * up * abs(wave(t, 1.5)), breath=-0.05 * up * wave(t, 3, 0.25), head=(-7 * up, 0, 7 * wave(t, 1.5) * up),
                     jaw=14 * up, thumb=(-12 * up, 0, -(38 * up + 10 * wave(t, 3) * up)), phone=(-8 * up, 0, 26 * up + 8 * wave(t, 3) * up), tail=(10 * wave(t, 3) * up, 0, 0))
     return [('Idle', 5.0, idle), ('Greet', 2.6, greet), ('Talk', 3.0, talk), ('Think', 4.0, think), ('Celebrate', 2.2, celebrate)]
 
@@ -543,6 +590,7 @@ def clips():
 def main(path):
     parts = dict(Legs=build_legs(), Torso=build_torso(), Tail=build_tail(), Head=build_head(), Jaw=build_jaw(),
                  ThumbWing=build_wing(-1, False), PhoneWing=build_wing(1, True))
+    parts.update(zip(('Eyes', 'UpperLids', 'LowerLids'), build_eyes()))
     shade(parts)
     glb = Glb()
     with tempfile.TemporaryDirectory() as folder:
@@ -558,12 +606,15 @@ def main(path):
         smooth=glb.material(name='Horn', pbrMetallicRoughness=dict(rough, roughnessFactor=0.42)),
         gold=glb.material(name='Gold', pbrMetallicRoughness=dict(metallicFactor=1, roughnessFactor=0.24)),
         gloss=glb.material(name='Lashes', pbrMetallicRoughness=dict(rough, roughnessFactor=0.2)),
+        eye=glb.material(name='Eyes', pbrMetallicRoughness=dict(rough, roughnessFactor=0.12)),
+        spark=glb.material(name='Highlights', emissiveFactor=[1, 1, 1], pbrMetallicRoughness=dict(rough, roughnessFactor=1)),
         glass=glb.material(name='Phone', alphaMode='BLEND', pbrMetallicRoughness=dict(rough, roughnessFactor=0.15, baseColorFactor=[1, 1, 1, 0.55])),
         lens=glb.material(name='Lenses', alphaMode='BLEND', doubleSided=True, pbrMetallicRoughness=dict(rough, roughnessFactor=0.05, baseColorFactor=[1, 1, 1, 0.07])),
     )
     tree = {  # parent, pivot
         'Owl': (None, (0, 0, 0)), 'Legs': ('Owl', (0, 0, 0)), 'Torso': ('Owl', (0, 0, 1.2)), 'Tail': ('Torso', (0, 2.2, 3.1)),
         'Head': ('Torso', (0, 0.2, 6.5)), 'Jaw': ('Head', (0, -2.45, 7.75)),
+        'Eyes': ('Head', (0, *EYE[1:])), 'UpperLids': ('Head', (0, *EYE[1:])), 'LowerLids': ('Head', (0, *EYE[1:])),
         'ThumbWing': ('Torso', (-2.8, 0.3, 6.1)), 'PhoneWing': ('Torso', (2.8, 0.3, 6.1)),
     }
     names = list(tree)
@@ -599,6 +650,9 @@ def main(path):
                   ('Torso', 'scale', [[1 - p['breath'] * 0.6, 1 + p['breath'], 1 - p['breath'] * 0.6] for p in poses]),
                   ('Head', 'rotation', [quat(*p['head']) for p in poses]),
                   ('Jaw', 'rotation', [quat(p['jaw'], 0, 0) for p in poses]),
+                  ('Eyes', 'rotation', [quat(-p['gaze'], 0, 0) for p in poses]),
+                  ('UpperLids', 'rotation', [quat(p['lids'][0], 0, 0) for p in poses]),
+                  ('LowerLids', 'rotation', [quat(-p['lids'][1], 0, 0) for p in poses]),
                   ('ThumbWing', 'rotation', [quat(*p['thumb']) for p in poses]),
                   ('PhoneWing', 'rotation', [quat(*p['phone']) for p in poses]),
                   ('Tail', 'rotation', [quat(*p['tail']) for p in poses])]
