@@ -43,6 +43,10 @@ test('the owl answers from the guide, keeps the chat open across pages and can b
   await expect(button('Ask the owl')).toBeFocused()
   await page.reload()
   await expect(page.locator('.owl-launcher.tucked')).toBeVisible()
+  await expect(button('Ask the owl').locator('.owl-ask')).toHaveText('?')
+  await expect
+    .poll(() => page.locator('.owl-peek img').evaluate((el: HTMLImageElement) => el.naturalWidth))
+    .toBeGreaterThan(0)
   await expect(page.locator('.owl-figure')).toHaveCount(0)
 })
 

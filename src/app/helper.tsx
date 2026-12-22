@@ -1,6 +1,6 @@
 'use client'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowUp, EyeOff, MessageCircleQuestion, RotateCcw, Square, X } from 'lucide-react'
+import { ArrowUp, Eye, EyeOff, RotateCcw, Square, X } from 'lucide-react'
 import {
   historyLimit,
   messageLimit,
@@ -293,7 +293,7 @@ export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>;
               title={hidden ? 'Show the owl' : 'Hide the owl'}
               onClick={() => tuck(!hidden)}
             >
-              {hidden ? <MessageCircleQuestion /> : <EyeOff />}
+              {hidden ? <Eye /> : <EyeOff />}
             </button>
             <button className="icon" aria-label="Close chat" title="Close" onClick={close}>
               <X />
@@ -388,7 +388,18 @@ export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>;
         aria-controls={open ? 'owl-chat' : undefined}
         onClick={toggle}
       >
-        {hidden ? <MessageCircleQuestion /> : <Figure mood={mood} />}
+        {hidden ? (
+          <>
+            <span className="owl-peek">
+              <img src="/owl/head.webp" alt="" width={230} height={283} />
+            </span>
+            <span className="owl-ask" aria-hidden="true">
+              ?
+            </span>
+          </>
+        ) : (
+          <Figure mood={mood} />
+        )}
       </button>
     </div>
   )

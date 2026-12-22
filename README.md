@@ -62,7 +62,7 @@ The owl in the corner of the library answers questions about Slopless, its terms
 
 - With `OPENAI_API_KEY`, signed-in questions go to `OPENAI_HELPER_MODEL` (default `gpt-6-luna`) with `store: false`. The request holds the last 12 messages, the open section and the guide. It never includes library content. Without a key, for guests, or when the model fails, the owl answers with the closest topic from the guide.
 - Each person can ask 20 questions in ten minutes per server instance. This slows a runaway client but isn't a spending cap. Set a budget in the OpenAI project too.
-- The 3D owl loads after the page settles. A still picture stands in for reduced motion and for devices without hardware graphics. **Hide the owl** leaves a small button and is remembered in the browser.
+- The 3D owl loads after the page settles. A still picture stands in for reduced motion and for devices without hardware graphics. **Hide the owl** leaves only its head in a small round button and is remembered in the browser. That picture, `public/owl/head.webp`, shows the same model without its wings.
 
 [scripts/owl](scripts/owl/build.py) sculpts the model. To change it, edit the script, then rebuild and compress the file.
 
