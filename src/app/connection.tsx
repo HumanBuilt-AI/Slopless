@@ -1,3 +1,4 @@
+import { ClaudeDesktop } from './claude-desktop'
 import { antigravityCommand, mcpEndpoint } from './mcp-setup'
 import { useEffect, useState } from 'react'
 import type { OAuthAuthorizationDetails, OAuthGrant } from '@supabase/supabase-js'
@@ -80,9 +81,7 @@ export function Connection({
     endpoint +
     (cloud ? '\ncodex mcp login ' + serverName : ' --bearer-token-env-var SLOPLESS_TOKEN')
   const prompt =
-    'Use ' +
-    (cloud ? 'slopless_cloud' : 'Slopless') +
-    ' to get a brief for a design festival homepage. Tell me which direction and references you received, and what you would borrow from each. Leave the files unchanged.'
+    'Use Slopless to call get_design_brief for a design festival homepage. Tell me which direction and references you received, and what you would borrow from each. Leave the files unchanged.'
   useEffect(() => {
     if (cloud)
       cloud.auth.oauth
@@ -144,6 +143,43 @@ export function Connection({
           </p>
         </>
       )}
+    </div>
+  )
+  return (
+    <div className="stack pad connection">
+      {cloud && <ClaudeDesktop endpoint={endpoint} />}
+      {cloud ? (
+        <details>
+          <summary>Codex, Google Antigravity and other MCP clients</summary>
+          {webSetup}
+        </details>
+      ) : (
+        <section>
+          <h3>
+            <small>01</small>Connect once
+          </h3>
+          <p>
+            Run this in the Slopless folder. Codex starts the server for this project whenever you
+            open a new chat.
+          </p>
+          <div className="line">
+            <code>npm run mcp:connect</code>
+            <CopyButton value="npm run mcp:connect" label="Copy command" />
+          </div>
+        </section>
+      )}
+      <section>
+        <h3>
+          {!cloud && <small>02</small>}
+          {cloud ? 'Test your connection' : 'Test in Codex'}
+        </h3>
+        <p>
+          Open a new chat{!cloud && ' in this project'} and paste the prompt below. Look for{' '}
+          <strong>{defaultName}</strong>, your default direction, in the response.
+        </p>
+        <blockquote>{prompt}</blockquote>
+        <CopyButton value={prompt} label="Copy test prompt" />
+      </section>
       {grants.map((g) => (
         <div className="line" key={g.client.id}>
           {g.client.name}
@@ -162,36 +198,6 @@ export function Connection({
         </div>
       ))}
       {(problem || error) && <p role="alert">{problem || error}</p>}
-    </div>
-  )
-  return (
-    <div className="stack pad connection">
-      {cloud ? (
-        webSetup
-      ) : (
-        <section>
-          <h3>
-            <small>01</small>Connect once
-          </h3>
-          <p>
-            Run this in the Slopless folder. Codex starts the server for this project whenever you
-            open a new chat.
-          </p>
-          <div className="line">
-            <code>npm run mcp:connect</code>
-            <CopyButton value="npm run mcp:connect" label="Copy command" />
-          </div>
-        </section>
-      )}
-      <section>
-        <h3>{!cloud && <small>02</small>}Test in Codex</h3>
-        <p>
-          Open a new chat{!cloud && ' in this project'} and paste the prompt below. Look for{' '}
-          <strong>{defaultName}</strong>, your default direction, in the response.
-        </p>
-        <blockquote>{prompt}</blockquote>
-        <CopyButton value={prompt} label="Copy test prompt" />
-      </section>
       <p className="helper">
         Connected clients can read directions, notes and screenshots across your library. You
         confirm each upload in Slopless.

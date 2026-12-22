@@ -411,3 +411,31 @@ test('Invitation manager creates, copies and revokes one invitation', async ({ p
   await click('Revoke invitation')
   await expect(page.getByText('Access revoked.')).toBeVisible()
 })
+
+test('Claude Desktop setup copies the hosted URL and offers a chat test without CLI steps', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await setup(page)
+  await page.getByText('Continue with Google').click()
+  await page.getByText('Skip to library').click()
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Get started').click()
+  await button('Claude Desktop').click()
+  await expect(button('Copy command')).toHaveCount(0)
+  await button('Copy Slopless URL').click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    'https://slopless.humanbuiltai.work/mcp',
+  )
+  await button('Copy test prompt').click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    'Use Slopless to call get_design_brief',
+  )
+  await button('Claude Code').click()
+  await expect(button('Copy command')).toBeVisible()
+  await button('Connect MCP').click()
+  await expect(
+    page.getByRole('dialog').getByRole('link', { name: /Claude Connectors/ }),
+  ).toHaveAttribute('href', 'https://claude.ai/customize/connectors')
+})

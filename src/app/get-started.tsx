@@ -1,3 +1,4 @@
+import { ClaudeDesktop } from './claude-desktop'
 import { antigravityCommand, mcpEndpoint } from './mcp-setup'
 import { useState } from 'react'
 import { Check, ChevronDown, ArrowRight, Heart, UserRound } from 'lucide-react'
@@ -111,11 +112,13 @@ export function GetStarted({
     steps[2] ? 'Try again' : 'Preview brief',
   ]
   const antigravity = agent === 'Google Antigravity'
+  const desktop = agent === 'Claude Desktop'
   const agents = ['Claude Code', 'Codex']
+  if (cloud) agents.unshift('Claude Desktop')
   if (cloud) agents.push('Google Antigravity')
   const claude = agent === 'Claude Code'
   const url = mcpEndpoint(window.location.origin, Boolean(cloud))
-  const name = cloud ? 'slopless_cloud' : 'slopless'
+  const name = desktop ? 'Slopless' : cloud ? 'slopless_cloud' : 'slopless'
   const command = antigravity
     ? antigravityCommand(url)
     : cloud
@@ -202,28 +205,34 @@ export function GetStarted({
             </button>
           ))}
         </div>
-        <p>
-          With the {agent} CLI installed, run this in Terminal from{' '}
-          {cloud ? 'your project folder' : 'the Slopless repository using Node 24'}.
-        </p>
-        <Snippet value={command} label="Copy command" />
-        <p>
-          {cloud
-            ? claude
-              ? 'Start Claude Code, open /mcp and select slopless_cloud to authenticate.'
-              : antigravity
-                ? 'Open Antigravity and sign in to Slopless when prompted. You can find slopless_cloud under Plugins → Installed → MCP Servers.'
-                : 'Follow the browser sign-in prompt.'
-            : 'Open a new ' +
-              agent +
-              ' session in this folder. This command connects directly to your local library.'}{' '}
-          {cloud ? 'Review the request before granting access. ' : ''}Connected agents can read
-          notes and images across all projects.
-        </p>
-        <div className="guide-meta">
-          MCP server address{!cloud ? ' · HTTP requires a local token' : ''}
-        </div>
-        <Snippet value={url} label="Copy address" />
+        {desktop ? (
+          <ClaudeDesktop endpoint={url} />
+        ) : (
+          <>
+            <p>
+              With the {agent} CLI installed, run this in Terminal from{' '}
+              {cloud ? 'your project folder' : 'the Slopless repository using Node 24'}.
+            </p>
+            <Snippet value={command} label="Copy command" />
+            <p>
+              {cloud
+                ? claude
+                  ? 'Start Claude Code, open /mcp and select slopless_cloud to authenticate.'
+                  : antigravity
+                    ? 'Open Antigravity and sign in to Slopless when prompted. You can find slopless_cloud under Plugins → Installed → MCP Servers.'
+                    : 'Follow the browser sign-in prompt.'
+                : 'Open a new ' +
+                  agent +
+                  ' session in this folder. This command connects directly to your local library.'}{' '}
+              {cloud ? 'Review the request before granting access. ' : ''}Connected agents can read
+              notes and images across all projects.
+            </p>
+            <div className="guide-meta">
+              MCP server address{!cloud ? ' · HTTP requires a local token' : ''}
+            </div>
+            <Snippet value={url} label="Copy address" />
+          </>
+        )}
         <button className="btn" onClick={connect}>
           {cloud ? 'Manage access' : 'Manage local token'}
         </button>
@@ -231,10 +240,14 @@ export function GetStarted({
       <section>
         <h3>Test the connection</h3>
         <p>
-          Paste this into a new chat in {agent}. Check that the Direction matches your default. If
-          the server is missing, check{' '}
-          {antigravity ? 'agy mcp list' : claude ? '/mcp' : 'codex mcp list'} and restart the
-          session.
+          Paste this into a new chat in {agent}. Check that the Direction matches your default.{' '}
+          {!desktop && (
+            <>
+              If the server is missing, check{' '}
+              {antigravity ? 'agy mcp list' : claude ? '/mcp' : 'codex mcp list'} and restart the
+              session.
+            </>
+          )}
         </p>
         <Snippet
           label="Copy test prompt"

@@ -65,6 +65,10 @@ These decisions apply to every project that uses this direction. Give a project 
 
 Local mode assumes a trusted, single-user machine. Only bind it to loopback. Other programs on the Mac can access the browser API. Do not expose this mode through a tunnel or proxy.
 
+## Connect Claude Desktop
+
+In hosted Slopless, open **Connect MCP** and copy the Slopless URL. In [Claude Connectors](https://claude.ai/customize/connectors), choose **Add → Custom → Web**. Enter **Slopless** and paste the URL (`https://slopless.humanbuiltai.work/mcp` for production). Continue, sign in and review library access. In a new Desktop chat, enable Slopless under **+ → Connectors** and paste the test prompt. Check that the Direction and references match your library. The Browser plugin is unrelated.
+
 ## Connect Claude Code and Codex
 
 For image briefs, Slopless sends Codex the complete brief as JSON in the first MCP text block, followed by the numbered JPEGs. This keeps the images visible in direct tool calls where Codex would otherwise read only `structuredContent`. The JSON includes `brief_text`, the optional `gut_check`, reference IDs and image indexes. Other clients and text-only calls keep the standard structured response. To verify delivery, check the actual image blocks alongside the brief. The server’s `image_count` alone cannot confirm what a client forwarded.
