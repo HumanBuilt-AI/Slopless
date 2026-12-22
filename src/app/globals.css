@@ -1993,6 +1993,11 @@ dialog:has(.brief-builder) {
   margin-bottom: 16px;
 }
 .agent-options button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: white;
   transition: none;
   border-radius: 10px;
   min-height: 40px;
@@ -2004,7 +2009,14 @@ dialog:has(.brief-builder) {
 }
 .agent-options button[aria-pressed='true'] {
   background: var(--ink);
-  color: var(--on-accent);
+  color: black;
+}
+@media (max-width: 470px) {
+  .agent-options button {
+    flex-direction: column;
+    gap: 3px;
+    padding-block: 7px;
+  }
 }
 .agents ol {
   list-style: decimal;

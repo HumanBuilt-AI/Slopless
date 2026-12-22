@@ -468,6 +468,14 @@ test('MCP agent setup and revocation', async ({ page }, info) => {
   ]) {
     await dialog.getByRole('button', { name, exact: true }).click()
     await expect(dialog).toContainText(command)
+    await expect(dialog.locator('.agent-options [aria-pressed="true"] svg')).toHaveCSS(
+      'fill',
+      'rgb(0, 0, 0)',
+    )
+    const inactive = dialog.locator('.agent-options [aria-pressed="false"] svg')
+    await expect(inactive).toHaveCount(2)
+    for (const logo of await inactive.all())
+      await expect(logo).toHaveCSS('fill', 'rgb(255, 255, 255)')
     expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy()
   }
   await expect(dialog.getByRole('button', { name: 'Antigravity', exact: true })).toHaveAttribute(

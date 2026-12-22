@@ -1,3 +1,4 @@
+import { AgentMark } from './agent-mark'
 import { ClaudeDesktop } from './claude-desktop'
 import { antigravityCommand, mcpEndpoint } from './mcp-setup'
 import { useEffect, useState } from 'react'
@@ -262,6 +263,7 @@ function AgentSetup({
         <div className="agent-options" role="group" aria-label="Installation instructions">
           {agents.map(({ name }, index) => (
             <button key={name} aria-pressed={agent === index} onClick={() => select(index)}>
+              <AgentMark name={name} />
               {name}
             </button>
           ))}
