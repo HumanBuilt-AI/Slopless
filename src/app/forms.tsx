@@ -1198,24 +1198,28 @@ export function Brief({
             ))}
           </select>
         </label>
-        <label>
-          Direction
-          <select
-            value={override}
-            onChange={(e) => {
-              prefer(e.target.value)
-              choices([], [])
-            }}
-          >
-            <option value="">
-              {direction.name} · {origin}
-            </option>
-            {library.settings.directions.map((d) => (
-              <option key={d.id}>{d.name}</option>
-            ))}
-          </select>
-        </label>
-        <p className="helper">Changing direction here affects only this brief.</p>
+        {library.settings.directions.length > 1 && (
+          <>
+            <label>
+              Direction
+              <select
+                value={override}
+                onChange={(e) => {
+                  prefer(e.target.value)
+                  choices([], [])
+                }}
+              >
+                <option value="">
+                  {direction.name} · {origin}
+                </option>
+                {library.settings.directions.map((d) => (
+                  <option key={d.id}>{d.name}</option>
+                ))}
+              </select>
+            </label>
+            <p className="helper">Changing direction here affects only this brief.</p>
+          </>
+        )}
         <label>
           What are you designing?
           <textarea
