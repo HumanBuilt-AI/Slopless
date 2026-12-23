@@ -4,7 +4,6 @@ import '@fontsource-variable/figtree/wght.css'
 import '@fontsource/ibm-plex-mono/latin-500.css'
 import './globals.css'
 import './directions.css'
-import LineWaves from './line-waves'
 import { Splash, splashDecision } from './splash'
 import { Backdrop } from './backdrop'
 import './splash.css'
@@ -35,7 +34,6 @@ export default function Root({ children }: { children: React.ReactNode }) {
       <body>
         <Splash />
         <Backdrop />
-        <LineWaves />
         {children}
       </body>
     </html>
