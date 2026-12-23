@@ -13,6 +13,9 @@ import type { Mood, Owl } from './owl-scene'
 import './helper.css'
 
 const hiddenKey = 'slopless-owl-hidden'
+// On a phone the full owl covers the library, so it starts tucked into its circle there.
+// A choice the person makes on any screen size is kept and wins from then on.
+const phone = '(max-width: 640px)'
 const starters: Record<string, string[]> = {
   directions: [
     'What is a Direction?',
@@ -167,7 +170,10 @@ function Figure({ mood, peek }: { mood: { name: Mood; at: number }; peek: boolea
 
 export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>; ai: boolean }) {
   const [open, setOpen] = useState(false)
-  const [hidden, setHidden] = useState(() => localStorage.getItem(hiddenKey) === 'yes')
+  const [hidden, setHidden] = useState(() => {
+    const saved = localStorage.getItem(hiddenKey)
+    return saved ? saved === 'yes' : matchMedia(phone).matches
+  })
   const [mood, setMood] = useState<{ name: Mood; at: number }>({ name: 'Idle', at: 0 })
   const [chat, setChat] = useState<HelperMessage[]>([])
   const [draft, setDraft] = useState('')
@@ -199,8 +205,7 @@ export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>;
   }
   function tuck(next: boolean) {
     setHidden(next)
-    if (next) localStorage.setItem(hiddenKey, 'yes')
-    else localStorage.removeItem(hiddenKey)
+    localStorage.setItem(hiddenKey, next ? 'yes' : 'no')
   }
   function reset() {
     request.current?.abort()
