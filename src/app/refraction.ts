@@ -1,6 +1,6 @@
 // WebKit cannot sample a CSS backdrop with an SVG displacement map.
-// Warp the actual waves in their shader and only rasterize overlapping artwork.
-export const waveLenses = new Set<HTMLElement>()
+// Warp the background dashes in their shader and only rasterize overlapping artwork.
+export const glassLenses = new Set<HTMLElement>()
 
 export function refractSurface(surface: HTMLElement, depth: number) {
   const opaque = matchMedia(
@@ -10,18 +10,18 @@ export function refractSurface(surface: HTMLElement, depth: number) {
   function update() {
     stop?.()
     stop = undefined
-    waveLenses.delete(surface)
+    glassLenses.delete(surface)
     surface.removeAttribute('data-lens')
     if (opaque.matches) return
     surface.setAttribute('data-lens', '')
-    waveLenses.add(surface)
+    glassLenses.add(surface)
     if (surface.classList.contains('pick-bar')) stop = refractArtwork(surface, depth)
   }
   update()
   opaque.addEventListener('change', update)
   return () => {
     opaque.removeEventListener('change', update)
-    waveLenses.delete(surface)
+    glassLenses.delete(surface)
     surface.removeAttribute('data-lens')
     stop?.()
   }
