@@ -69,18 +69,22 @@ test('glass actions and layout controls respect accessibility settings', async (
   await expect.poll(moving).toBe(false)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const segment = page.getByRole('group', { name: 'Reference layout' })
-  const lens = segment.locator('.layout-lens')
-  await expect(lens).toHaveCSS('transition-duration', '0s')
-  await expect(lens).toHaveCSS('background-color', 'rgb(242, 241, 236)')
+  const pill = () =>
+    segment.evaluate((el) => {
+      const style = getComputedStyle(el, '::before')
+      return [style.left, style.width, style.backgroundColor, style.transitionDuration]
+    })
+  const listLeft = await list.evaluate((el) => (el as HTMLElement).offsetLeft + 'px')
+  expect(await pill()).toEqual([listLeft, '43px', 'rgb(242, 241, 236)', '0s'])
+  await expect(segment).not.toHaveAttribute('data-gooey')
   // An SVG filter here can leave a purple block after the sidebar is hidden and shown.
   await expect(page.locator('#library-sidebar')).toHaveCSS('backdrop-filter', /^blur\(\S+ saturate/)
-  expect(await lens.boundingBox()).toEqual(await list.boundingBox())
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const session = await page.context().newCDPSession(page)
   await session.send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
   })
-  await expect(lens).toHaveCSS('backdrop-filter', 'none')
+  await expect(segment).toHaveCSS('background-color', 'rgb(23, 24, 27)')
   await expect(page.locator('#library-sidebar')).toHaveCSS('backdrop-filter', 'none')
   expect(
     await add.evaluate((el) => {

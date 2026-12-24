@@ -1,0 +1,77 @@
+.gooey-nav {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--control);
+  background: var(--pearl);
+  padding: 4px;
+}
+.gooey-nav::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: 4px calc(100% - var(--end)) 4px var(--left);
+  border-radius: 9px;
+  background: var(--selected);
+}
+.gooey-nav canvas {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  max-width: none;
+}
+/* Let drops pass over the controls beside the bar. */
+.gooey-nav[data-gooey] {
+  z-index: 2;
+}
+.gooey-nav[data-gooey] canvas {
+  display: block;
+}
+.gooey-nav[data-gooey]::before {
+  visibility: hidden;
+}
+/* Difference blending keeps each label legible as drops pass behind it. */
+.gooey-nav button {
+  position: relative;
+  color: white;
+  mix-blend-mode: difference;
+  border-radius: 9px;
+  outline-offset: -3px;
+}
+.gooey-nav button:focus-visible {
+  outline-color: white;
+}
+.gooey-nav button:hover {
+  background: none;
+  color: white;
+}
+@media (hover: hover) {
+  .gooey-nav button:hover:not([aria-pressed='true']) {
+    background: rgb(255 255 255 / 12%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gooey-nav button {
+    transition: background-color 200ms ease;
+  }
+  .gooey-nav:not([data-gooey])::before {
+    transition:
+      left 350ms ease,
+      right 350ms ease;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .gooey-nav.gooey-nav {
+    background: #17181b;
+  }
+  .gooey-nav:not([data-gooey])::before {
+    background: #f2f1ec;
+    transition: none;
+  }
+  .gooey-nav button {
+    mix-blend-mode: normal;
+  }
+  .gooey-nav button[aria-pressed='true'] {
+    color: var(--on-accent);
+    outline: 2px solid currentColor;
+  }
+}
