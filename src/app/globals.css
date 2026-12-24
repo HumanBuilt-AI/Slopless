@@ -718,6 +718,9 @@ textarea::placeholder {
   padding: 4px;
   font-size: 0;
 }
+.list .flip {
+  flex: none;
+}
 .ref .thumb {
   transition: transform 0.25s ease;
 }
