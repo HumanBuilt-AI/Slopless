@@ -276,10 +276,13 @@ nav button:not(.icon) {
   font-weight: 480;
   letter-spacing: -0.012em;
 }
+/* The negative margin keeps the 44px rows and the label position of a 26px icon. */
 .paper-icon {
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
+  max-width: none;
+  margin: -3px;
 }
 nav button > span:not(.avatar) {
   margin-left: auto;

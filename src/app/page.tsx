@@ -471,7 +471,7 @@ function Workspace({ user }: { user: string }) {
         Discover
       </button>
       <button onClick={() => open('gut')}>
-        <PaperIcon name="heart" />
+        <PaperIcon name="lemon" />
         Gut Check
       </button>
       <button onClick={() => go('pov')}>
@@ -482,7 +482,7 @@ function Workspace({ user }: { user: string }) {
         aria-current={view === 'directions' ? 'page' : undefined}
         onClick={() => go('directions')}
       >
-        <PaperIcon name="layers" />
+        <PaperIcon name="signpost" />
         Directions<span>{lib.settings.directions.length}</span>
       </button>
       <button aria-current={view === 'rules' ? 'page' : undefined} onClick={() => go('rules')}>
@@ -518,7 +518,7 @@ function Workspace({ user }: { user: string }) {
         aria-current={view === 'guide' ? 'page' : undefined}
         onClick={() => go('guide')}
       >
-        <PaperIcon name="guide" />
+        <PaperIcon name="rocket" />
         Get started
       </button>
       {playing && <SidebarReplay replay={replay} />}
