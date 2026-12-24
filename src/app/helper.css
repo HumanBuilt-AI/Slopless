@@ -1,6 +1,6 @@
 .owl-helper {
-  --owl: 148px;
-  --peek: 68px;
+  --owl: 178px;
+  --peek: 82px;
   position: fixed;
   right: max(18px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
@@ -47,7 +47,7 @@
   position: relative;
   width: var(--peek);
   height: var(--peek);
-  margin: 18px 4px 8px 16px;
+  margin: 22px 5px 10px 19px;
   border-radius: 50%;
   background: #574c86;
   filter: drop-shadow(0 6px 9px rgb(3 4 14 / 75%)) drop-shadow(0 0 16px rgb(218 210 255 / 30%));
@@ -81,20 +81,20 @@
 .owl-launcher.tucked::after {
   content: '';
   position: absolute;
-  inset: -20px 0 0;
+  inset: -24px 0 0;
 }
 .owl-ask {
   position: absolute;
-  top: -16px;
-  left: -15px;
+  top: -19px;
+  left: -18px;
   display: grid;
   place-items: center;
-  width: 27px;
-  height: 27px;
-  border-radius: 50% 50% 6px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50% 50% 7px;
   background: #efe3cc;
   color: #574c86;
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 800;
   line-height: 1;
 }
@@ -146,7 +146,7 @@
   color: #7d1529;
 }
 .owl-helper:has(.tucked) .owl-chat {
-  max-height: min(560px, calc(100dvh - var(--peek) - 60px));
+  max-height: min(560px, calc(100dvh - var(--peek) - 66px));
 }
 .owl-chat header {
   display: flex;
@@ -327,22 +327,22 @@
 }
 /* Keep the last row of the library clear of the owl. */
 .shell:has(.owl-launcher:not(.tucked)) main {
-  padding-bottom: 190px;
+  padding-bottom: 223px;
 }
 .shell:has(.owl-launcher.tucked) main {
-  padding-bottom: 120px;
+  padding-bottom: 140px;
 }
 @media (max-width: 640px) {
   .owl-helper {
-    --owl: 104px;
-    --peek: 60px;
+    --owl: 125px;
+    --peek: 72px;
     right: 12px;
   }
 }
 @media (max-height: 560px) {
   .owl-helper {
-    --owl: 72px;
-    --peek: 56px;
+    --owl: 86px;
+    --peek: 67px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
