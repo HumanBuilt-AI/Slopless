@@ -470,26 +470,30 @@ function Workspace({ user }: { user: string }) {
         <BookOpen />
         Design rules
       </button>
-      <SidebarProjects open={projectsOpen} toggle={showProjects} create={() => open('project')}>
-        {projects.map((p, i) => (
-          <button
-            key={p}
-            aria-current={project === p ? 'page' : undefined}
-            title={p}
-            onClick={() => go('project', p)}
-          >
-            <ProjectDot i={i} />
-            <b>{p}</b>
-            <span>{references.filter((x) => x.project === p).length}</span>
-          </button>
-        ))}
-        {!projects.length && (
-          <button onClick={() => open('project')}>
-            <FolderPlus />
-            Create a project
-          </button>
-        )}
-      </SidebarProjects>
+      <SidebarProjects
+        open={projectsOpen}
+        toggle={showProjects}
+        create={() => open('project')}
+        branches={
+          projects.length
+            ? projects.map((p, i) => ({
+                id: p,
+                label: p,
+                icon: <ProjectDot i={i} />,
+                count: references.filter((x) => x.project === p).length,
+                current: project === p,
+                select: () => go('project', p),
+              }))
+            : [
+                {
+                  id: '',
+                  label: 'Create a project',
+                  icon: <FolderPlus />,
+                  select: () => open('project'),
+                },
+              ]
+        }
+      />
       <button
         className="guide-link"
         aria-current={view === 'guide' ? 'page' : undefined}

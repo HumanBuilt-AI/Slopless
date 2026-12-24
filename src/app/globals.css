@@ -336,30 +336,6 @@ nav .group-title .group-toggle {
 .group-toggle[aria-expanded='false'] svg.lucide {
   rotate: -90deg;
 }
-.group-list {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition:
-    grid-template-rows 0.22s ease,
-    visibility 0.22s;
-}
-.group-list[data-closed] {
-  grid-template-rows: 0fr;
-  visibility: hidden;
-}
-.group-list > div {
-  display: flex;
-  flex-direction: column;
-  gap: inherit;
-  min-width: 0;
-  min-height: 0;
-  /* Clip while closing, with room for the focus ring. */
-  overflow: clip;
-  overflow-clip-margin: 6px;
-}
-nav > .group-list {
-  gap: inherit;
-}
 .dot,
 .active-key {
   display: inline-block;
