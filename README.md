@@ -58,22 +58,22 @@ In **Directions → Edit → Design memory**, enter only decisions you want to a
 
 These decisions apply to every project that uses this direction. Give a project its own direction to keep its decisions separate. A one-time override uses only the selected direction’s memory. Decisions are visible in previews, exported settings and MCP briefs, including when automatic image analysis is off. The MCP server cannot add decisions. Reviews, stars and reference selections never become memory automatically.
 
-## The owl helper
+## The paintbrush helper
 
-The owl in the corner of the library answers questions about Slopless, its terms, MCP servers and coding agents. Its knowledge lives in [helper-knowledge.ts](src/lib/helper-knowledge.ts). Update the matching topic when a feature, label or setup step changes. Its character and limits are in [helper.ts](src/lib/helper.ts). A saying is allowed in one answer out of four.
+The paintbrush in the corner of the library answers questions about Slopless, its terms, MCP servers and coding agents. Its knowledge lives in [helper-knowledge.ts](src/lib/helper-knowledge.ts). Update the matching topic when a feature, label or setup step changes. Its character and limits are in [helper.ts](src/lib/helper.ts). A saying is allowed in one answer out of four.
 
-- With `OPENAI_API_KEY`, signed-in questions go to `OPENAI_HELPER_MODEL` (default `gpt-6-luna`) with `store: false`. The request holds the last 12 messages, the open section and the guide. It never includes library content. Without a key, for guests, or when the model fails, the owl answers with the closest topic from the guide.
+- With `OPENAI_API_KEY`, signed-in questions go to `OPENAI_HELPER_MODEL` (default `gpt-6-luna`) with `store: false`. The request holds the last 12 messages, the open section and the guide. It never includes library content. Without a key, for guests, or when the model fails, the paintbrush answers with the closest topic from the guide.
 - Each person can ask 20 questions in ten minutes per server instance. This slows a runaway client but isn't a spending cap. Set a budget in the OpenAI project too.
-- The 3D owl loads after the page settles. A still picture stands in for reduced motion and for devices without hardware graphics. **Hide the owl** leaves only its head in a small round button and is remembered in the browser. The head blinks, looks toward the pointer and nods hello on hover. Its still picture, `public/owl/head.webp`, is framed like the peek in `src/app/owl-scene.ts`, so change them together.
+- The 3D paintbrush loads after the page settles. A still picture stands in for reduced motion and for devices without hardware graphics. **Hide the paintbrush** leaves only its head in a small round button and is remembered in the browser. The head blinks, looks toward the pointer and nods hello on hover. The still pictures in `public/paintbrush` are framed like the two views in [helper-scene.ts](src/app/helper-scene.ts), so change them together.
 
-[scripts/owl](scripts/owl/build.py) sculpts the model. To change it, edit the script, then rebuild and compress the file.
+[scripts/characters](scripts/characters) sculpts the models. `paintbrush.py` makes the helper and `owl.py` makes the owl on the 404 page. To change the paintbrush, edit its script, then rebuild and compress the file.
 
 ```sh
 pip install numpy pillow scikit-image bpy
-python scripts/owl/build.py owl.glb
-npx @gltf-transform/cli weld owl.glb owl-weld.glb
-npx @gltf-transform/cli simplify owl-weld.glb owl-small.glb --ratio 0.5 --error 0.0008
-npx @gltf-transform/cli meshopt owl-small.glb public/owl/owl.glb --level high
+python scripts/characters/paintbrush.py full.glb
+npx @gltf-transform/cli weld full.glb weld.glb
+npx @gltf-transform/cli simplify weld.glb small.glb --ratio 0.5 --error 0.0008
+npx @gltf-transform/cli meshopt small.glb public/paintbrush/paintbrush.glb --level high
 ```
 
 ## Your library

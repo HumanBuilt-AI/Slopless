@@ -197,56 +197,65 @@ test('save controls stay above long image results and follow scrolling', async (
   }
 })
 
-test('source glass stretches both ways and lands on the latest choice', async ({ page }) => {
-  const bar = page.getByRole('group', { name: 'Discover sources' })
-  await page.getByRole('button', { name: 'Mobbin' }).click()
-  await bar.evaluate((node) =>
-    Promise.all(node.getAnimations({ subtree: true }).map((a) => a.finished)),
+const restingPill = (node: HTMLElement) => {
+  const pill = getComputedStyle(node, '::before')
+  const selected = node.querySelector<HTMLElement>('[aria-pressed=true]')!
+  return (
+    pill.visibility === 'visible' &&
+    parseFloat(pill.left) === selected.offsetLeft &&
+    Math.abs(parseFloat(pill.width) - selected.offsetWidth) < 1
   )
-  for (const name of ['For You', 'Mobbin']) {
-    const widths = await bar.evaluate((node, name) => {
-      const pill = () => parseFloat(getComputedStyle(node, '::before').width)
-      const start = pill()
-      const target = node.querySelector<HTMLButtonElement>('button[aria-label="' + name + '"]')!
-      target.click()
-      return new Promise<number[]>((resolve) =>
-        requestAnimationFrame(() => {
-          const animations = node.getAnimations({ subtree: true })
-          for (const animation of animations) {
-            animation.pause()
-            animation.currentTime = 110
-          }
-          const middle = pill()
-          for (const animation of animations) animation.finish()
-          resolve([start, middle, target.offsetWidth, pill()])
-        }),
+}
+
+test('the source pill breaks into drops and settles on the latest choice', async ({ page }) => {
+  const bar = page.getByRole('group', { name: 'Discover sources' })
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 720 })
+    const overflow = await bar.evaluate((node) => {
+      // Change direction mid-flight, then read the page while drops are in the air.
+      for (const name of ['For You', 'Cosmos', 'Art Institute'])
+        node.querySelector<HTMLElement>('button[aria-label="' + name + '"]')!.click()
+      return new Promise<number>((resolve) =>
+        setTimeout(() => {
+          if (!node.hasAttribute('data-gooey')) throw new Error('No drops in flight')
+          resolve(document.documentElement.scrollWidth - innerWidth)
+        }, 100),
       )
-    }, name)
-    expect(widths[1]).toBeGreaterThan(Math.max(widths[0], widths[2]) + 10)
-    expect(widths[3]).toBeCloseTo(widths[2], 0)
+    })
+    expect(overflow).toBeLessThanOrEqual(0)
+    await expect(bar).not.toHaveAttribute('data-gooey')
+    await expect.poll(() => bar.evaluate(restingPill)).toBe(true)
+    await expect(bar.getByRole('button', { name: 'Art Institute' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await bar.getByRole('button', { name: 'Google Images' }).click()
+    await expect(bar).not.toHaveAttribute('data-gooey')
   }
-  for (const name of ['For You', 'Cosmos', 'Google Images'])
-    await page.getByRole('button', { name, exact: true }).click()
-  await expect
-    .poll(() => bar.evaluate((node) => parseFloat(getComputedStyle(node, '::before').left)))
-    .toBe(4)
 })
 
-test('glide tracks hover and keyboard focus without selecting until activation', async ({
-  page,
-}) => {
+test('the source pill glides without WebGL and jumps with reduced motion', async ({ page }) => {
+  const bar = page.getByRole('group', { name: 'Discover sources' })
+  await page.evaluate(() => {
+    HTMLCanvasElement.prototype.getContext = () => null
+  })
+  await bar.getByRole('button', { name: 'Cosmos' }).click()
+  await expect(bar).not.toHaveAttribute('data-gooey')
+  await expect.poll(() => bar.evaluate(restingPill)).toBe(true)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await bar.getByRole('button', { name: 'For You' }).click()
+  expect(await bar.evaluate(restingPill)).toBe(true)
+})
+
+test('hover and keyboard focus leave the source unchanged until activation', async ({ page }) => {
   const bar = page.getByRole('group', { name: 'Discover sources' })
   const google = bar.getByRole('button', { name: 'Google Images' })
-  const cosmos = bar.getByRole('button', { name: 'Cosmos' })
-  await cosmos.hover()
-  await expect(cosmos).toHaveAttribute('data-lit', '')
+  await bar.getByRole('button', { name: 'Cosmos' }).hover()
   await expect(google).toHaveAttribute('aria-pressed', 'true')
-  await page.mouse.move(0, 0)
-  await expect(google).toHaveAttribute('data-lit', '')
   await google.focus()
   await page.keyboard.press('Tab')
   const mobbin = bar.getByRole('button', { name: 'Mobbin' })
-  await expect(mobbin).toHaveAttribute('data-lit', '')
+  await expect(mobbin).toBeFocused()
   await expect(google).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('Enter')
   await expect(mobbin).toHaveAttribute('aria-pressed', 'true')

@@ -9,11 +9,12 @@ import {
 } from '@/lib/helper-chat'
 import { authHeaders, message } from './client'
 import { CopyButton } from './shared'
-import type { Mood, Owl } from './owl-scene'
+import type { Character, Mood } from './helper-scene'
 import './helper.css'
 
+// Named after the first helper, an owl. Renaming it would forget who chose to hide it.
 const hiddenKey = 'slopless-owl-hidden'
-// On a phone the full owl covers the library, so it starts tucked into its circle there.
+// On a phone the full figure covers the library, so it starts tucked into its circle there.
 // A choice the person makes on any screen size is kept and wins from then on.
 const phone = '(max-width: 640px)'
 const starters: Record<string, string[]> = {
@@ -48,7 +49,7 @@ function inline(text: string): ReactNode[] {
   })
 }
 
-/** Renders the few marks the owl uses. Everything else stays plain text. */
+/** Renders the few marks the helper uses. Everything else stays plain text. */
 export function Answer({ text }: { text: string }) {
   const blocks: ReactNode[] = []
   text.split(/^```.*$/m).forEach((part, i) => {
@@ -100,35 +101,35 @@ export function Answer({ text }: { text: string }) {
 
 function Figure({ mood, peek }: { mood: { name: Mood; at: number }; peek: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const owl = useRef<Owl>(undefined)
+  const figure = useRef<Character>(undefined)
   const latest = useRef(mood)
   const [ready, setReady] = useState(false)
   useEffect(() => {
     latest.current = mood
-    owl.current?.play(mood.name)
+    figure.current?.play(mood.name)
   }, [mood])
   useEffect(() => {
     const node = canvas.current!
     const still = matchMedia('(prefers-reduced-motion: reduce)')
     let active = true
     let running = false
-    // Rest while nobody can see the owl move, or a sheet covers it.
+    // Rest while nobody can see it move, or a sheet covers it.
     const run = () => {
       const next = !document.hidden && !still.matches && !document.querySelector('dialog[open]')
-      if (!owl.current || next === running) return
+      if (!figure.current || next === running) return
       running = next
-      owl.current.run(next)
+      figure.current.run(next)
     }
-    const glance = (e: PointerEvent) => owl.current?.glance((e.clientX / innerWidth) * 2 - 1)
+    const glance = (e: PointerEvent) => figure.current?.glance((e.clientX / innerWidth) * 2 - 1)
     // The picture is already on screen, so the model can wait until the page has settled.
     const load = setTimeout(async () => {
       if (still.matches) return
       try {
-        const { createOwl } = await import('./owl-scene')
+        const { createCharacter } = await import('./helper-scene')
         if (!active) return
-        const made = await createOwl(node, peek)
+        const made = await createCharacter(node, peek)
         if (!active) return made.dispose()
-        owl.current = made
+        figure.current = made
         made.play(latest.current.name)
         run()
         setReady(true)
@@ -148,20 +149,20 @@ function Figure({ mood, peek }: { mood: { name: Mood; at: number }; peek: boolea
       document.removeEventListener('visibilitychange', run)
       still.removeEventListener('change', run)
       window.removeEventListener('pointermove', glance)
-      owl.current?.dispose()
-      owl.current = undefined
+      figure.current?.dispose()
+      figure.current = undefined
     }
   }, [peek])
   return (
     <span
-      className={peek ? 'owl-figure owl-peek' : 'owl-figure'}
+      className={peek ? 'helper-figure helper-peek' : 'helper-figure'}
       data-ready={ready || undefined}
       aria-hidden="true"
     >
       {peek ? (
-        <img src="/owl/head.webp" alt="" width={286} height={294} />
+        <img src="/paintbrush/head.webp" alt="" width={345} height={384} />
       ) : (
-        <img src="/owl/owl.webp" alt="" width={400} height={440} />
+        <img src="/paintbrush/paintbrush.webp" alt="" width={432} height={720} />
       )}
       <canvas ref={canvas} />
     </span>
@@ -237,7 +238,7 @@ export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>;
         signal: control.signal,
         body: JSON.stringify({
           messages: next.slice(-historyLimit),
-          answered: next.filter((m) => m.role === 'owl').length,
+          answered: next.filter((m) => m.role === 'helper').length,
           view,
         } satisfies HelperRequest),
       })
@@ -262,7 +263,7 @@ export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>;
     setPending(false)
     setPartial('')
     const reply = answer.trim().slice(0, 6000)
-    if (reply) setChat([...next, { role: 'owl', text: reply }])
+    if (reply) setChat([...next, { role: 'helper', text: reply }])
     else if (failed) {
       setChat(history)
       setDraft(text)
@@ -275,13 +276,13 @@ export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>;
   }
 
   return (
-    <div className="owl-helper" role="complementary" aria-label="Slopless helper">
+    <div className="helper" role="complementary" aria-label="Slopless helper">
       {open && (
         <section
-          id="owl-chat"
-          className="owl-chat"
+          id="helper-chat"
+          className="helper-chat"
           role="dialog"
-          aria-label="Ask the owl"
+          aria-label="Ask the paintbrush"
           onKeyDown={(e) => {
             if (e.key !== 'Escape') return
             e.stopPropagation()
@@ -289,7 +290,7 @@ export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>;
           }}
         >
           <header>
-            <h2>Ask the owl</h2>
+            <h2>Ask the paintbrush</h2>
             {chat.length > 0 && (
               <button
                 className="icon"
@@ -302,8 +303,8 @@ export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>;
             )}
             <button
               className="icon"
-              aria-label={hidden ? 'Show the owl' : 'Hide the owl'}
-              title={hidden ? 'Show the owl' : 'Hide the owl'}
+              aria-label={hidden ? 'Show the paintbrush' : 'Hide the paintbrush'}
+              title={hidden ? 'Show the paintbrush' : 'Hide the paintbrush'}
               onClick={() => tuck(!hidden)}
             >
               {hidden ? <Eye /> : <EyeOff />}
@@ -312,15 +313,15 @@ export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>;
               <X />
             </button>
           </header>
-          <div className="owl-log" ref={log} role="log" aria-live="polite" aria-busy={pending}>
-            <div className="owl-says">
+          <div className="helper-log" ref={log} role="log" aria-live="polite" aria-busy={pending}>
+            <div className="helper-says">
               <p>
-                Good to see you. I know my way around Slopless, and a fair bit about MCP servers and
-                coding agents. What are you trying to do?
+                Hi there! I know my way around Slopless, and a fair bit about MCP servers and coding
+                agents. What are you making?
               </p>
             </div>
             {!chat.length && (
-              <div className="owl-starters">
+              <div className="helper-starters">
                 {(starters[view] ?? fallbackStarters).map((s) => (
                   <button key={s} onClick={() => ask(s)}>
                     {s}
@@ -329,18 +330,18 @@ export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>;
               </div>
             )}
             {chat.map((m, i) => (
-              <div key={i} className={m.role === 'owl' ? 'owl-says' : 'you-say'}>
-                <span className="sr-only">{m.role === 'owl' ? 'Owl: ' : 'You: '}</span>
-                {m.role === 'owl' ? <Answer text={m.text} /> : <p>{m.text}</p>}
+              <div key={i} className={m.role === 'helper' ? 'helper-says' : 'you-say'}>
+                <span className="sr-only">{m.role === 'helper' ? 'Paintbrush: ' : 'You: '}</span>
+                {m.role === 'helper' ? <Answer text={m.text} /> : <p>{m.text}</p>}
               </div>
             ))}
             {partial ? (
-              <div className="owl-says" aria-hidden="true">
+              <div className="helper-says" aria-hidden="true">
                 <Answer text={partial} />
               </div>
             ) : (
               pending && (
-                <p className="owl-thinking" role="status">
+                <p className="helper-thinking" role="status">
                   Thinking<i>.</i>
                   <i>.</i>
                   <i>.</i>
@@ -385,28 +386,28 @@ export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>;
               </button>
             )}
           </form>
-          <p className="owl-note">
+          <p className="helper-note">
             {ai
-              ? 'Questions are sent to OpenAI. The owl can’t see your library and can be wrong.'
-              : 'Answers come from the Slopless guide. The owl can’t see your library.'}
+              ? 'Questions are sent to OpenAI. The paintbrush can’t see your library and can be wrong.'
+              : 'Answers come from the Slopless guide. The paintbrush can’t see your library.'}
           </p>
         </section>
       )}
       <button
         ref={launcher}
-        className={hidden ? 'owl-launcher tucked' : 'owl-launcher'}
-        aria-label={open ? 'Close the owl chat' : 'Ask the owl'}
-        title={open ? undefined : 'Ask the owl'}
+        className={hidden ? 'helper-launcher tucked' : 'helper-launcher'}
+        aria-label={open ? 'Close the chat' : 'Ask the paintbrush'}
+        title={open ? undefined : 'Ask the paintbrush'}
         aria-expanded={open}
-        aria-controls={open ? 'owl-chat' : undefined}
+        aria-controls={open ? 'helper-chat' : undefined}
         onClick={toggle}
         onPointerEnter={(e) => {
           if (hidden && !open && !pending && e.pointerType === 'mouse') feel('Greet')
         }}
       >
-        <Figure key={hidden ? 'peek' : 'owl'} mood={mood} peek={hidden} />
+        <Figure key={hidden ? 'peek' : 'full'} mood={mood} peek={hidden} />
         {hidden && (
-          <span className="owl-ask" aria-hidden="true">
+          <span className="helper-ask" aria-hidden="true">
             ?
           </span>
         )}

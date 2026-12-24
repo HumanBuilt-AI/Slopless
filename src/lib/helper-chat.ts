@@ -21,7 +21,7 @@ export const helperRequest = z.strictObject({
           role: z.literal('user'),
           text: z.string().trim().min(1).max(messageLimit),
         }),
-        z.strictObject({ role: z.literal('owl'), text: z.string().trim().min(1).max(6000) }),
+        z.strictObject({ role: z.literal('helper'), text: z.string().trim().min(1).max(6000) }),
       ]),
     )
     .min(1)
