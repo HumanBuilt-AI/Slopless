@@ -39,6 +39,7 @@ import { DirectionFlow, Directions, ProjectDirection } from './directions'
 import { FlipCard } from './FlipCard'
 import { ReferenceBack } from './reference-back'
 import { ProjectFolders } from './project-folders'
+import { SidebarProjects, useProjectsOpen } from './sidebar-projects'
 import { GlassSurface } from './GlassSurface'
 import { GutCheck } from './gut-check'
 import { GetStarted, SetupReminder, SidebarReplay, useSetupReplay } from './get-started'
@@ -161,6 +162,7 @@ function Workspace({ user }: { user: string }) {
         })
     })
   }
+  const [projectsOpen, showProjects] = useProjectsOpen(user)
   const [hideSidebar, setHideSidebar] = useState(false)
   const railButton = useRef<HTMLButtonElement>(null)
   const expandButton = useRef<HTMLButtonElement>(null)
@@ -474,35 +476,26 @@ function Workspace({ user }: { user: string }) {
         <BookOpen />
         Design rules
       </button>
-      <div className="group-title">
-        Projects
-        <button
-          aria-label="Create project from sidebar"
-          title="New project"
-          className="icon"
-          onClick={() => open('project')}
-        >
-          <Plus />
-        </button>
-      </div>
-      {projects.map((p, i) => (
-        <button
-          key={p}
-          aria-current={project === p ? 'page' : undefined}
-          title={p}
-          onClick={() => go('project', p)}
-        >
-          <ProjectDot i={i} />
-          <b>{p}</b>
-          <span>{references.filter((x) => x.project === p).length}</span>
-        </button>
-      ))}
-      {!projects.length && (
-        <button onClick={() => open('project')}>
-          <FolderPlus />
-          Create a project
-        </button>
-      )}
+      <SidebarProjects open={projectsOpen} toggle={showProjects} create={() => open('project')}>
+        {projects.map((p, i) => (
+          <button
+            key={p}
+            aria-current={project === p ? 'page' : undefined}
+            title={p}
+            onClick={() => go('project', p)}
+          >
+            <ProjectDot i={i} />
+            <b>{p}</b>
+            <span>{references.filter((x) => x.project === p).length}</span>
+          </button>
+        ))}
+        {!projects.length && (
+          <button onClick={() => open('project')}>
+            <FolderPlus />
+            Create a project
+          </button>
+        )}
+      </SidebarProjects>
       <button
         className="guide-link"
         aria-current={view === 'guide' ? 'page' : undefined}
@@ -1021,6 +1014,7 @@ function Workspace({ user }: { user: string }) {
             <NewProject
               done={(name) => {
                 save({ ...lib, projects: [...projects, name] })
+                showProjects(true)
                 if (!current || draft.files?.length) {
                   if (view !== 'guide') {
                     choose(name)

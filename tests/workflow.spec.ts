@@ -1115,3 +1115,40 @@ test('retrying a batch only uploads the failed files', async ({ page }) => {
   for (const title of ['archive', 'north', 'tidal'])
     await expect(button('Open ' + title)).toBeVisible()
 })
+
+test('the sidebar project list collapses, stays collapsed and opens for a new project', async ({
+  page,
+}) => {
+  const library = { ...examples(), settings: { ...initialSettings(), revision: 1 } }
+  await page.route('**/api/library', (route) =>
+    route.fulfill({
+      json: route.request().method() === 'POST' ? { name: 'Winter launch' } : library,
+    }),
+  )
+  await page.goto('/')
+  const nav = page.getByRole('navigation', { name: 'Library' })
+  const toggle = nav.getByRole('button', { name: 'Projects', exact: true })
+  const first = nav.getByRole('button', { name: /Studio site/ })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(first).toBeVisible()
+  await toggle.focus()
+  await page.keyboard.press('Enter')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(first).toHaveCount(0)
+  await page.reload()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(first).toHaveCount(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  await expect(first).toBeVisible()
+  await toggle.click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.setViewportSize({ width: 1280, height: 850 })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await nav.getByRole('button', { name: 'Create project from sidebar' }).click()
+  await page.getByLabel('Project name').fill('Winter launch')
+  await page.getByRole('button', { name: 'Create project', exact: true }).click()
+  await expect(nav.getByRole('button', { name: /Winter launch/ })).toBeVisible()
+})
