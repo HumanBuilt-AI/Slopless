@@ -9,7 +9,7 @@ const photos: Photo[] = [
   { name: 'mural', at: [40.743, -73.999] },
   { name: 'river-monroe-day', at: [41.879, -87.638] },
   { name: 'neon', at: [40.719, -74.005] },
-  { name: 'belmont-harbor' },
+  { name: 'belmont-harbor', at: [41.943, -87.637] },
   { name: 'fountain', at: [40.731, -73.997] },
   { name: 'chicago-facade', at: [41.879, -87.634] },
 ]
