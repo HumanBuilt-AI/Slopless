@@ -1,0 +1,183 @@
+.lemon {
+  --look-rest: 0.9%;
+  --look-x: 0;
+  --look-y: 0;
+  position: absolute;
+  right: 34px;
+  bottom: 74px;
+  z-index: 2;
+  width: 174px;
+  pointer-events: none;
+}
+.lemon-figure {
+  position: relative;
+  aspect-ratio: 530 / 930;
+}
+/* Soft light behind the character keeps its black arms visible on dark panels. */
+.lemon-figure::before {
+  content: '';
+  position: absolute;
+  inset: -6% -28% -8%;
+  background: radial-gradient(closest-side, #fff0c44d, #fff0c421 55%, #fff0c400);
+}
+.lemon-figure::after {
+  content: '';
+  position: absolute;
+  inset: auto 4% -1.2% 2%;
+  height: 6%;
+  background: radial-gradient(closest-side, #000b, #0000);
+}
+.lemon-hop,
+.lemon-body-group,
+.lemon-breathe,
+.lemon img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.lemon img {
+  max-width: none;
+}
+.lemon-hop {
+  z-index: 1;
+  transform-origin: 50% 98%;
+}
+.lemon-body-group {
+  transform-origin: 49% 72%;
+}
+.lemon-breathe {
+  transform-origin: 49% 74%;
+  animation: lemon-breathe 3.6s ease-in-out infinite;
+}
+.lemon .lemon-leaf {
+  transform-origin: 37.7% 8%;
+  animation: lemon-leaf 4.7s ease-in-out infinite;
+}
+.lemon .lemon-closed {
+  opacity: 0;
+  animation: lemon-blink 5.2s linear infinite;
+}
+.lemon .lemon-pupils {
+  transition: transform 0.16s ease-out;
+  /* Glances at the card beside it, and stays inside the whites of the eyes. */
+  transform: translate(
+    clamp(0%, var(--look-rest) + var(--look-x) * 2.6%, 4.7%),
+    calc(var(--look-y) * 0.4%)
+  );
+}
+.lemon .lemon-browl,
+.lemon .lemon-browr {
+  transition: transform 0.22s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.lemon .lemon-browl {
+  transform-origin: 40.6% 30.6%;
+}
+.lemon .lemon-browr {
+  transform-origin: 65.5% 28%;
+}
+.lemon[data-mood='no'] .lemon-browl {
+  transform: translateY(2.2%) rotate(8deg);
+}
+.lemon[data-mood='no'] .lemon-browr {
+  transform: translateY(2%) rotate(-9deg);
+}
+.lemon[data-mood='meh'] .lemon-browr {
+  transform: translateY(-2.6%) rotate(5deg);
+}
+.lemon[data-mood='love'] .lemon-browl {
+  transform: translateY(-2.3%) rotate(-9deg);
+}
+.lemon[data-mood='love'] .lemon-browr {
+  transform: translateY(-2.6%) rotate(6deg);
+}
+.lemon-say {
+  position: relative;
+  z-index: 2;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 14px auto;
+  padding: 11px 14px;
+  border-radius: 16px;
+  background: #fff6d6;
+  color: #1b1c1f;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: left;
+  text-wrap: balance;
+  transition:
+    opacity 0.2s,
+    transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.lemon-say[data-empty='true'] {
+  opacity: 0;
+  transform: scale(0.9);
+}
+.lemon-say::after {
+  content: '';
+  position: absolute;
+  right: 64px;
+  bottom: -6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+@keyframes lemon-breathe {
+  50% {
+    transform: scale(1.012, 0.988);
+  }
+}
+@keyframes lemon-leaf {
+  40% {
+    transform: rotate(-5deg);
+  }
+  60% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes lemon-blink {
+  0%,
+  95.9%,
+  98.5%,
+  100% {
+    opacity: 0;
+  }
+  96%,
+  98.4% {
+    opacity: 1;
+  }
+}
+/* With no room beside the card, it peeks over the top of the window. */
+@media (max-width: 900px) {
+  .lemon {
+    --look-rest: 2.4%;
+    inset: -102px 12px auto 24px;
+    width: auto;
+    height: 102px;
+    z-index: 0;
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 18px;
+    clip-path: inset(-30px -20px 0);
+  }
+  .lemon-figure {
+    flex: none;
+    width: 118px;
+  }
+  .lemon-say {
+    margin: 22px 0 0;
+  }
+  .lemon-say::after {
+    inset: 13px auto auto -6px;
+  }
+}
+@media (max-height: 560px) {
+  .lemon {
+    display: none;
+  }
+}

@@ -22,9 +22,10 @@ import {
   resolveDirection,
 } from '@/lib/directions'
 import { purposeLines, same, type Reference } from '@/lib/model'
-import { gutSummary } from '@/lib/gut-check'
+import { gutPreferences, gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
 import { Editor, NewProject } from './forms'
+import { GlassSurface } from './GlassSurface'
 import { ActionButton, Artwork, Brand, CopyButton, Modal, useAction } from './shared'
 import { api, mcpLibrary, type State } from './client'
 
@@ -75,15 +76,18 @@ export function ProjectDirection({ library, project, save }: { project: string }
 
 export function Directions({
   library,
+  gutCheck,
   edit,
   brief,
 }: {
   library: State
+  gutCheck: () => void
   edit: (d?: Direction) => void
   brief: (name: string) => void
 }) {
   const s = library.settings
   const refs = optionsFor(library)
+  const learned = gutSummary(gutPreferences(s.gutCheck))
   return (
     <div className="direction-list">
       <p>
@@ -122,6 +126,15 @@ export function Directions({
                 {items.length} {items.length === 1 ? 'reference' : 'references'}
                 {assigned.length ? ' · ' + assigned.join(', ') : ''}
               </small>
+              {s.defaultId === d.id && (
+                <div className="learned">
+                  {learned && <span>Learned from Gut Check · {learned}</span>}
+                  <button className="text-link" onClick={gutCheck}>
+                    {s.gutCheck ? 'Keep rating' : 'Teach it what you like with Gut Check'}
+                    <ArrowRight />
+                  </button>
+                </div>
+              )}
             </div>
             <div className="actions">
               <button className="btn" onClick={() => edit(d)}>
@@ -281,6 +294,7 @@ export function DirectionFlow({
   const [task, change] = useState('Design a portfolio homepage')
   const { run, pending, error } = useAction()
   const items = optionsFor(library)
+  const learned = gutSummary(gutPreferences(s.gutCheck))
   const picks = draft.picks
   // Keep an explicitly chosen starter visible even when the catalog is closed.
   const choices = items.filter(
@@ -386,7 +400,9 @@ export function DirectionFlow({
             ) : (
               <ReferenceTransform />
             )}
-            <h1>Less slop. More you.</h1>
+            <h1>
+              <span>Less slop.</span> <span>More you.</span>
+            </h1>
             <p>
               That folder full of screenshots? It’s finally got a job. Slopless turns your
               inspiration into creative direction for Claude, Codex, or Antigravity.
@@ -513,7 +529,7 @@ export function DirectionFlow({
           </div>
         )}
         {isChoosing && (
-          <div className="pick-bar">
+          <GlassSurface className="pick-bar" depth={34}>
             <div className="selection-count" aria-live="polite">
               <span>{picks.length} selected</span>
               {picks.length === 0 && <small>Images are optional</small>}
@@ -542,7 +558,7 @@ export function DirectionFlow({
               {picks.length ? 'Continue' : 'Start with words'}
               <ArrowRight />
             </ActionButton>
-          </div>
+          </GlassSurface>
         )}
         {step === 'refine' && (
           <div className="refine-page">
@@ -678,10 +694,17 @@ export function DirectionFlow({
                   </div>
                 </details>
                 {s.defaultId === draft.id ? (
-                  <p className="helper">
-                    This is your default direction. Use it by asking your agent to design with
-                    Slopless.
-                  </p>
+                  <>
+                    {learned && (
+                      <p className="helper">
+                        <strong>Learned from Gut Check</strong> · {learned} Updates as you rate.
+                      </p>
+                    )}
+                    <p className="helper">
+                      This is your default direction. Use it by asking your agent to design with
+                      Slopless.
+                    </p>
+                  </>
                 ) : (
                   <label className="opt">
                     <input

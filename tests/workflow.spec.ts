@@ -1,9 +1,38 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator } from '@playwright/test'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { examples } from '../src/lib/examples'
 import { initialSettings } from '../src/lib/directions'
+
+test('the wordmark and beta tag stay on one line at every sidebar width', async ({ page }) => {
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.goto('/')
+  for (const width of [320, 850, 851, 1016, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 850 })
+    const header = page.locator(width > 850 ? '.rail-top' : '.mobile')
+    const brand = header.locator('.brand')
+    await expect(brand).toBeVisible()
+    const { lines, tagLines, end, icon } = await brand.evaluate((el) => {
+      const count = (node: Node) => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        return new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size
+      }
+      const tag = el.querySelector('.beta-tag')!
+      return {
+        lines: count(tag.previousSibling!),
+        tagLines: count(tag.firstChild!),
+        end: tag.getBoundingClientRect().right,
+        icon: el.parentElement!.querySelector('.icon')!.getBoundingClientRect().left,
+      }
+    })
+    expect({ width, lines, tagLines }).toEqual({ width, lines: 1, tagLines: 1 })
+    expect(end).toBeLessThanOrEqual(icon)
+  }
+})
 
 test('glass actions and layout controls respect accessibility settings', async ({ page }) => {
   await page.route('**/api/library', (route) =>
@@ -13,7 +42,7 @@ test('glass actions and layout controls respect accessibility settings', async (
   const add = page.getByRole('button', { name: 'Add reference', exact: true })
   const edge = () => add.evaluate((el) => getComputedStyle(el, '::before').content)
   await add.hover({ position: { x: 10, y: 12 } })
-  await expect(add).toHaveCSS('backdrop-filter', /blur/)
+  await expect(add).toHaveCSS('background-color', 'rgb(255, 149, 82)')
   const first = await add.evaluate((el) => el.style.getPropertyValue('--light-at'))
   expect(first).toContain('px')
   await add.hover({ position: { x: 80, y: 12 } })
@@ -33,30 +62,60 @@ test('glass actions and layout controls respect accessibility settings', async (
       .evaluate((el) => el.getAnimations().some((animation) => animation.id === 'reference-layout'))
   expect(await moving()).toBe(false)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.getByRole('button', { name: 'Grid view' }).click()
-  expect(await moving()).toBe(true)
-  await list.click()
-  expect(await moving()).toBe(true)
+  // The move lasts 310ms, so look in the same step as the click. A busy machine can take longer
+  // than that to answer a second question.
+  const clickMoves = (button: Locator) =>
+    button.evaluate((el: HTMLElement) => {
+      el.click()
+      return document
+        .querySelector('.collection .folder-stack')!
+        .getAnimations()
+        .some((animation) => animation.id === 'reference-layout')
+    })
+  expect(await clickMoves(page.getByRole('button', { name: 'Grid view' }))).toBe(true)
+  expect(await clickMoves(list)).toBe(true)
   await expect.poll(moving).toBe(false)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const segment = page.getByRole('group', { name: 'Reference layout' })
-  expect(await segment.evaluate((el) => getComputedStyle(el, '::before').transitionDuration)).toBe(
-    '0s',
-  )
+  const pill = () =>
+    segment.evaluate((el) => {
+      const style = getComputedStyle(el, '::before')
+      return [style.left, style.width, style.backgroundColor, style.transitionDuration]
+    })
+  const listLeft = await list.evaluate((el) => (el as HTMLElement).offsetLeft + 'px')
+  expect(await pill()).toEqual([listLeft, '43px', 'rgb(242, 241, 236)', '0s'])
+  await expect(segment).not.toHaveAttribute('data-gooey')
+  // An SVG filter here can leave a purple block after the sidebar is hidden and shown.
+  await expect(page.locator('#library-sidebar')).toHaveCSS('backdrop-filter', /^blur\(\S+ saturate/)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const session = await page.context().newCDPSession(page)
   await session.send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
   })
+  await expect(segment).toHaveCSS('background-color', 'rgb(23, 24, 27)')
+  await expect(page.locator('#library-sidebar')).toHaveCSS('backdrop-filter', 'none')
   expect(
     await add.evaluate((el) => {
       const style = getComputedStyle(el)
       return [style.backdropFilter, style.backgroundColor, style.transitionDuration]
     }),
-  ).toEqual(['none', 'rgb(237, 243, 255)', '0s'])
+  ).toEqual(['none', 'rgb(255, 122, 43)', '0s'])
   await add.hover()
-  await expect(add).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(add).toHaveCSS('background-color', 'rgb(255, 149, 82)')
   expect(await edge()).toBe('none')
+
+  await page.getByRole('navigation').getByText('Directions').click()
+  await page.getByRole('button', { name: 'New direction' }).click()
+  const bar = page.locator('.pick-bar')
+  await expect(bar).toHaveCSS('backdrop-filter', 'none')
+  await session.send('Emulation.setEmulatedMedia', { features: [] })
+  await expect(bar).toHaveCSS('backdrop-filter', /url\(/)
+  await page.getByRole('button', { name: 'Select Forma Studio' }).click()
+  await expect(bar).toContainText('1 selected')
+  await page.setViewportSize({ width: 320, height: 640 })
+  await expect(bar).toBeInViewport({ ratio: 1 })
+  await bar.getByRole('button', { name: 'Deselect Forma Studio' }).click()
+  await expect(bar).toContainText('0 selected')
 })
 
 test('All references groups artwork by project and keeps search and stars at image level', async ({
@@ -152,8 +211,11 @@ test('portrait references keep their framing and align with adjacent previews', 
       json: { ...library, references, settings: { ...initialSettings(), revision: 1 } },
     }),
   )
+  // The click leaves the pointer over a card, which lifts on hover. Measure the cards at rest.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await page.getByRole('button', { name: 'Open Studio site folder' }).click()
+  await page.mouse.move(0, 0)
   const thumbs = page.locator('.library-grid .thumb')
   await expect(thumbs).toHaveCount(3)
   for (const width of [390, 1440]) {
@@ -268,6 +330,13 @@ test('Save, reload, search, star, edit, preview brief, delete', async ({ page })
   await button('Delete reference').click()
   await button('Delete').click()
   await expect(button('Open Wildflowers')).toHaveCount(0)
+
+  // The local library is shared across tests. Remove only this now-empty project.
+  const cleanup = await page.request.post('/api/library', {
+    headers: { 'X-Slopless': '1' },
+    data: { action: 'delete-project', project: 'Garden', mode: 'empty' },
+  })
+  await expect(cleanup).toBeOK()
 })
 test('MCP SDK client completes a real tool and upload round trip', async ({
   page,
@@ -427,6 +496,10 @@ test('workspace removes only starter content and works with an empty library', a
   await page.getByRole('button', { name: 'Workspace', exact: true }).click()
   await page.getByText('Clear starter examples').click()
   await page.getByRole('button', { name: 'Remove examples' }).click()
+  await expect(page.getByRole('button', { name: 'All references 0', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  )
   await expect(page.locator('.folder')).toHaveCount(0)
   await expect(page.getByRole('heading', { name: 'Add your first reference' })).toBeVisible()
   await page
@@ -653,6 +726,17 @@ test('Codex setup separates the project server from token-based HTTP', async ({ 
   await dialog.getByText('Connect another client over HTTP', { exact: false }).click()
   await expect(dialog.getByText('Create local token')).toBeVisible()
   await expect(dialog).toContainText('codex mcp add slopless_http --url')
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { key: 'local-example-for-reveal-only' } }),
+  )
+  await dialog.getByText('Create local token').click()
+  const token = dialog.locator('.key-chars')
+  await expect(token).toContainText('•')
+  await dialog.getByRole('button', { name: 'Reveal token' }).click()
+  await expect(token).toHaveText('local-example-for-reveal-only')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  await expect(token).not.toContainText('local-example-for-reveal-only')
 })
 
 test('project previews, deliberate selections and the MCP handoff agree', async ({
@@ -669,25 +753,34 @@ test('project previews, deliberate selections and the MCP handoff agree', async 
   await button('Build brief').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('combobox', { name: 'Project', exact: true }).selectOption('Studio site')
-  const gallery = dialog.locator('.dome-window')
-  const tile = gallery.locator('button[tabindex="0"]').first()
-  const transform = () => tile.evaluate((el) => getComputedStyle(el).transform)
-  const initial = await transform()
-  await expect.poll(transform).not.toBe(initial)
-  await tile.hover({ force: true })
+  const gallery = dialog.locator('.infinite-menu')
+  const info = gallery.locator('.infinite-menu-info')
+  const title = info.locator('h3')
+  const include = info.getByRole('button')
+  // Software rendering on CI takes a few seconds to come to rest.
+  const settled = () => expect(info).toHaveAttribute('data-moving', 'false', { timeout: 15000 })
+  await settled()
+  const initial = (await title.textContent())!
+  await expect(title).not.toHaveText(initial, { timeout: 20000 })
+  const box = (await gallery.boundingBox())!
+  const x = box.x + box.width / 2
+  const y = box.y + box.height * 0.4
+  await page.mouse.move(x, y)
   await page.mouse.down()
-  const paused = await transform()
   await expect(button('Play rotation')).toBeVisible()
-  expect(await transform()).toBe(paused)
-  await page.mouse.move(730, 300, { steps: 6 })
+  await page.mouse.move(x - 150, y - 40, { steps: 6 })
+  await expect(info).toHaveAttribute('data-moving', 'true')
   await page.mouse.up()
-  await expect(gallery.locator('[aria-pressed=true]')).toHaveCount(0)
-  await tile.focus()
-  await page.keyboard.press('ArrowRight')
-  await tile.click()
+  await settled()
+  await expect(include).toHaveAttribute('aria-pressed', 'false')
+  await page.mouse.click(x, y)
+  await expect(include).toHaveAttribute('aria-pressed', 'true')
+  await expect(include).toHaveText('1')
   await expect(dialog.getByLabel('Use only my selections')).toBeChecked()
-  await dialog.screenshot({ path: 'test-results/brief-dome.png' })
-  await tile.click()
+  await dialog.screenshot({ path: 'test-results/brief-gallery.png' })
+  await gallery.focus()
+  await page.keyboard.press('Enter')
+  await expect(include).toHaveAttribute('aria-pressed', 'false')
   const task = 'An Instagram ad for an AI voice recorder. $420 in January 2027.'
   await dialog.getByLabel('What are you designing?').fill(task)
   await button('Generate brief').click()
@@ -753,19 +846,20 @@ test('switching preview pages keeps chosen IDs and changing projects clears them
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await project.selectOption('Studio site')
   await expect(button('Play rotation')).toBeVisible()
-  const current = dialog.locator('.dome-window button[tabindex="0"]').first()
-  await current.focus()
-  const titles = new Set<string | null>()
-  const first = await current.getAttribute('title')
-  for (let i = 0; i < library.references.length; i++) {
-    titles.add(await current.getAttribute('title'))
+  const gallery = dialog.locator('.infinite-menu')
+  const current = gallery.locator('h3')
+  await expect(gallery.locator('.infinite-menu-info')).toHaveAttribute('data-moving', 'false')
+  await gallery.focus()
+  const titles = library.references.map((r) => r.title)
+  await expect(current).toHaveText(titles[0])
+  for (const title of [...titles.slice(1), titles[0]]) {
     await page.keyboard.press('ArrowRight')
+    await expect(current).toHaveText(title)
   }
-  expect(titles.size).toBe(library.references.length)
-  await expect(current).toHaveAttribute('title', first!)
   await page.keyboard.press('ArrowLeft')
+  await expect(current).toHaveText(titles.at(-1)!)
   await page.keyboard.press('ArrowRight')
-  await expect(current).toHaveAttribute('title', first!)
+  await expect(current).toHaveText(titles[0])
   await dialog.getByLabel('What are you designing?').fill('An AI recorder')
   await dialog.locator('.reference-picker summary').click()
   await button('Next').click()
@@ -788,6 +882,24 @@ test('switching preview pages keeps chosen IDs and changing projects clears them
   await button('Generate brief').click()
   await expect(dialog).toContainText('No matching references')
   await expect(dialog.locator('img')).toHaveCount(0)
+})
+
+test('the brief still works when the browser cannot draw the gallery', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null
+  })
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Build brief').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: 'Project', exact: true }).selectOption('Studio site')
+  await expect(dialog).toContainText('Use Choose references instead.')
+  await dialog.locator('.reference-picker summary').click()
+  await button('Select Forma Studio').click()
+  await expect(dialog.locator('.reference-picker summary')).toContainText('1 selected')
 })
 
 test('a single project stays flat until a second project is created', async ({ page }) => {
@@ -975,7 +1087,7 @@ test('the native file chooser accepts several images and saves each in the chose
     'src/app/icon.svg',
   ])
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Skipped 1')
-  await expect(page.getByText('2 images selected')).toBeVisible()
+  await expect(page.getByText('2 files selected')).toBeVisible()
   await page.getByLabel('Designer note').fill('Folder import note')
   await button('Save 2 references').click()
   await expect(button('Open forma')).toBeVisible()
@@ -1014,4 +1126,148 @@ test('retrying a batch only uploads the failed files', async ({ page }) => {
   expect(requests).toBe(4)
   for (const title of ['archive', 'north', 'tidal'])
     await expect(button('Open ' + title)).toBeVisible()
+})
+
+test('the project tree traces a line to the open project and fits narrow and wide sidebars', async ({
+  page,
+}) => {
+  const library = { ...examples(), settings: { ...initialSettings(), revision: 1 } }
+  library.projects.push('A project with a very long name that cannot fit')
+  await page.route('**/api/library', (route) => route.fulfill({ json: library }))
+  await page.goto('/')
+  const tree = page.locator('#library-sidebar .branch-tree')
+  const rows = tree.getByRole('button')
+  const traced = () =>
+    tree
+      .locator('.branch-reach')
+      .evaluateAll((lines) => lines.map((el) => parseFloat(getComputedStyle(el).strokeDashoffset)))
+  await expect(rows).toHaveCount(4)
+  expect((await traced()).every((offset) => offset > 0)).toBe(true)
+  for (const i of [1, 2]) {
+    await rows.nth(i).click()
+    await expect(rows.nth(i)).toHaveAttribute('aria-current', 'page')
+    await expect.poll(async () => (await traced()).indexOf(0)).toBe(i)
+    expect((await traced()).filter((offset) => offset === 0)).toHaveLength(1)
+  }
+  for (const height of [700, 900]) {
+    await page.setViewportSize({ width: 1280, height })
+    for (const width of [220, 420]) {
+      await page.addStyleTag({ content: `#library-sidebar { width: ${width}px }` })
+      const fits = await tree.evaluate((el) => {
+        const edge = el.closest('nav')!.getBoundingClientRect().right
+        return Array.from(el.querySelectorAll('button'), (button) => ({
+          height: button.getBoundingClientRect().height,
+          inside:
+            button.getBoundingClientRect().right <= edge &&
+            button.lastElementChild!.getBoundingClientRect().right <= edge,
+        }))
+      })
+      expect(fits).toEqual(Array(4).fill({ height: 35, inside: true }))
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await expect(page.locator('dialog .branch').first()).toHaveCSS('height', '44px')
+})
+
+test('the sidebar project list collapses, stays collapsed and opens for a new project', async ({
+  page,
+}) => {
+  const library = { ...examples(), settings: { ...initialSettings(), revision: 1 } }
+  await page.route('**/api/library', (route) =>
+    route.fulfill({
+      json: route.request().method() === 'POST' ? { name: 'Winter launch' } : library,
+    }),
+  )
+  await page.goto('/')
+  const nav = page.getByRole('navigation', { name: 'Library' })
+  const toggle = nav.getByRole('button', { name: 'Projects', exact: true })
+  const first = nav.getByRole('button', { name: /Studio site/ })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  await expect(first).toBeVisible()
+  await toggle.focus()
+  await page.keyboard.press('Enter')
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(first).toHaveCount(0)
+  await page.reload()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(first).toHaveCount(0)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await toggle.click()
+  await expect(first).toBeVisible()
+  await toggle.click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.setViewportSize({ width: 1280, height: 850 })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await nav.getByRole('button', { name: 'Create project from sidebar' }).click()
+  await page.getByLabel('Project name').fill('Winter launch')
+  await page.getByRole('button', { name: 'Create project', exact: true }).click()
+  await expect(nav.getByRole('button', { name: /Winter launch/ })).toBeVisible()
+})
+
+test('the sidebar sits against the left edge and resizes within its limits', async ({ page }) => {
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const sidebar = page.locator('#library-sidebar')
+  const handle = page.getByRole('separator', { name: 'Resize sidebar' })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const width = () => sidebar.evaluate((el) => el.getBoundingClientRect().width)
+  const drag = async (by: number) => {
+    const x = (await width()) + 1
+    await page.mouse.move(x, 400)
+    await page.mouse.down()
+    await page.mouse.move(x + by / 2, 420)
+    await page.mouse.move(x + by, 420)
+    await page.mouse.up()
+  }
+  await expect(sidebar).toBeVisible()
+  const initial = await width()
+  expect(await sidebar.boundingBox()).toMatchObject({ x: 0, y: 0, height: 900 })
+  await drag(60)
+  expect(await width()).toBeCloseTo(initial + 60, 0)
+  await expect(handle).toHaveAttribute('aria-valuenow', String(Math.round(await width())))
+  expect(await page.locator('main').evaluate((el) => el.getBoundingClientRect().left)).toBe(
+    await width(),
+  )
+  await drag(900)
+  expect(await width()).toBe(420)
+  await page.reload()
+  await expect(sidebar).toHaveCSS('width', '420px')
+
+  // A saved width gives way in a smaller window and comes back in a larger one.
+  await page.setViewportSize({ width: 860, height: 900 })
+  expect(await width()).toBeCloseTo(860 * 0.33, 0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(860)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(handle).toBeHidden()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  expect(await width()).toBe(420)
+
+  await button('Hide sidebar').click()
+  await expect(handle).toBeHidden()
+  await button('Show sidebar').click()
+  expect(await width()).toBe(420)
+
+  await drag(-900)
+  expect(await width()).toBe(220)
+  const tag = await page.locator('.rail-top .beta-tag').boundingBox()
+  const hide = await button('Hide sidebar').boundingBox()
+  expect(tag!.x + tag!.width).toBeLessThanOrEqual(hide!.x)
+  expect(await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+
+  await handle.focus()
+  await page.keyboard.press('ArrowRight')
+  expect(await width()).toBe(236)
+  await page.keyboard.press('End')
+  expect(await width()).toBe(420)
+  await handle.dblclick()
+  expect(await width()).toBe(initial)
+  await page.reload()
+  await expect(sidebar).toBeVisible()
+  expect(await width()).toBe(initial)
 })

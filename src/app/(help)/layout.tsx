@@ -1,4 +1,4 @@
-import { BrandMark } from '../brand-mark'
+import { BetaTag, BrandMark } from '../brand-mark'
 import './help.css'
 
 export const metadata = { robots: { index: true, follow: true } }
@@ -10,6 +10,7 @@ export default function HelpLayout({ children }: { children: React.ReactNode }) 
         <a className="brand" href="/">
           <BrandMark />
           Slopless
+          <BetaTag />
         </a>
         <nav aria-label="Help">
           <a href="/docs">Guide</a>

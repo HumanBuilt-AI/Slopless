@@ -1,6 +1,7 @@
+import { GooeyNav } from './GooeyNav'
 import { track, useSearchTracking } from './analytics'
 import { preferences } from '@/lib/preferences'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ClipboardPaste, Info, LoaderCircle, Plus, Search, X } from 'lucide-react'
 import type { Reference } from '@/lib/model'
 import type { Result } from '@/lib/discovery'
@@ -17,35 +18,11 @@ const designs = starters.map((r) => ({
 }))
 const sources = ['Google Images', 'Mobbin', 'Cosmos', 'Art Institute', 'For You'] as const
 type Source = (typeof sources)[number]
-type Add = (file?: File, source?: string) => void
+type Add = (file?: File, source?: string, title?: string) => void
 
 function SourceBar({ source, select }: { source: Source; select: (name: Source) => void }) {
-  const bar = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const node = bar.current!
-    const active = node.querySelector<HTMLButtonElement>('[aria-pressed=true]')!
-    function place() {
-      const left = active.offsetLeft
-      const end = left + active.offsetWidth
-      const previous = parseFloat(node.style.getPropertyValue('--left'))
-      // Keep the leading edge ahead of the trailing edge in either direction.
-      if (left !== previous) node.dataset.travel = left > previous ? 'right' : 'left'
-      node.style.setProperty('--left', left + 'px')
-      node.style.setProperty('--end', end + 'px')
-      if (
-        active.offsetLeft < node.scrollLeft ||
-        active.offsetLeft + active.offsetWidth > node.scrollLeft + node.clientWidth
-      )
-        node.scrollLeft = active.offsetLeft - (node.clientWidth - active.offsetWidth) / 2
-    }
-    place()
-    const observer = new ResizeObserver(place)
-    observer.observe(node)
-    node.querySelectorAll('button').forEach((button) => observer.observe(button))
-    return () => observer.disconnect()
-  }, [source])
   return (
-    <div className="sources" ref={bar} role="group" aria-label="Discover sources">
+    <GooeyNav className="sources" label="Discover sources" active={source}>
       {sources.map((name) => (
         <button
           key={name}
@@ -63,7 +40,7 @@ function SourceBar({ source, select }: { source: Source; select: (name: Source) 
           )}
         </button>
       ))}
-    </div>
+    </GooeyNav>
   )
 }
 
@@ -231,7 +208,7 @@ function Capture({ term, add, compact }: { term: string; add: Add; compact: bool
     if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 4194304)
       return fail('Choose a PNG or JPEG up to 4 MB.')
     fail('')
-    add(file)
+    add(file, undefined, term || 'Reference')
   }
   async function paste() {
     try {
@@ -240,11 +217,7 @@ function Capture({ term, add, compact }: { term: string; add: Add; compact: bool
         const type = item.types.find((t) => t === 'image/png' || t === 'image/jpeg')
         if (type) {
           const blob = await item.getType(type)
-          review(
-            new File([blob], (term || 'Reference') + (type === 'image/png' ? '.png' : '.jpg'), {
-              type,
-            }),
-          )
+          review(new File([blob], type === 'image/png' ? 'image.png' : 'image.jpg', { type }))
           return
         }
       }
@@ -292,7 +265,7 @@ function Suggestion({ item, add, web = false }: { item: Result; add: Add; web?: 
         if (blob.type !== 'image/jpeg' || blob.size > 4194304) throw Error()
         url = URL.createObjectURL(blob)
         show(url)
-        set(new File([blob], item.title.slice(0, 100) + '.jpg', { type: 'image/jpeg' }))
+        set(new File([blob], 'image.jpg', { type: 'image/jpeg' }))
       } catch {
         if (active) fail(true)
       }
@@ -318,7 +291,7 @@ function Suggestion({ item, add, web = false }: { item: Result; add: Add; web?: 
         className="ref"
         disabled={!file || failed}
         aria-label={(web ? 'Preview ' : 'Add ') + item.title}
-        onClick={() => (web ? expand(true) : file && add(file, item.source))}
+        onClick={() => (web ? expand(true) : file && add(file, item.source, item.title))}
       >
         <div className={'thumb ' + (item.source ? 'art' : '')}>
           {failed ? (
@@ -345,7 +318,7 @@ function Suggestion({ item, add, web = false }: { item: Result; add: Add; web?: 
         <button
           className="icon web-add"
           aria-label={'Add ' + item.title}
-          onClick={() => add(file, item.source)}
+          onClick={() => add(file, item.source, item.title)}
         >
           <Plus />
         </button>
@@ -361,7 +334,7 @@ function Suggestion({ item, add, web = false }: { item: Result; add: Add; web?: 
             <ActionButton
               onClick={() => {
                 expand(false)
-                add(file, item.source)
+                add(file, item.source, item.title)
               }}
             >
               <Plus />

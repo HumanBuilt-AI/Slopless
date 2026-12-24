@@ -54,7 +54,36 @@ export type Reference = Fields & {
   height: number
   method: 'example' | 'visual' | 'local'
   example?: string
+  // The uploaded file's own name, kept even when the title changes.
+  file?: string
+  // A moving original stored beside the still image.
+  clip?: Clip
 }
+export const clips = ['gif', 'mp4'] as const
+export type Clip = (typeof clips)[number]
+export const clipTypes: Record<Clip, string> = { gif: 'image/gif', mp4: 'video/mp4' }
+export const clipLimit = 25 * 1024 * 1024
+export const clipSeconds = 120
+// Browsers call every pasted screenshot image.png, so that name says nothing about the picture.
+export const uploadName = (name: string) =>
+  /^image\.\w+$/i.test(name.trim()) ? '' : name.trim().slice(0, 200)
+export function alreadySaved(references: Reference[], project: string, name: string) {
+  const file = uploadName(name)
+  if (!file) return false
+  // References saved before file names were kept only have a title, and were all PNG or JPEG.
+  const title = /\.(png|jpe?g)$/i.test(file) && fileTitle(file)
+  return references.some(
+    (r) =>
+      !r.example &&
+      same(r.project, project) &&
+      (r.file ? same(r.file, file) : !r.clip && !!title && same(r.title, title)),
+  )
+}
+export const fileTitle = (name: string) =>
+  name
+    .replace(/\.[^.]+$/, '')
+    .trim()
+    .slice(0, 100) || 'Untitled'
 export type Library = { projects: string[]; references: Reference[] }
 export type Invite = { project: string; note: string; source: string }
 export const cleanTags = (str: string) => [

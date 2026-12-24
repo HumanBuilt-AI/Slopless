@@ -2,16 +2,18 @@
 
 I reviewed the library, reference details, upload, brief, direction editor, picker and Quick start in Chrome before exploring the [React Bits catalog](https://reactbits.dev/). I checked the library at 1440 and 390 pixels wide and exercised the main layouts from 320 to 1792 pixels.
 
-The reference images already carry most of the visual weight. Their colors and framing matter when designers compare them. The slow background shift and the opening fan of artwork give the app movement before anyone interacts. The best opportunities are small cues that identify a control or explain a change of state.
+The reference images already carry most of the visual weight. Their colors and framing matter when designers compare them. The slowly drifting background and the opening fan of artwork give the app movement before anyone interacts. The best opportunities are small cues that identify a control or explain a change of state.
 
 ## Included in this draft
 
 | In Slopless | React Bits reference | Adaptation |
 | --- | --- | --- |
 | Primary actions such as Add reference and Save direction | [Specular Button](https://reactbits.dev/components/specular-button) | A two-pixel highlight follows the mouse on the rim of the frosted button. The label and button position stay fixed. The highlight fades during a press and is absent from destructive, disabled and touch controls. |
-| Grid and list switch | [Rubber Segment](https://reactbits.dev/micro/rubber-segment) | One indicator travels to the newly selected icon in 200 ms. Selection changes immediately. The short glide preserves the connection between the two views without adding a bounce to the gallery reflow. |
+| Page background | [Grainient](https://www.reactbits.dev/backgrounds/grainient) | A dark charcoal and navy gradient with a low orange glow drifts slowly under a fine grain. It ignores the pointer. |
+| Grid and list switch, Discover sources and Settings tabs | [Gooey Nav](https://www.reactbits.dev/components/gooey-nav) | The selected pill breaks into drops that pour into the new choice. Selection changes immediately. Labels invert as drops pass behind them. The resting pill keeps its shape and color. |
+| Projects list in the sidebar and phone menu | [Branched Menu](https://www.reactbits.dev/micro/branched-menu) | Projects branch from a trunk under their heading, and an orange line traces to the open one. Project colors and counts stay. Phone rows are taller for touch. With reduced motion, the list folds and the line moves immediately. |
 
-Both behaviors use local CSS and the existing React buttons. No third-party code, animation package or continuous JavaScript loop was added. With reduced motion, the backdrop stays still, the rim stays static and the layout switch changes immediately. With reduced transparency, solid surfaces replace the glass primary fill.
+None of these add an animation package. The drops are adapted from React Bits and drawn on a small WebGL canvas that runs only while the pill is moving. Without WebGL, the pill glides instead. The background pauses in a hidden tab, and a plain CSS gradient replaces it without WebGL. With reduced motion, the backdrop stays still, the rim stays static and the pills change immediately. With reduced transparency, solid surfaces replace the glass primary fill.
 
 ## Other candidates
 

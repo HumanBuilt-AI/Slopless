@@ -1,4 +1,7 @@
+import { SourceStack } from './SourceStack'
+import { KeyReveal } from './KeyReveal'
 import { AgentMark } from './agent-mark'
+import { earlierGrants, groupGrants } from './agent-grants'
 import { ClaudeDesktop } from './claude-desktop'
 import { antigravityCommand, mcpEndpoint } from './mcp-setup'
 import { useEffect, useState } from 'react'
@@ -8,23 +11,43 @@ import { ActionButton, Brand, CopyButton, useAction } from './shared'
 
 export function Consent({ id }: { id: string }) {
   const [info, set] = useState<OAuthAuthorizationDetails>(),
-    [loadError, err] = useState('')
+    [loadError, err] = useState(''),
+    [earlier, setEarlier] = useState<OAuthGrant[]>([]),
+    [replace, setReplace] = useState(false)
   const { run, pending, error } = useAction()
   useEffect(() => {
     cloud!.auth.oauth
       .getAuthorizationDetails(id)
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (error) throw error
         if ('redirect_url' in data) window.location.assign(data.redirect_url)
-        else set(data)
+        else {
+          // Without this list the request can still be approved, only not replaced.
+          const { data: grants } = await cloud!.auth.oauth
+            .listGrants()
+            .catch(() => ({ data: null }))
+          setEarlier(earlierGrants(grants || [], data.client))
+          set(data)
+        }
       })
       .catch((e) => err(message(e)))
   }, [id])
   function decide(allow: boolean) {
     run(async () => {
       const oauth = cloud!.auth.oauth
-      const { error } = await (allow ? oauth.approveAuthorization(id) : oauth.denyAuthorization(id))
+      if (!allow || !replace) {
+        const { error } = await (allow
+          ? oauth.approveAuthorization(id)
+          : oauth.denyAuthorization(id))
+        if (error) throw error
+        return
+      }
+      // Leaving the page would cancel the clean-up, so redirect after it. A sign-in that could not
+      // be removed stays listed in Connect MCP and must not block the new one.
+      const { data, error } = await oauth.approveAuthorization(id, { skipBrowserRedirect: true })
       if (error) throw error
+      await Promise.allSettled(earlier.map((g) => oauth.revokeGrant({ clientId: g.client.id })))
+      window.location.assign(data.redirect_url)
     })
   }
   return (
@@ -42,6 +65,24 @@ export function Consent({ id }: { id: string }) {
               Signed in as {info.user.email}. Requested permissions include {info.scope}.
             </p>
             <code>{info.redirect_uri}</code>
+            {earlier.length > 0 && (
+              <label className="opt">
+                <input
+                  type="checkbox"
+                  checked={replace}
+                  disabled={pending}
+                  onChange={(e) => setReplace(e.target.checked)}
+                />
+                <span>
+                  Replace my {earlier.length === 1 ? 'earlier' : earlier.length + ' earlier'}{' '}
+                  {info.client.name} {earlier.length === 1 ? 'sign-in' : 'sign-ins'}
+                  <small>
+                    Leave this off if you also use {info.client.name} in another app or on another
+                    computer.
+                  </small>
+                </span>
+              </label>
+            )}
             <footer>
               <button className="btn" disabled={pending} onClick={() => decide(false)}>
                 Deny
@@ -90,8 +131,7 @@ export function Connection({
             Save this token now. Set SLOPLESS_TOKEN in the environment where you start Codex.
             Closing this window hides the token.
           </p>
-          <code>{key}</code>
-          <CopyButton value={key} label="Copy token" />
+          <KeyReveal label="token" value={key} disabled={pending} />
         </>
       ) : (
         <p>
@@ -158,6 +198,13 @@ export function Connection({
   )
 }
 
+function signedIn({ granted_at }: OAuthGrant) {
+  const date = new Date(granted_at)
+  return isNaN(date.getTime())
+    ? 'an unknown date'
+    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
 function AgentSetup({
   endpoint,
   defaultName,
@@ -170,6 +217,7 @@ function AgentSetup({
   const [grants, list] = useState<OAuthGrant[]>()
   const [problem, setProblem] = useState('')
   const [agent, select] = useState(0)
+  const [open, setOpen] = useState<boolean>()
   const { pending, error, run } = useAction()
   const agents = [
     {
@@ -200,9 +248,14 @@ function AgentSetup({
         if (request === version) {
           list(data)
           setProblem('')
+          // The first check opens the steps for someone with no agent connected yet.
+          setOpen((previous) => previous ?? !data.length)
         }
       } catch (e) {
-        if (request === version) setProblem(message(e))
+        if (request === version) {
+          setProblem(message(e))
+          setOpen((previous) => previous ?? true)
+        }
       }
     }
     if (!pending) {
@@ -214,6 +267,16 @@ function AgentSetup({
       window.removeEventListener('focus', refresh)
     }
   }, [pending])
+  function disconnect(targets: OAuthGrant[], question: string) {
+    if (!window.confirm(question + ' You’ll need to sign in again to reconnect.')) return
+    run(async () => {
+      for (const { client } of targets) {
+        const { error } = await cloud!.auth.oauth.revokeGrant({ clientId: client.id })
+        if (error) throw error
+        list((previous) => previous?.filter((g) => g.client.id !== client.id))
+      }
+    })
+  }
   return (
     <div className="pad stack agents">
       <section>
@@ -226,32 +289,72 @@ function AgentSetup({
           <p>No agents connected yet. Choose one below to get started.</p>
         ) : (
           <div className="agent-list">
-            {grants.map(({ client }) => (
-              <div key={client.id}>
-                <strong>{client.name}</strong>
-                <span>Authorized</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked="true"
-                  aria-label={'Disconnect ' + client.name}
-                  disabled={pending}
-                  onClick={() => {
-                    if (
-                      !window.confirm(
-                        'Disconnect ' +
-                          client.name +
-                          '? You’ll need to sign in again to reconnect.',
+            {groupGrants(grants).map(({ name, grants: signIns }) => (
+              <div key={name}>
+                <div className="agent-row">
+                  <strong>{name}</strong>
+                  <span>Authorized</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked="true"
+                    aria-label={'Disconnect ' + name}
+                    disabled={pending}
+                    onClick={() =>
+                      disconnect(
+                        signIns,
+                        signIns.length === 1
+                          ? 'Disconnect ' + name + '?'
+                          : 'Disconnect all ' + signIns.length + ' ' + name + ' sign-ins?',
                       )
-                    )
-                      return
-                    run(async () => {
-                      const { error } = await cloud!.auth.oauth.revokeGrant({ clientId: client.id })
-                      if (error) throw error
-                      list((previous) => previous?.filter((g) => g.client.id !== client.id))
-                    })
-                  }}
-                />
+                    }
+                  />
+                </div>
+                {signIns.length > 1 && (
+                  <details>
+                    <summary>{signIns.length} sign-ins</summary>
+                    <p>
+                      {name} adds a sign-in each time it reconnects. Older ones may still be in use
+                      in another app or on another computer.
+                    </p>
+                    <ul>
+                      {signIns.map((grant, index) => (
+                        <li key={grant.client.id}>
+                          <span>
+                            {signedIn(grant)}
+                            {index === 0 && ' (newest)'}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={pending}
+                            aria-label={'Disconnect ' + name + ' from ' + signedIn(grant)}
+                            onClick={() =>
+                              disconnect(
+                                [grant],
+                                'Disconnect the ' + name + ' sign-in from ' + signedIn(grant) + '?',
+                              )
+                            }
+                          >
+                            Disconnect
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={pending}
+                      onClick={() =>
+                        disconnect(
+                          signIns.slice(1),
+                          'Keep only the newest ' + name + ' sign-in and disconnect the rest?',
+                        )
+                      }
+                    >
+                      Keep only the newest
+                    </button>
+                  </details>
+                )}
               </div>
             ))}
           </div>
@@ -260,25 +363,30 @@ function AgentSetup({
       </section>
       <section>
         <h3>Set up an agent</h3>
-        <div className="agent-options" role="group" aria-label="Installation instructions">
-          {agents.map(({ name }, index) => (
-            <button key={name} aria-pressed={agent === index} onClick={() => select(index)}>
-              <AgentMark name={name} />
-              {name}
-            </button>
-          ))}
-        </div>
-        <ol key={current.name}>
-          <li>
-            Run in Terminal with the {current.name} CLI installed.
-            <div className="agent-command">
-              <code>{current.command}</code>
-              <CopyButton value={current.command} label="Copy command" />
-            </div>
-          </li>
-          <li>{current.auth}</li>
-        </ol>
-        {current.name === 'Claude Code' && (
+        <SourceStack
+          label="agents"
+          active={agent}
+          onSelect={select}
+          open={Boolean(open)}
+          onOpenChange={setOpen}
+          sources={agents.map(({ name, command, auth }) => ({
+            name,
+            icon: <AgentMark name={name} />,
+            content: (
+              <ol>
+                <li>
+                  Run in Terminal with the {name} CLI installed.
+                  <div className="agent-command">
+                    <code>{command}</code>
+                    <CopyButton value={command} label="Copy command" />
+                  </div>
+                </li>
+                <li>{auth}</li>
+              </ol>
+            ),
+          }))}
+        />
+        {open && current.name === 'Claude Code' && (
           <details>
             <summary>Using Claude Desktop?</summary>
             <ClaudeDesktop endpoint={endpoint} />

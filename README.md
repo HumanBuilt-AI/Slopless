@@ -30,17 +30,27 @@ A **direction** is a reusable set of preferences, avoidances and up to 12 select
 3. In **Build brief**, a named direction applies once. The brief shows which setting won, what was selected and why. The optional project expands the search beyond your chosen examples.
 4. In **Discover**, choose Google Images, Mobbin or Cosmos and submit a phrase. Open an image to preview it or use **+** to review the thumbnail with its source URL before saving. Only save images you have permission to use. For a higher-resolution copy, paste or drop a PNG or JPEG up to 4 MB.
 
+### Point of View
+
+**Point of View** plays a short film made from the library's own references, then lands on a poster. Scrolling on walks past the references in 3D to a wall of everything saved, followed by the written direction. Titles are short phrases taken from the direction's Prefer text, and the crossed-out list comes from Avoid. Chosen references lead, followed by starred ones, then one from each project in turn. Gut Check belongs to the default direction, and its suggestions change the corners, color, type and spacing of that poster. The page also points out where Gut Check and the written direction disagree.
+
+[Desktop preview](docs/point-of-view/desktop.jpg) · [Phone preview](docs/point-of-view/phone.jpg)
+
+Everything is worked out in the browser from saved data in `src/lib/point-of-view.ts`. No model is called and nothing new is stored. The page needs three references. With reduced motion turned on, it opens on the poster.
+
 ### Gut Check
 
-Each new round draws from 120 designs across 12 tasks. Rate 24 examples with the arrow keys or swipe left, up or right. Matched versions appear 12 ratings apart. Then choose A, B or no preference for six fresh pairs. Follow-ups prioritize weak signals and ties. Inspect either design at full size.
+Gut Check never runs out. Rate designs with the arrow keys or swipe left, up or right, and stop whenever you like. Most designs come back a few cards later with one trait changed. Every fifth card shows both versions side by side. Undo steps back up to 20 ratings, and Inspect opens a design at full size.
 
-For each matched pair, Slopless subtracts the two ratings (0, 1 or 2). A direct comparison contributes one point toward the chosen version. Ties add nothing. A net difference of at least two produces a suggestion. Visual preferences are separate from usability priorities. Choosing vague labels, inconsistent typography or competing actions never recommends those problems.
+`src/lib/gut-art.ts` draws the designs as SVG in the browser from 12 tasks, 10 traits, 12 palettes and several layouts. `src/lib/gut-pairs.ts` decides which traits each layout can show. `src/lib/gut-session.ts` picks the order and scores each vote.
 
-The examples are original static WebP files. To regenerate them on macOS, run `node --import tsx scripts/render-gut-deck.mjs`. Keep the versioned IDs stable so saved votes retain their meaning.
+For each matched pair, Slopless subtracts the two ratings (0, 1 or 2). A direct comparison contributes one point toward the chosen version. Ties add nothing. A trait becomes a suggestion once it leads by at least two points and by a quarter of its total. Older evidence is halved as the tally grows, so recent taste can win. Visual preferences are separate from usability priorities. Choosing vague labels, inconsistent typography or competing actions never recommends those problems.
 
-Drafts stay in the browser. Download JSON exports a copy. Saving replaces your previous round in the current library’s Directions settings. Connected OAuth clients with read access to Directions can also read those settings. Pause in briefs keeps your round, and Remove round clears it. Original 12-design rounds keep their scoring until you replace them. Hosted previews keep changes in the browser to protect shared production settings.
+Ratings save every few votes and when the window closes. They add up on the server through the `gut-add` action, so a stale tab cannot overwrite them. Only the running tally per trait is stored, in the library's Directions settings. Earlier 12 and 30 design rounds become the starting tally. Connected OAuth clients with read access to Directions can also read those settings. **Your picks** shows what it has learned, pauses it or starts over. Hosted previews keep changes in the browser to protect shared production settings.
 
-An enabled summary appears in automatic briefs even without a project. The MCP response includes only the inferred suggestions in `gut_check`. Clients that read structured results also get the full written brief in `brief_text`, including the priority rules, Direction and review checks. It never expands folder scope, changes stars or adds quiz images. Explicit selections in `only` mode and `include_analysis: false` omit the summary. Task requirements, brand rules, Directions and reference notes take precedence.
+What it learns belongs to the default direction, which is Master unless you change it. The summary appears in automatic briefs that use that direction, even without a project. Briefs that use another direction leave it out. The MCP response includes only the inferred suggestions in `gut_check`. Clients that read structured results also get the full written brief in `brief_text`, including the priority rules, Direction and review checks. It never expands folder scope, changes stars or adds quiz images. Explicit selections in `only` mode and `include_analysis: false` omit the summary. Task requirements, brand rules, Directions and reference notes take precedence.
+
+The lemon in `src/app/lemon.tsx` is a set of still layers moved with CSS. It reacts after a vote and never comments on a design before one.
 
 ### Discover sources and privacy
 
@@ -56,10 +66,30 @@ In **Directions → Edit → Design memory**, enter only decisions you want to a
 
 These decisions apply to every project that uses this direction. Give a project its own direction to keep its decisions separate. A one-time override uses only the selected direction’s memory. Decisions are visible in previews, exported settings and MCP briefs, including when automatic image analysis is off. The MCP server cannot add decisions. Reviews, stars and reference selections never become memory automatically.
 
+## The paintbrush helper
+
+The paintbrush in the corner of the library answers questions about Slopless, its terms, MCP servers and coding agents. Its knowledge lives in [helper-knowledge.ts](src/lib/helper-knowledge.ts). Update the matching topic when a feature, label or setup step changes. Its character and limits are in [helper.ts](src/lib/helper.ts). A saying is allowed in one answer out of four.
+
+- With `OPENAI_API_KEY`, signed-in questions go to `OPENAI_HELPER_MODEL` (default `gpt-6-luna`) with `store: false`. The request holds the last 12 messages, the open section and the guide. It never includes library content. Without a key, for guests, or when the model fails, the paintbrush answers with the closest topic from the guide.
+- Each person can ask 20 questions in ten minutes per server instance. This slows a runaway client but isn't a spending cap. Set a budget in the OpenAI project too.
+- The 3D paintbrush loads after the page settles. A still picture stands in for reduced motion and for devices without hardware graphics. **Hide the paintbrush** leaves only its head in a small round button and is remembered in the browser. The head blinks, looks toward the pointer and nods hello on hover. The still pictures in `public/paintbrush` are framed like the two views in [helper-scene.ts](src/app/helper-scene.ts), so change them together.
+
+[scripts/characters](scripts/characters) sculpts the models. `paintbrush.py` makes the helper and `owl.py` makes the owl on the 404 page. To change the paintbrush, edit its script, then rebuild and compress the file.
+
+```sh
+pip install numpy pillow scikit-image bpy
+python scripts/characters/paintbrush.py full.glb
+npx @gltf-transform/cli weld full.glb weld.glb
+npx @gltf-transform/cli simplify weld.glb small.glb --ratio 0.5 --error 0.0008
+npx @gltf-transform/cli meshopt small.glb public/paintbrush/paintbrush.glb --level high
+```
+
 ## Your library
 
-- Create a project with **+** beside **Projects**. Drop, paste, or choose a PNG or JPEG up to 4 MiB and 24 megapixels. Source URLs are attribution only.
-- Add a note about exactly what to borrow or avoid. Open an image to edit the note, tags, project or analysis. Click its preview to inspect it at full size.
+- Create a project with **+** beside **Projects**. Drop, paste, or choose a PNG or JPEG up to 4 MiB and 24 megapixels, or a GIF or MP4 up to 25 MiB. An MP4 can run up to 2 minutes. Source URLs are attribution only.
+- A file is skipped when the project already holds one with the same name, ignoring capitals. **Add anyway** saves it when it is a different picture. References saved before file names were recorded are matched by title. Pasted screenshots that the browser names `image.png` are never skipped.
+- For a GIF or MP4, the browser saves a still frame as the reference image and keeps the original beside it. Briefs, color analysis and MCP clients use the still. Hosted clips upload directly to private Supabase storage, because Vercel limits request size.
+- Add a note about exactly what to borrow or avoid. Click an image in the grid, or drag it sideways, to flip it over and see its colors, note, tags and source. Choose **Open** there, or click its title, to edit the note, tags, project or analysis. Click its preview to inspect it at full size.
 - **Workspace** exports notes and metadata as JSON. **Clear starter examples** removes the sample entries and empty example projects. It preserves your own uploads and written preferences. To browse examples again, use **Discover** or **Show starter designs** in the direction picker. Browsing alone never adds a reference to a brief.
 - The app keeps a normalized JPEG, up to 2,400 pixels on the long side. Transparency is flattened onto white. Keep your originals. Back up the entire `.local/data` directory while the app is stopped to preserve the local library. Avoid committing or syncing that folder.
 
@@ -133,13 +163,13 @@ Keep the Next.js server running for HTTP. Token revocation leaves the separate s
 
 Try “Use Slopless with my Master direction to design a portfolio homepage.” Omit the name to use your default, or specify a project to use its assignment. Ask “Use Slopless to list my projects and directions” to find names. Clients with an MCP prompt picker can invoke the **slopless** prompt with a task and optional project and direction. Slash command syntax depends on the client.
 
-| Tool | Inputs and result |
-| --- | --- |
-| `list_library` | No arguments. Returns project names, reference counts, direction names, the default and project assignments without notes or images. |
-| `get_design_brief` | Supply `task` and optional `project` and `direction`. Omit `project` for available names and a direction-only brief. Set `include_images` to false for text only. Set `include_analysis` to false to omit observations and colors. |
-| `review_design` | Supply the same `task`, a render `revision` and `evidence` using the brief’s `review_plan` IDs. Add `captures` for [measured checks](#advanced-guardrails), `preserve` for design intent and `previous` for a recheck. |
-| `report_reference_usage` | Repeat the task, project, direction, selection, page and analysis settings from the brief. Pass its `brief_id` and a `used` array of reference IDs and influences. Returns the agent’s account of what shaped the design. |
-| `add_reference` | Supply `project` and optional `note` and `source_url`. The designer completes the upload using a 15-minute single-use link. |
+| Tool                     | Inputs and result                                                                                                                                                                                                                  |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_library`           | No arguments. Returns project names, reference counts, direction names, the default and project assignments without notes or images.                                                                                               |
+| `get_design_brief`       | Supply `task` and optional `project` and `direction`. Omit `project` for available names and a direction-only brief. Set `include_images` to false for text only. Set `include_analysis` to false to omit observations and colors. |
+| `review_design`          | Supply the same `task`, a render `revision` and `evidence` using the brief’s `review_plan` IDs. Add `captures` for [measured checks](#advanced-guardrails), `preserve` for design intent and `previous` for a recheck.             |
+| `report_reference_usage` | Repeat the task, project, direction, selection, page and analysis settings from the brief. Pass its `brief_id` and a `used` array of reference IDs and influences. Returns the agent’s account of what shaped the design.          |
+| `add_reference`          | Supply `project` and optional `note` and `source_url`. The designer completes the upload using a 15-minute single-use link.                                                                                                        |
 
 ### Reference purpose
 
@@ -149,7 +179,7 @@ These choices stay with the saved image, including when it is explicitly shared 
 
 ### Choosing references
 
-In **Build brief → Choose references**, click images in the order you want them used. **Use only my selections** is on by default. Turn it off to let Slopless fill any remaining places and include other project previews. You can also exclude individual images. Changing project or direction clears the choices.
+In **Build brief**, drag the image gallery in any direction, then tap the centered image to select it. The arrow keys step through every reference and Enter selects. For a list, open **Choose references** and click images in the order you want them used. **Use only my selections** is on by default. Turn it off to let Slopless fill any remaining places and include other project previews. You can also exclude individual images. Changing project or direction clears the choices.
 
 **Copy prompt** keeps the original task separate from the rendered brief. It includes the chosen IDs and an `expected_selection` check for the direction ID, how it was chosen, and the ordered match and preview IDs. A changed selection requires a fresh prompt. An inherited direction stays inherited. Edits to notes with the same IDs appear on the next lookup.
 
@@ -193,8 +223,17 @@ For example, a partial call to `review_design` might include the following obser
   "revision": "preview-1",
   "preserve": ["Frosted primary action"],
   "evidence": [
-    { "id": "phone", "status": "issue", "observation": "Save clips at 360px", "fix": "Wrap the secondary controls" },
-    { "id": "keyboard", "status": "unavailable", "observation": "Only a static render was supplied" }
+    {
+      "id": "phone",
+      "status": "issue",
+      "observation": "Save clips at 360px",
+      "fix": "Wrap the secondary controls"
+    },
+    {
+      "id": "keyboard",
+      "status": "unavailable",
+      "observation": "Only a static render was supplied"
+    }
   ]
 }
 ```
@@ -266,13 +305,13 @@ For a hosted pilot, use a separate Supabase project and a stable Vercel producti
 2. Apply the SQL files in [supabase/migrations](supabase/migrations) in timestamp order to an empty Supabase project. For an existing installation, apply only outstanding migrations. Keep registration closed during setup and create a confirmed email/password test account. Follow [Hosted accounts](#hosted-accounts) to open registration.
 3. Set the following [Vercel production variables](https://vercel.com/docs/environment-variables) before building, or redeploy after setting them. Keep the local database and all tokens out of Git. Never expose service-role keys.
 
-| Name | Value |
-| --- | --- |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL, without a trailing slash |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key for that same project |
-| `SLOPLESS_ORIGIN` | Exact production origin such as `https://slopless.humanbuiltai.work`, without a path or trailing slash |
-| `OPENAI_API_KEY` | Optional server-only secret for opt-in visual analysis |
-| `SUPABASE_SECRET_KEY` | Production server only. Required for self-service account deletion. Leave unset in previews. |
+| Name                                   | Value                                                                                                  |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `NEXT_PUBLIC_SUPABASE_URL`             | Supabase project URL, without a trailing slash                                                         |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key for that same project                                                                  |
+| `SLOPLESS_ORIGIN`                      | Exact production origin such as `https://slopless.humanbuiltai.work`, without a path or trailing slash |
+| `OPENAI_API_KEY`                       | Optional server-only secret for opt-in visual analysis                                                 |
+| `SUPABASE_SECRET_KEY`                  | Production server only. Required for self-service account deletion. Leave unset in previews.           |
 
 4. Set the [Supabase Site URL](https://supabase.com/docs/guides/auth/oauth-server/getting-started) to the same origin. Enable the OAuth server with authorization path `/`. Slopless handles `authorization_id` there. Use asymmetric JWT signing for `openid`. Enable [dynamic registration for MCP](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication) or pre-register the client.
 5. Sign in, create a project and upload one image. In **Connect MCP**, use the setup commands with a current Codex CLI. The hosted entry is **slopless_cloud** and connects at the production origin plus `/mcp`. Confirm that the OAuth discovery endpoint `/.well-known/oauth-protected-resource/mcp` is reachable from your client. Test the grant and revocation against that same domain.

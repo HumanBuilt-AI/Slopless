@@ -1,6 +1,6 @@
 import { searchImages, webPreview } from '@/lib/web-images'
 import { searchArt, artwork } from '@/lib/discovery'
-import { gutCheckSchema } from '@/lib/gut-check'
+import { addGutChanges, gutChangesSchema, gutCheckSchema } from '@/lib/gut-check'
 import { conflict, currentSettings, validateSettings } from '@/lib/directions'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -8,11 +8,16 @@ import { access, failure } from '@/lib/server'
 import { ticket } from '@/lib/store'
 import { describe } from '@/lib/images'
 import {
+  alreadySaved,
+  clipLimit,
+  clips,
+  clipTypes,
   fields,
   projectName,
   requireProject,
   same,
   unfiledProject,
+  uploadName,
   Problem,
   type Reference,
 } from '@/lib/model'
@@ -22,6 +27,17 @@ export const maxDuration = 60
 // Hosted previews can share the production database. A v1 server cannot read a v2 round.
 const gutPreview = process.env.VERCEL_ENV === 'preview'
 const json = (value: unknown) => Response.json(value, { headers: { 'Cache-Control': 'no-store' } })
+async function readClip(file: FormDataEntryValue | null, type: (typeof clips)[number]) {
+  if (!(file instanceof File) || !file.size || file.size > clipLimit)
+    throw new Problem(422, 'Choose a GIF or MP4 up to 25 MB.')
+  const bytes = Buffer.from(await file.arrayBuffer())
+  const valid =
+    type === 'gif'
+      ? bytes.toString('latin1', 0, 4) === 'GIF8'
+      : bytes.toString('latin1', 4, 8) === 'ftyp'
+  if (!valid) throw new Problem(422, 'Choose a valid GIF or MP4.')
+  return bytes
+}
 function find(refs: Reference[], id: string) {
   const ref = refs.find((r) => r.id === id)
   if (!ref) throw new Problem(404, 'No such reference.')
@@ -47,6 +63,14 @@ export async function GET(req: Request) {
         headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-store' },
       })
     }
+    const clip = query.get('clip')
+    if (clip) {
+      const ref = find(library.references, clip)
+      if (!ref.clip || !store.clip) throw new Problem(404, 'Video unavailable.')
+      return new Response(new Uint8Array(await store.clip(ref)), {
+        headers: { 'Content-Type': clipTypes[ref.clip], 'Cache-Control': 'private, no-store' },
+      })
+    }
     await store.cleanImages?.().catch(() => console.warn('Project image cleanup pending'))
     return json({
       ...library,
@@ -64,7 +88,9 @@ export async function POST(req: Request) {
   try {
     const store = await access(req)
     const size = Number(req.headers.get('content-length'))
-    if (size > 4_400_000) throw new Problem(413, 'Choose a screenshot up to 4 MB.')
+    // Vercel caps hosted requests. A local request may also carry the video itself.
+    if (size > 4_400_000 + (store.kind === 'local' ? clipLimit : 0))
+      throw new Problem(413, 'Choose a screenshot up to 4 MB.')
     if (new URL(req.url).searchParams.has('images'))
       return json(await searchImages(await req.json()))
     const { projects, references } = await store.list()
@@ -88,6 +114,17 @@ export async function POST(req: Request) {
           tags: JSON.parse(String(data.get('tags') || '[]')),
         })
       const project = requireProject(projects, form.project)
+      const name = uploadName(String(data.get('file') || ''))
+      if (data.get('repeated') !== 'true' && alreadySaved(references, project, name))
+        throw new Problem(409, `${name} is already in ${project}.`)
+      const clip = z
+        .enum(clips)
+        .optional()
+        .parse(data.get('clip') ?? undefined)
+      // A hosted clip is already in storage under the ID its browser chose.
+      const id = clip && store.kind === 'hosted' ? z.uuid().parse(data.get('id')) : randomUUID()
+      const video =
+        clip && store.kind === 'local' ? await readClip(data.get('video'), clip) : undefined
       const { info, data: bytes } = await describe(
         Buffer.from(await file.arrayBuffer()),
         !store.guest && data.get('vision') === 'true',
@@ -97,17 +134,35 @@ export async function POST(req: Request) {
         project,
         ...info,
         tags: [...new Set([...form.tags, ...info.tags])].slice(0, 12),
-        id: randomUUID(),
+        id,
+        ...(name && { file: name }),
+        ...(clip && { clip }),
         starred: false,
         created: new Date().toISOString(),
       }
       if (lock) await ticket(store, upload, true)
-      await store.create(ref, bytes)
+      await store.create(ref, bytes, video)
       return json(ref)
     }
     const body = await req.json()
     if (body.action === 'discover')
       return json(await searchArt(z.string().trim().min(1).max(100).parse(body.query)))
+    if (body.action === 'gut-add') {
+      if (gutPreview) throw new Problem(409, 'Gut Check is browser-only in this preview.')
+      const changes = gutChangesSchema.parse(body.changes)
+      // Changes add up in any order, so retry on top of an edit made elsewhere.
+      for (let attempt = 0; ; attempt++) {
+        const settings = currentSettings(await store.settings(), { projects, references })
+        settings.gutCheck = addGutChanges(settings.gutCheck, changes)
+        settings.revision++
+        try {
+          await store.saveSettings(settings)
+          return json(settings)
+        } catch (error) {
+          if (attempt === 2 || !(error instanceof Problem) || error.status !== 409) throw error
+        }
+      }
+    }
     if (body.action === 'gut-check' || body.action === 'directions') {
       const library = { projects, references }
       const current = currentSettings(await store.settings(), library)

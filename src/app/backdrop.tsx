@@ -1,0 +1,304 @@
+'use client'
+
+import { useEffect, useRef } from 'react'
+
+// Adapted from React Bits Grainient by David Haz (see public/react-bits-license.txt).
+// https://www.reactbits.dev/backgrounds/grainient
+// Kept: the drifting gradient, soft sheen and film grain. Left out: the pointer stirring,
+// click swirls and intro, so nothing behind the references moves in answer to the mouse.
+
+// Charcoal and navy, ending in a low glow of the paintbrush's orange. Dark enough that the
+// muted text stays well above 4.5:1 wherever the glow drifts.
+const colors = ['#08090b', '#0f1219', '#151b2a', '#1c2334', '#4a2614']
+const angle = (118 * Math.PI) / 180
+const speed = 0.072
+// The drift is too slow to need every frame, and each one repaints the glass above it.
+const frameMs = 1000 / 24
+
+const vertex = `#version 300 es
+out vec2 vUv;
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  vUv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`
+
+const field = `#version 300 es
+precision highp float;
+precision highp int;
+const int COUNT = ${colors.length};
+const float FLOW = 1.1;
+const float SCALE = 1.1;
+const float SILK = 0.25;
+uniform float uAspect;
+uniform float uTime;
+uniform vec3 uRamp[COUNT];
+uniform vec2 uDir;
+in vec2 vUv;
+out vec4 outColor;
+
+vec2 hash2(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.103, 0.0973));
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.xx + q.yz) * q.zy) * 2.0 - 1.0;
+}
+
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+  float a = dot(hash2(i), f);
+  float b = dot(hash2(i + vec2(1.0, 0.0)), f - vec2(1.0, 0.0));
+  float c = dot(hash2(i + vec2(0.0, 1.0)), f - vec2(0.0, 1.0));
+  float d = dot(hash2(i + vec2(1.0, 1.0)), f - vec2(1.0, 1.0));
+  return 0.5 + 0.5 * mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+vec2 drift(vec2 p, float t) {
+  vec2 w1 = vec2(
+    noise(p * 0.85 + vec2(t * 0.11, t * 0.07)),
+    noise(p * 0.85 + vec2(4.1, 1.7) - vec2(t * 0.08, t * 0.12))
+  );
+  vec2 w2 = vec2(
+    noise(p * 1.55 + w1 * 1.8 + vec2(1.3, 7.1) + t * 0.05),
+    noise(p * 1.55 + w1 * 1.8 + vec2(6.4, 2.2) - t * 0.06)
+  );
+  return (w1 - 0.5) * 1.1 + (w2 - 0.5) * 0.55;
+}
+
+float coord(vec2 p) {
+  vec2 q = p / SCALE + vec2(-uDir.y, uDir.x) * uTime * 0.45;
+  vec2 w = p + drift(q, uTime) * FLOW * SCALE;
+  float extent = uAspect * abs(uDir.x) + abs(uDir.y);
+  return dot(w, uDir) / extent + 0.5;
+}
+
+vec3 labToRgb(vec3 lab) {
+  float l = lab.x + 0.3963377774 * lab.y + 0.2158037573 * lab.z;
+  float m = lab.x - 0.1055613458 * lab.y - 0.0638541728 * lab.z;
+  float s = lab.x - 0.0894841775 * lab.y - 1.2914855480 * lab.z;
+  l = l * l * l;
+  m = m * m * m;
+  s = s * s * s;
+  return vec3(
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
+  );
+}
+
+vec3 encode(vec3 c) {
+  c = clamp(c, 0.0, 1.0);
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+}
+
+void main() {
+  vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
+  float raw = coord(p);
+  float along = clamp(raw, 0.0, 1.0);
+  float scaled = along * float(COUNT - 1);
+  int index = int(min(floor(scaled), float(COUNT - 2)));
+  vec3 lab = mix(uRamp[index], uRamp[index + 1], smoothstep(0.0, 1.0, scaled - float(index)));
+
+  vec2 grad = vec2(coord(p + vec2(0.004, 0.0)) - raw, coord(p + vec2(0.0, 0.004)) - raw) / 0.004;
+  vec3 normal = normalize(vec3(-grad * sin(3.14159265 * along) * SILK * 4.0, 1.0));
+  vec3 light = normalize(vec3(-uDir.y, uDir.x, 1.2));
+  float diffuse = dot(normal, light) - light.z;
+  float sheen = (diffuse * 0.35 + max(diffuse, 0.0) * diffuse * 0.6) * SILK;
+  lab = uRamp[0] + (lab - uRamp[0]) * (1.0 + sheen);
+  outColor = vec4(encode(labToRgb(lab)), 1.0);
+}`
+
+const grain = `#version 300 es
+precision highp float;
+uniform sampler2D uField;
+uniform float uGrainSize;
+in vec2 vUv;
+out vec4 outColor;
+
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+
+float clump(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+void main() {
+  vec3 color = texture(uField, vUv).rgb;
+  vec2 pixel = gl_FragCoord.xy;
+  float fine = hash(pixel) + hash(pixel + 7.13) - 1.0;
+  float coarse = (clump(pixel / uGrainSize) - 0.5) * 2.0;
+  float speck = mix(fine, coarse, clamp(uGrainSize - 1.0, 0.0, 1.0) * 0.8);
+  float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  color += speck * 0.07 * (0.45 + 2.2 * luma * (1.0 - luma));
+  outColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+}`
+
+/** Oklab, so navy blends into orange without a muddy band between them. */
+function toLab(hex: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
+  })
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ]
+}
+
+function link(gl: WebGL2RenderingContext, source: string) {
+  const program = gl.createProgram()
+  for (const [type, code] of [
+    [gl.VERTEX_SHADER, vertex],
+    [gl.FRAGMENT_SHADER, source],
+  ] as const) {
+    const shader = gl.createShader(type)
+    if (!shader) return null
+    gl.shaderSource(shader, code)
+    gl.compileShader(shader)
+    gl.attachShader(program, shader)
+    gl.deleteShader(shader)
+  }
+  gl.linkProgram(program)
+  return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : null
+}
+
+/** Draws until stopped. Returns null where the browser cannot, which leaves the CSS gradient. */
+function paint(canvas: HTMLCanvasElement) {
+  const gl = canvas.getContext('webgl2', {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+  })
+  const fieldProgram = gl && link(gl, field)
+  const grainProgram = gl && link(gl, grain)
+  if (!gl || !fieldProgram || !grainProgram) return null
+
+  const vao = gl.createVertexArray()
+  const texture = gl.createTexture()
+  const buffer = gl.createFramebuffer()
+  gl.bindVertexArray(vao)
+  gl.bindTexture(gl.TEXTURE_2D, texture)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+  gl.useProgram(fieldProgram)
+  gl.uniform3fv(gl.getUniformLocation(fieldProgram, 'uRamp'), colors.flatMap(toLab))
+  gl.uniform2f(gl.getUniformLocation(fieldProgram, 'uDir'), Math.sin(angle), Math.cos(angle))
+  const uAspect = gl.getUniformLocation(fieldProgram, 'uAspect')
+  const uTime = gl.getUniformLocation(fieldProgram, 'uTime')
+  const uGrainSize = gl.getUniformLocation(grainProgram, 'uGrainSize')
+
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)')
+  let time = 0
+  let last = 0
+  let raf = 0
+  let half = [1, 1]
+
+  const draw = () => {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer)
+    gl.viewport(0, 0, half[0], half[1])
+    gl.useProgram(fieldProgram)
+    gl.uniform1f(uTime, time)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+    gl.viewport(0, 0, canvas.width, canvas.height)
+    gl.useProgram(grainProgram)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+  }
+  const frame = (now: number) => {
+    raf = requestAnimationFrame(frame)
+    const passed = now - last
+    if (last && passed < frameMs - 2) return
+    if (last) time += (Math.min(passed, 100) / 1000) * speed
+    last = now
+    draw()
+  }
+  const run = () => {
+    cancelAnimationFrame(raf)
+    last = 0
+    if (!still.matches && !document.hidden) raf = requestAnimationFrame(frame)
+  }
+  const resize = () => {
+    const ratio = Math.min(window.devicePixelRatio || 1, 2)
+    const width = Math.max(1, canvas.clientWidth)
+    const height = Math.max(1, canvas.clientHeight)
+    canvas.width = Math.round(width * ratio)
+    canvas.height = Math.round(height * ratio)
+    // The gradient is soft, so it is worked out at half size. Only the grain is full size.
+    half = [Math.ceil(canvas.width / 2), Math.ceil(canvas.height / 2)]
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, half[0], half[1], 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer)
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0)
+    gl.useProgram(fieldProgram)
+    gl.uniform1f(uAspect, width / height)
+    gl.useProgram(grainProgram)
+    gl.uniform1f(uGrainSize, 1.3 * ratio)
+    draw()
+  }
+
+  const observer = new ResizeObserver(resize)
+  observer.observe(canvas)
+  still.addEventListener('change', run)
+  document.addEventListener('visibilitychange', run)
+  resize()
+  run()
+  canvas.dataset.ready = ''
+  return () => {
+    delete canvas.dataset.ready
+    cancelAnimationFrame(raf)
+    observer.disconnect()
+    still.removeEventListener('change', run)
+    document.removeEventListener('visibilitychange', run)
+    gl.deleteTexture(texture)
+    gl.deleteFramebuffer(buffer)
+    gl.deleteVertexArray(vao)
+    gl.deleteProgram(fieldProgram)
+    gl.deleteProgram(grainProgram)
+  }
+}
+
+export function Backdrop() {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const canvas = ref.current!
+    let stop = paint(canvas)
+    // A phone can take the graphics context away. The CSS gradient shows until it returns.
+    const lost = (event: Event) => {
+      event.preventDefault()
+      stop?.()
+      stop = null
+    }
+    const restored = () => {
+      stop = paint(canvas)
+    }
+    canvas.addEventListener('webglcontextlost', lost)
+    canvas.addEventListener('webglcontextrestored', restored)
+    return () => {
+      canvas.removeEventListener('webglcontextlost', lost)
+      canvas.removeEventListener('webglcontextrestored', restored)
+      stop?.()
+    }
+  }, [])
+  return (
+    <div className="backdrop" aria-hidden="true">
+      <canvas ref={ref} />
+    </div>
+  )
+}

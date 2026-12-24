@@ -3,12 +3,56 @@
   overflow: hidden;
   text-align: center;
 }
+/* The section holds the surface, so the lemon can stand outside its scroll area. */
+dialog:has(.gut) {
+  --gut-height: 92dvh;
+  overflow: visible;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+dialog:has(.gut) > section {
+  position: relative;
+  z-index: 1;
+  max-height: var(--gut-height);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 20px;
+  background: rgb(27 28 31 / 94%);
+  box-shadow:
+    var(--edge),
+    0 24px 80px rgb(0 0 0 / 40%);
+  scrollbar-width: thin;
+}
+@media (min-width: 901px) {
+  .gut {
+    min-height: 560px;
+    padding-right: 236px;
+  }
+}
+@media (max-width: 900px) {
+  dialog:has(.gut) {
+    --gut-height: calc(100dvh - 122px);
+    max-height: none;
+    margin-top: 108px;
+  }
+}
+@media (max-height: 560px) {
+  dialog:has(.gut) {
+    --gut-height: 94dvh;
+    margin-top: auto;
+  }
+}
 .gut-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   min-height: 40px;
   font-size: 14px;
+}
+.gut-links {
+  display: flex;
+  gap: 22px;
 }
 .gut-top svg {
   width: 16px;
@@ -17,7 +61,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  height: clamp(200px, 92dvh - 345px, 600px);
+  height: clamp(200px, var(--gut-height) - 345px, 600px);
   margin: 6px auto 18px;
   isolation: isolate;
 }
@@ -47,7 +91,7 @@
 .gut-card img {
   display: block;
   max-width: 100%;
-  max-height: clamp(200px, 92dvh - 345px, 600px);
+  max-height: clamp(200px, var(--gut-height) - 345px, 600px);
   border-radius: inherit;
   pointer-events: none;
 }
@@ -83,17 +127,9 @@
   font-size: 12px;
   margin: 8px auto 0;
 }
-dialog.wide:has(.gut-results) {
-  width: min(640px, 95vw);
-}
 .gut-results {
   max-width: 520px;
   margin: auto;
-}
-.gut-results .gut-top {
-  font-size: 20px;
-  border-bottom: 1px solid var(--line);
-  padding: 16px 0;
 }
 .gut-summary {
   margin: 20px auto;
@@ -117,9 +153,6 @@ dialog.wide:has(.gut-results) {
   flex-wrap: wrap;
   gap: 8px 16px;
   margin: 14px auto;
-}
-.gut-results > .btn {
-  margin: 12px 4px;
 }
 .gut [role='status'] {
   max-width: 480px;
@@ -154,7 +187,7 @@ dialog.wide:has(.gut-results) {
 .gut-option img {
   width: 100%;
   object-fit: contain;
-  height: clamp(180px, 90dvh - 330px, 480px);
+  height: clamp(180px, var(--gut-height) - 350px, 480px);
   filter: drop-shadow(0 3px 6px #04072120);
 }
 .gut-option:hover span {
@@ -174,7 +207,7 @@ dialog.wide:has(.gut-results) {
     margin: 10px auto;
   }
   .gut-option img {
-    height: clamp(125px, 45dvh - 175px, 245px);
+    height: clamp(100px, var(--gut-height) / 2 - 185px, 245px);
   }
   .gut-pair > div {
     position: relative;

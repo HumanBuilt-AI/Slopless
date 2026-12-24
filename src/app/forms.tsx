@@ -1,3 +1,4 @@
+import './infinite-menu.css'
 import SpecularButton from './SpecularButton'
 import { track } from './analytics'
 import { useEffect, useRef, useState } from 'react'
@@ -5,7 +6,11 @@ import { Upload, Trash2, ArrowUpRight, ArrowRight, Plus } from 'lucide-react'
 import {
   type Invite,
   type Reference,
+  alreadySaved,
+  clipLimit,
   cleanTags,
+  fileTitle,
+  uploadName,
   aspects,
   purposeLines,
   unfiledProject,
@@ -14,29 +19,61 @@ import { resolveDirection } from '@/lib/directions'
 import { gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
 import { referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
-import { api, mcpLibrary, message, type State } from './client'
-import { ActionButton, Artwork, Modal, ProjectSelect, useAction, CopyButton } from './shared'
+import { api, mcpLibrary, message, referenceImage, saveReference, type State } from './client'
+import { clipKind } from './clip'
+import { createInfiniteMenu, type InfiniteMenu } from './infinite-menu'
+import {
+  ActionButton,
+  Artwork,
+  ClipPlayer,
+  Modal,
+  ProjectSelect,
+  useAction,
+  CopyButton,
+} from './shared'
 
-export type Draft = Invite & { token?: string; files?: File[]; showSource?: boolean }
-function basename(file?: File) {
-  return (
-    file?.name
-      .replace(/\.[^.]+$/, '')
-      .trim()
-      .slice(0, 100) || (file ? 'Untitled' : '')
-  )
+export type Draft = Invite & {
+  token?: string
+  files?: File[]
+  title?: string
+  showSource?: boolean
 }
+const fileHelp = 'PNG or JPEG files up to 4 MB, or GIF or MP4 files up to 25 MB and 2 minutes'
 
 function selection(files: File[]) {
   const valid = files.filter(
     (file) =>
-      ['image/png', 'image/jpeg'].includes(file.type) && file.size > 0 && file.size <= 4_194_304,
+      file.size > 0 &&
+      (clipKind(file)
+        ? file.size <= clipLimit
+        : ['image/png', 'image/jpeg'].includes(file.type) && file.size <= 4_194_304),
   )
   const skipped = files.length - valid.length
   return {
     files: valid,
-    warning: skipped ? `Skipped ${skipped}. Choose PNG or JPEG files up to 4 MB each.` : '',
+    warning: skipped ? `Skipped ${skipped}. Choose ${fileHelp}.` : '',
   }
+}
+
+// Leave out files the project already has, and repeats within one selection.
+function split(files: File[], references: Reference[], project: string) {
+  const names = new Set<string>()
+  const fresh: File[] = []
+  const repeats: File[] = []
+  for (const file of files) {
+    const name = uploadName(file.name).toLowerCase()
+    const repeat = names.has(name) || alreadySaved(references, project, file.name)
+    if (name) names.add(name)
+    ;(repeat ? repeats : fresh).push(file)
+  }
+  return { fresh, repeats }
+}
+function repeatNotice(repeats: File[], project: string) {
+  if (!repeats.length) return ''
+  if (repeats.length === 1) return `Skipped ${repeats[0].name}. It’s already in ${project}.`
+  const more = repeats.length - 3
+  const names = repeats.slice(0, 3).map((file) => file.name)
+  return `Skipped ${repeats.length} files already in ${project}: ${names.join(', ')}${more > 0 ? ` and ${more} more` : ''}.`
 }
 
 export function Editor({
@@ -57,11 +94,22 @@ export function Editor({
   const [creating, setCreating] = useState(false)
   const [focus, setFocus] = useState(item?.purpose?.focus ?? [])
   const [project, choose] = useState(item?.project || draft.project)
-  const [{ files, warning }, setSelection] = useState(() => selection(draft.files ?? []))
+  const [{ files: chosen, warning }, setSelection] = useState(() => selection(draft.files ?? []))
+  // Checked again whenever the project changes.
+  const [anyway, addAnyway] = useState('')
+  const repeated = anyway === project
+  const { fresh: files, repeats } = repeated
+    ? { fresh: chosen, repeats: [] }
+    : split(chosen, library.references, project)
+  const notice = [repeatNotice(repeats, project), warning].filter(Boolean).join(' ')
   const file = files[0]
   const batch = files.length > 1
-  const [preview, url] = useState(''),
-    [title, name] = useState(item?.title || basename(file))
+  const kind = file && clipKind(file)
+  const [preview, url] = useState<{ file: File; src: string }>()
+  // Follow the file until the designer types a title.
+  const [typed, name] = useState<string | undefined>(item?.title)
+  const suggested = file && ((file === draft.files?.[0] && draft.title) || fileTitle(file.name))
+  const title = typed ?? suggested ?? ''
   const [remove, confirm] = useState(false),
     [zoom, expand] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -77,18 +125,18 @@ export function Editor({
     if (!list?.length || item || pending || creating) return
     clearError()
     if (draft.token && list.length > 1) {
-      setSelection({ files: [], warning: 'This link accepts one image.' })
+      setSelection({ files: [], warning: 'This link accepts one file.' })
       return
     }
     const next = selection(Array.from(list))
     setSelection(next)
-    if (batch || next.files.length > 1 || !title || title === basename(file))
-      name(basename(next.files[0]))
+    addAnyway('')
+    if (batch || next.files.length > 1 || !title) name(undefined)
   }
   useEffect(() => {
     if (!file) return
     const path = URL.createObjectURL(file)
-    url(path)
+    url({ file, src: path })
     return () => URL.revokeObjectURL(path)
   }, [file])
   useEffect(() => {
@@ -135,7 +183,7 @@ export function Editor({
             })
             done([next])
           } else {
-            if (!file) throw Error('Choose a screenshot first.')
+            if (!file) throw Error('Choose a file first.')
             if (purposeLines(purpose).length) data.set('purpose', JSON.stringify(purpose))
             data.set('project', project)
             data.set('tags', JSON.stringify(tags))
@@ -147,10 +195,9 @@ export function Editor({
             for (const [index, image] of files.entries()) {
               if (closed.current) break
               setProgress(index + 1)
-              data.set('image', image)
-              data.set('title', batch ? basename(image) : title)
+              data.set('title', batch ? fileTitle(image.name) : title)
               try {
-                saved.push(await api(data))
+                saved.push(await saveReference(data, image, repeated))
                 track('reference_saved', draft.token ? 'mcp' : 'web')
               } catch (err) {
                 failed.push(image)
@@ -160,7 +207,7 @@ export function Editor({
             if (saved.length) done(saved, failed.length || closed.current ? 'partial' : undefined)
             if (failed.length) {
               setSelection({ files: failed, warning: '' })
-              if (batch) name(basename(failed[0]))
+              if (batch) name(undefined)
               throw Error(
                 batch
                   ? `${saved.length} saved. ${failed.length} failed. ${failed[0].name} — ${failure}`
@@ -173,14 +220,18 @@ export function Editor({
     >
       <div className="editor" inert={pending}>
         <div className="viewer">
-          {item ? (
+          {item?.clip === 'mp4' ? (
+            <div className="fullimage film">
+              <ClipPlayer item={item} />
+            </div>
+          ) : item ? (
             <button
               type="button"
               className={'fullimage ' + (zoom ? 'zoom' : '')}
               aria-label="Toggle image size"
               onClick={() => expand(!zoom)}
             >
-              <Artwork item={item} />
+              {item.clip ? <ClipPlayer item={item} /> : <Artwork item={item} />}
             </button>
           ) : (
             <label
@@ -194,23 +245,34 @@ export function Editor({
               <input
                 aria-label="Choose screenshot"
                 type="file"
-                accept="image/png,image/jpeg"
+                accept="image/png,image/jpeg,image/gif,video/mp4"
                 multiple={!draft.token}
                 onChange={(e) => {
                   attach(e.currentTarget.files)
                   e.currentTarget.value = ''
                 }}
               />
-              {file && preview ? (
+              {preview && preview.file === file ? (
                 <>
-                  <img alt="Selected screenshot" src={preview} />
-                  <span>{batch ? 'Change selection' : 'Choose another image'}</span>
+                  {kind === 'mp4' ? (
+                    <video
+                      aria-label="Selected video"
+                      src={preview.src}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                    />
+                  ) : (
+                    <img alt="Selected screenshot" src={preview.src} />
+                  )}
+                  <span>{batch ? 'Change selection' : 'Choose another file'}</span>
                 </>
               ) : (
                 <>
                   <Upload size={28} />
-                  <b>{draft.token ? 'Choose a screenshot' : 'Choose one or more images'}</b>
-                  <span>Click, drop or paste PNG or JPEG files up to 4 MB each.</span>
+                  <b>{draft.token ? 'Choose a file' : 'Choose one or more files'}</b>
+                  <span>Click, drop or paste {fileHelp}.</span>
                 </>
               )}
             </label>
@@ -236,9 +298,9 @@ export function Editor({
         <div className="stack details">
           {batch ? (
             <div>
-              <b>{files.length} images selected</b>
+              <b>{files.length} files selected</b>
               <p className="helper">
-                Each filename becomes a title. The details below apply to all selected images.
+                Each filename becomes a title. The details below apply to all selected files.
               </p>
             </div>
           ) : (
@@ -386,6 +448,11 @@ export function Editor({
                   type analysis
                 </label>
               )}
+              {files.some(clipKind) && (
+                <p className="helper">
+                  Videos and GIFs play in your library. Your agent sees one still frame.
+                </p>
+              )}
               <p className="helper">
                 Slopless measures colors and proportions.{' '}
                 {library.vision
@@ -394,7 +461,15 @@ export function Editor({
               </p>
             </>
           )}
-          {(error || warning) && <p role="alert">{error || warning}</p>}
+          {(error || notice) && <p role="alert">{error || notice}</p>}
+          {repeats.length > 0 && (
+            <p className="helper">
+              Different picture, same name?{' '}
+              <button type="button" className="text-link" onClick={() => addAnyway(project)}>
+                Add anyway
+              </button>
+            </p>
+          )}
         </div>
       </div>
       <footer>
@@ -704,7 +779,7 @@ export function NewProject({ done }: { done: (name: string) => void }) {
   )
 }
 
-function BriefDome({
+function BriefGallery({
   items,
   selected,
   toggle,
@@ -713,169 +788,108 @@ function BriefDome({
   selected: string[]
   toggle: (id: string) => void
 }) {
-  const [angle, rotate] = useState([0, 0])
+  const [active, focus] = useState(0)
+  const [moving, move] = useState(true)
   const [playing, play] = useState(false)
-  const frame = useRef(0)
-  const drag = useRef<{ x: number; y: number; id: number; time: number; speed: number } | null>(
-    null,
-  )
-  const moved = useRef(false)
+  const [supported, support] = useState(true)
+  const [attempt, retry] = useState(0)
+  const root = useRef<HTMLDivElement>(null)
+  const menu = useRef<InfiniteMenu>(null)
   const single = items.length === 1
-  const rows = items.length >= 4 ? 2 : 1
-  const step = rows === 2 ? 37 : 48
+  const item = items[active]
+  const position = selected.indexOf(item.id)
+  const full = selected.length >= selectionLimit
 
-  function stop() {
-    cancelAnimationFrame(frame.current)
+  function pick(index: number) {
     play(false)
+    const { id } = items[index]
+    if (!full || selected.includes(id)) toggle(id)
   }
-  function spin(speed: number, glide: boolean) {
-    cancelAnimationFrame(frame.current)
-    let last = performance.now()
-    function tick(now: number) {
-      const dt = Math.min(50, Math.max(0, now - last))
-      last = now
-      const delta = speed * dt
-      rotate(([x, y]) => [x + delta, y])
-      if (glide) speed *= Math.exp(-dt / 260)
-      if (Math.abs(speed) > 0.002) frame.current = requestAnimationFrame(tick)
-    }
-    frame.current = requestAnimationFrame(tick)
-  }
+  // The gallery outlives each render, so it reads the current props through this.
+  const latest = useRef({ items, pick })
   useEffect(() => {
-    const preference = matchMedia('(prefers-reduced-motion: reduce)')
-    if (!single && !preference.matches) play(true)
-    preference.addEventListener('change', stop)
-    return () => {
-      preference.removeEventListener('change', stop)
-      cancelAnimationFrame(frame.current)
-    }
-  }, [single])
-  useEffect(() => {
-    if (playing) spin(-0.004, false)
-  }, [playing])
-
-  // Keep only the visible arc and its two neighbors mounted. Each column
-  // advances by one item per row, wrapping in either direction.
-  const center = Math.round(-angle[0] / step)
-  const tiles = Array.from({ length: single ? 1 : 5 * rows }, (_, i) => {
-    const column = single ? 0 : center + Math.floor(i / rows) - 2
-    const row = i % rows
-    const index = column * rows + row
-    const item = items[((index % items.length) + items.length) % items.length]
-    const x = column * step + angle[0] + (row ? 6 : 0)
-    const y = rows === 1 ? 0 : (row - 0.5) * 37
-    return { item, index, x, y }
+    latest.current = { items, pick }
   })
+
+  useEffect(() => {
+    menu.current = createInfiniteMenu(root.current!, {
+      count: latest.current.items.length,
+      load: (index) => referenceImage(latest.current.items[index]),
+      onActive: focus,
+      onMoving: move,
+      onPick: (index) => latest.current.pick(index),
+      onInteract: () => play(false),
+      onRestore: () => retry((n) => n + 1),
+    })
+    support(!!menu.current)
+    return () => menu.current?.destroy()
+  }, [attempt])
+  useEffect(() => {
+    if (!single && !matchMedia('(prefers-reduced-motion: reduce)').matches) play(true)
+  }, [single])
+  useEffect(() => menu.current?.play(playing), [playing, attempt])
+  useEffect(() => {
+    menu.current?.select(selected.map((id) => items.findIndex((item) => item.id === id)))
+  }, [items, selected, attempt])
+
+  if (!supported)
+    return (
+      <section className="brief-gallery" aria-label="Brief references">
+        <p className="helper pad">
+          This browser can’t show the image gallery. Use Choose references instead.
+        </p>
+      </section>
+    )
   return (
-    <section className="brief-dome" aria-label="Brief references">
+    <section className="brief-gallery" aria-label="Brief references">
       <div
-        className="dome-window"
-        onPointerDown={(e) => {
-          if (!e.isPrimary || e.button !== 0) return
-          stop()
-          moved.current = false
-          drag.current = {
-            x: e.clientX,
-            y: e.clientY,
-            id: e.pointerId,
-            time: e.timeStamp,
-            speed: 0,
-          }
-          ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-        }}
-        onPointerMove={(e) => {
-          const start = drag.current
-          if (!start || start.id !== e.pointerId || single) return
-          const dx = e.clientX - start.x,
-            dy = e.clientY - start.y
-          if (!moved.current && Math.hypot(dx, dy) < 5) return
-          // A long swipe may rotate the original tile out of the mounted arc.
-          if (!moved.current) e.currentTarget.setPointerCapture(e.pointerId)
-          moved.current = true
-          const scale = 95 / e.currentTarget.clientWidth
-          const speed = (dx * scale) / Math.max(8, e.timeStamp - start.time)
-          start.speed = Math.max(-0.45, Math.min(0.45, speed * 0.65 + start.speed * 0.35))
-          rotate(([x, y]) => [x + dx * scale, Math.max(-16, Math.min(16, y + dy * scale))])
-          start.x = e.clientX
-          start.y = e.clientY
-          start.time = e.timeStamp
-        }}
-        onPointerUp={(e) => {
-          const start = drag.current
-          if (!start || start.id !== e.pointerId) return
-          drag.current = null
-          if (
-            moved.current &&
-            e.timeStamp - start.time < 90 &&
-            !matchMedia('(prefers-reduced-motion: reduce)').matches
-          )
-            spin(start.speed, true)
-        }}
-        onPointerCancel={() => {
-          drag.current = null
-        }}
-        onLostPointerCapture={(e) => {
-          if (e.target === e.currentTarget && drag.current?.id === e.pointerId) drag.current = null
-        }}
+        ref={root}
+        className="infinite-menu"
+        role="group"
+        aria-roledescription="carousel"
+        aria-label="Browse references with the arrow keys. Press Enter to select."
+        tabIndex={0}
         onKeyDown={(e) => {
-          if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || single) return
-          e.preventDefault()
-          stop()
-          const next = center + (e.key === 'ArrowRight' ? 1 : -1)
-          rotate([-next * step, 0])
-          const row = Number((e.target as HTMLElement).dataset.row)
-          e.currentTarget
-            .querySelector<HTMLButtonElement>(`[data-index="${next * rows + row}"]`)
-            ?.focus({ preventScroll: true })
+          if (e.key.startsWith('Arrow')) {
+            e.preventDefault()
+            play(false)
+            menu.current?.step(['ArrowRight', 'ArrowDown'].includes(e.key) ? 1 : -1)
+          } else if (e.target === e.currentTarget && ['Enter', ' '].includes(e.key)) {
+            e.preventDefault()
+            if (!e.repeat) menu.current?.activate()
+          }
         }}
       >
-        {tiles.map(({ item, index, x, y }) => {
-          const position = selected.indexOf(item.id)
-          const blocked = position < 0 && selected.length >= selectionLimit
-          const central = Math.floor(index / rows) === center
-          return (
-            <button
-              key={index}
-              type="button"
-              title={item.title}
-              data-index={index}
-              data-row={y > 0 ? 1 : 0}
-              tabIndex={central ? 0 : -1}
-              aria-label={'Include ' + item.title}
-              aria-pressed={position >= 0}
-              aria-disabled={blocked}
-              onClick={(e) => {
-                if (!blocked && (!e.detail || !moved.current)) toggle(item.id)
-              }}
-              onFocus={(e) => {
-                if (e.currentTarget.matches(':focus-visible')) stop()
-              }}
-              style={{
-                visibility: Math.abs(x) > 66 ? 'hidden' : 'visible',
-                transform: `translate(-50%,-50%) translateZ(50cqw) rotateX(${angle[1]}deg) rotateY(${-x}deg) rotateX(${y}deg) translateZ(-88cqw)`,
-                width: single ? '95%' : rows === 1 ? '73%' : '53%',
-              }}
-            >
-              <Artwork item={item} />
-              {position >= 0 && <b>{position + 1}</b>}
-            </button>
-          )
-        })}
+        <div className="infinite-menu-info" data-moving={moving}>
+          <div aria-live={playing ? 'off' : 'polite'}>
+            <h3>{item.title}</h3>
+            {item.note && <p>{item.note}</p>}
+          </div>
+          <button
+            type="button"
+            aria-label={'Include ' + item.title}
+            aria-pressed={position >= 0}
+            aria-disabled={position < 0 && full}
+            onClick={() => menu.current?.activate()}
+          >
+            {position < 0 ? <Plus size={22} /> : position + 1}
+          </button>
+        </div>
       </div>
-      <div className="dome-caption">
+      <div className="gallery-caption">
         <span>
           {selected.length
-            ? selected.length + ' selected'
+            ? selected.length + ' selected' + (full ? ' · Limit reached' : '')
             : single
               ? 'Tap to select'
-              : 'Swipe to explore · Tap to select'}
+              : 'Drag to explore · Tap the center to select'}
         </span>
         {!single && (
           <button
             type="button"
             className="text-link"
             aria-label={playing ? 'Pause rotation' : 'Play rotation'}
-            onClick={() => (playing ? stop() : play(true))}
+            onClick={() => play(!playing)}
           >
             {playing ? 'Pause' : 'Play'}
           </button>
@@ -1060,6 +1074,7 @@ export function Brief({
     project,
     resolveDirection(library.settings, project, override).direction,
   )
+  const gallery = items.filter((item) => !excluded.includes(item.id))
   function choices(ids: string[], skips: string[]) {
     select(ids)
     exclude(skips)
@@ -1092,6 +1107,10 @@ export function Brief({
       fail(e instanceof Error ? e.message : 'Please review your reference choices.')
     }
   }
+  const gutApplies =
+    !!library.settings.gutCheck?.enabled &&
+    brief?.reference_mode !== 'only' &&
+    brief?.direction.id === library.settings.defaultId
   if (brief)
     return (
       <div className="brief stack pad">
@@ -1126,16 +1145,14 @@ export function Brief({
         <h3>
           {!brief.matches.length && brief.candidate_count ? 'Project previews' : 'References'}
         </h3>
-        {(brief.matches.length > 0 ||
-          brief.candidate_count > 0 ||
-          (library.settings.gutCheck?.enabled && brief.reference_mode !== 'only')) && (
+        {(brief.matches.length > 0 || brief.candidate_count > 0 || gutApplies) && (
           <label className="opt">
             <input
               type="checkbox"
               checked={analysis}
               onChange={(e) => generate(brief.offset, e.target.checked)}
             />
-            {library.settings.gutCheck?.enabled && brief.reference_mode !== 'only'
+            {gutApplies
               ? 'Include image analysis and Gut Check preferences'
               : 'Include image observations and colors'}
           </label>
@@ -1237,8 +1254,7 @@ export function Brief({
           <CopyButton value={brief.prompt(mcpLibrary, 'test')} label="Copy test prompt" />
         </div>
         <p className="helper">
-          Paste the test prompt into your coding agent to check this brief without changing
-          files.
+          Paste the test prompt into your coding agent to check this brief without changing files.
         </p>
         <p className="helper">
           The prompt includes your task and the reference IDs on this page. Slopless checks the
@@ -1251,9 +1267,7 @@ export function Brief({
       </div>
     )
   return (
-    <div
-      className={items.some((item) => !excluded.includes(item.id)) ? 'brief-builder' : undefined}
-    >
+    <div className={gallery.length > 0 ? 'brief-builder' : undefined}>
       <form
         className="stack pad"
         onSubmit={(e) => {
@@ -1331,10 +1345,10 @@ export function Brief({
           Generate brief <ArrowRight />
         </SpecularButton>
       </form>
-      {items.some((item) => !excluded.includes(item.id)) && (
-        <BriefDome
-          key={JSON.stringify([project, override, excluded])}
-          items={items.filter((item) => !excluded.includes(item.id))}
+      {gallery.length > 0 && (
+        <BriefGallery
+          key={JSON.stringify(gallery.map((item) => item.id))}
+          items={gallery}
           selected={selected}
           toggle={(id) =>
             choices(

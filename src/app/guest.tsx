@@ -1,3 +1,4 @@
+import { KeyReveal, SecretField } from './KeyReveal'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { cloud } from './client'
 import { ActionButton, Brand, useAction } from './shared'
@@ -107,16 +108,14 @@ export function GuestGate({
             needed.
           </p>
         </div>
-        <label>
-          Guest code
-          <input
-            name="code"
-            autoComplete="off"
-            placeholder="XXXX-XXXX-XXXX-XXXX"
-            required
-            readOnly={pending}
-          />
-        </label>
+        <SecretField
+          label="Guest code"
+          name="code"
+          autoComplete="off"
+          placeholder="XXXX-XXXX-XXXX-XXXX"
+          required
+          readOnly={pending}
+        />
         {(error || notice) && <p role="alert">{error || notice}</p>}
         <ActionButton disabled={pending} type="submit">
           {pending ? 'Checking…' : 'Open guest library'}
@@ -195,28 +194,23 @@ export function Invitations() {
         const code = i.code.match(/.{4}/g)!.join('-')
         return (
           <div className="stack" key={i.id}>
-            <strong>{code}</strong>
+            <KeyReveal label="code" value={code} disabled={pending || i.uses >= i.capacity} />
             <p className="helper">
               {i.uses} of {i.capacity} used · Expires {new Date(i.expires).toLocaleString()}
             </p>
-            {['code', 'link'].map((kind) => (
-              <ActionButton
-                key={kind}
-                type="button"
-                primary={false}
-                disabled={pending || i.uses >= i.capacity}
-                onClick={() =>
-                  run(async () => {
-                    await navigator.clipboard.writeText(
-                      kind === 'code' ? code : location.origin + '/?visit=1#guest=' + code,
-                    )
-                    setStatus(kind === 'code' ? 'Code copied.' : 'Link copied.')
-                  })
-                }
-              >
-                Copy {kind}
-              </ActionButton>
-            ))}
+            <ActionButton
+              type="button"
+              primary={false}
+              disabled={pending || i.uses >= i.capacity}
+              onClick={() =>
+                run(async () => {
+                  await navigator.clipboard.writeText(location.origin + '/?visit=1#guest=' + code)
+                  setStatus('Link copied.')
+                })
+              }
+            >
+              Copy link
+            </ActionButton>
             <button
               type="button"
               disabled={pending}

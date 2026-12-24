@@ -6,9 +6,11 @@ import {
   Heart,
   LibraryBig,
   BookOpenText,
+  Clapperboard,
   Compass,
   Layers,
   CirclePlay,
+  Play,
   Star,
   Plus,
   Search,
@@ -35,7 +37,13 @@ import {
 } from 'lucide-react'
 import { purposeLines, type Reference } from '@/lib/model'
 import { DirectionFlow, Directions, ProjectDirection } from './directions'
+import { PointOfView } from './point-of-view'
+import { FlipCard } from './FlipCard'
+import { ReferenceBack } from './reference-back'
 import { ProjectFolders } from './project-folders'
+import { SidebarProjects, useProjectsOpen } from './sidebar-projects'
+import { SidebarResize, useSidebarWidth } from './sidebar-resize'
+import { GooeyNav } from './GooeyNav'
 import { GutCheck } from './gut-check'
 import { GetStarted, SetupReminder, SidebarReplay, useSetupReplay } from './get-started'
 import { setupProgress } from '@/lib/setup'
@@ -50,6 +58,7 @@ import { AuthGate } from './auth'
 import { api, cloud, message, type State } from './client'
 import { Brief, Editor, EditProject, NewProject, type Draft } from './forms'
 import { Connection, Consent } from './connection'
+import { Helper } from './helper'
 
 type Panel =
   'gut' | 'manage' | 'upload' | 'edit' | 'project' | 'brief' | 'connect' | 'settings' | 'menu'
@@ -64,7 +73,7 @@ const titles = {
   settings: cloud ? 'Settings' : 'Workspace',
   menu: 'Navigation',
 }
-type View = 'guide' | 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
+type View = 'pov' | 'guide' | 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
 
 // Keep portrait and landscape shots in the same row without cutting off their edges.
 // Limit extreme aspect ratios so long pages and wide banners remain easy to open.
@@ -156,6 +165,9 @@ function Workspace({ user }: { user: string }) {
         })
     })
   }
+  const [projectsOpen, showProjects] = useProjectsOpen(user)
+  const [sidebarWidth, resizeSidebar] = useSidebarWidth()
+  const sidebar = useRef<HTMLElement>(null)
   const [hideSidebar, setHideSidebar] = useState(false)
   const railButton = useRef<HTMLButtonElement>(null)
   const expandButton = useRef<HTMLButtonElement>(null)
@@ -227,8 +239,12 @@ function Workspace({ user }: { user: string }) {
     close()
     window.scrollTo(0, 0)
   }
-  function add(files?: File[], source = '') {
-    prepare({ project: current, note: '', source, files, showSource: view === 'discover' })
+  function openReference(r: Reference) {
+    select(r)
+    open('edit')
+  }
+  function add(files?: File[], source = '', title?: string) {
+    prepare({ project: current, note: '', source, files, title, showSource: view === 'discover' })
     open(current ? 'upload' : 'project')
   }
   useEffect(() => {
@@ -284,13 +300,7 @@ function Workspace({ user }: { user: string }) {
     window.scrollTo(0, 0)
   }
   const gut = (
-    <GutCheck
-      preview={lib.gutPreview}
-      user={user}
-      settings={lib.settings}
-      save={updateSettings}
-      close={close}
-    />
+    <GutCheck preview={lib.gutPreview} user={user} settings={lib.settings} save={updateSettings} />
   )
   if (flow)
     return (
@@ -316,6 +326,24 @@ function Workspace({ user }: { user: string }) {
             exitFlow()
             open('connect')
           }}
+        />
+      </>
+    )
+  if (view === 'pov')
+    return (
+      <>
+        {panel === 'gut' && (
+          <Modal title="Gut Check" wide close={close}>
+            {gut}
+          </Modal>
+        )}
+        <PointOfView
+          library={lib}
+          author={account.profile?.display_name}
+          paused={!!panel}
+          exit={() => go('all')}
+          gutCheck={() => open('gut')}
+          edit={(d) => begin(false, d)}
         />
       </>
     )
@@ -454,6 +482,10 @@ function Workspace({ user }: { user: string }) {
         <Heart />
         Gut Check
       </button>
+      <button onClick={() => go('pov')}>
+        <Clapperboard />
+        Point of View
+      </button>
       <button
         aria-current={view === 'directions' ? 'page' : undefined}
         onClick={() => go('directions')}
@@ -465,35 +497,30 @@ function Workspace({ user }: { user: string }) {
         <BookOpen />
         Design rules
       </button>
-      <div className="group-title">
-        Projects
-        <button
-          aria-label="Create project from sidebar"
-          title="New project"
-          className="icon"
-          onClick={() => open('project')}
-        >
-          <Plus />
-        </button>
-      </div>
-      {projects.map((p, i) => (
-        <button
-          key={p}
-          aria-current={project === p ? 'page' : undefined}
-          title={p}
-          onClick={() => go('project', p)}
-        >
-          <ProjectDot i={i} />
-          <b>{p}</b>
-          <span>{references.filter((x) => x.project === p).length}</span>
-        </button>
-      ))}
-      {!projects.length && (
-        <button onClick={() => open('project')}>
-          <FolderPlus />
-          Create a project
-        </button>
-      )}
+      <SidebarProjects
+        open={projectsOpen}
+        toggle={showProjects}
+        create={() => open('project')}
+        branches={
+          projects.length
+            ? projects.map((p, i) => ({
+                id: p,
+                label: p,
+                icon: <ProjectDot i={i} />,
+                count: references.filter((x) => x.project === p).length,
+                current: project === p,
+                select: () => go('project', p),
+              }))
+            : [
+                {
+                  id: '',
+                  label: 'Create a project',
+                  icon: <FolderPlus />,
+                  select: () => open('project'),
+                },
+              ]
+        }
+      />
       <button
         className="guide-link"
         aria-current={view === 'guide' ? 'page' : undefined}
@@ -544,6 +571,9 @@ function Workspace({ user }: { user: string }) {
   return (
     <div
       className={hideSidebar ? 'shell focused' : 'shell'}
+      style={
+        { '--rail-width': sidebarWidth ? sidebarWidth + 'px' : undefined } as React.CSSProperties
+      }
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
@@ -558,10 +588,15 @@ function Workspace({ user }: { user: string }) {
     >
       {drag && (
         <div className="overlay" onDragLeave={() => over(false)}>
-          Drop a screenshot to add it
+          Drop an image or short video to add it
         </div>
       )}
-      <aside id="library-sidebar" data-setup={reminder || undefined}>
+      <aside
+        className="glass-surface"
+        id="library-sidebar"
+        ref={sidebar}
+        data-setup={reminder || undefined}
+      >
         <div className="rail-top">
           <Brand home={() => begin(true)} />
           <button
@@ -578,6 +613,7 @@ function Workspace({ user }: { user: string }) {
         </div>
         {navigation}
       </aside>
+      <SidebarResize sidebar={sidebar} resize={resizeSidebar} />
       <div className="mobile">
         <Brand home={() => begin(true)} />
         <button className="icon" aria-label="Open navigation" onClick={() => open('menu')}>
@@ -702,6 +738,7 @@ function Workspace({ user }: { user: string }) {
         ) : view === 'directions' ? (
           <Directions
             library={lib}
+            gutCheck={() => open('gut')}
             edit={(d) => begin(false, d)}
             brief={(name) => {
               prefer(name)
@@ -711,7 +748,7 @@ function Workspace({ user }: { user: string }) {
         ) : view === 'discover' ? (
           <Discover
             references={lib.references}
-            add={(file, source) => add(file ? [file] : undefined, source)}
+            add={(file, source, title) => add(file ? [file] : undefined, source, title)}
           />
         ) : view === 'rules' ? (
           <div className="rules">
@@ -764,7 +801,7 @@ function Workspace({ user }: { user: string }) {
                   <option>Name A–Z</option>
                 </select>
               </label>
-              <div className="toggle" role="group" aria-label="Reference layout">
+              <GooeyNav className="toggle" label="Reference layout" active={list ? 'list' : 'grid'}>
                 <button
                   className="icon"
                   title="Grid view"
@@ -783,7 +820,7 @@ function Workspace({ user }: { user: string }) {
                 >
                   <Rows3 />
                 </button>
-              </div>
+              </GooeyNav>
             </div>
             {folders ? (
               <ProjectFolders
@@ -804,18 +841,29 @@ function Workspace({ user }: { user: string }) {
               >
                 {visible.map((r) => (
                   <article key={r.id} style={list ? undefined : previewSize(r)}>
+                    <FlipCard
+                      label={r.title}
+                      flat={list}
+                      onFlatClick={() => openReference(r)}
+                      front={
+                        <>
+                          <Artwork item={r} />
+                          {r.clip && (
+                            <span className="clip-tag">
+                              <Play fill="currentColor" aria-hidden="true" />
+                              {r.clip === 'gif' ? 'GIF' : 'Video'}
+                            </span>
+                          )}
+                        </>
+                      }
+                      back={<ReferenceBack item={r} open={() => openReference(r)} />}
+                    />
                     <button
                       className="ref"
                       title={r.title}
                       aria-label={'Open ' + r.title}
-                      onClick={() => {
-                        select(r)
-                        open('edit')
-                      }}
+                      onClick={() => openReference(r)}
                     >
-                      <div className="thumb">
-                        <Artwork item={r} />
-                      </div>
                       <div className="caption">
                         <h3>{r.title}</h3>
                         <div className="metadata">
@@ -861,7 +909,7 @@ function Workspace({ user }: { user: string }) {
                     : view === 'starred'
                       ? 'Use the star beside a reference to save it here.'
                       : current
-                        ? 'Drop a screenshot here, paste it or choose a file.'
+                        ? 'Drop an image or short video here, paste it or choose a file.'
                         : 'Create a project to keep your screenshots and notes together.'}
                 </p>
                 <button
@@ -881,6 +929,7 @@ function Workspace({ user }: { user: string }) {
           </>
         )}
       </main>
+      <Helper view={view} ai={lib.vision} />
       {notice && (
         <div role="status" className="toast">
           <Check />
@@ -999,6 +1048,7 @@ function Workspace({ user }: { user: string }) {
             <NewProject
               done={(name) => {
                 save({ ...lib, projects: [...projects, name] })
+                showProjects(true)
                 if (!current || draft.files?.length) {
                   if (view !== 'guide') {
                     choose(name)

@@ -6,7 +6,6 @@ type Action =
   | 'reference_saved'
   | 'reference_starred'
   | 'gut_check_started'
-  | 'gut_check_completed'
   | 'gut_check_saved'
 
 export function track(name: Action, source?: string) {

@@ -20,6 +20,13 @@ async function exportIcons() {
         .resize(px)
         .png()
         .toFile(base + variant + '-' + px + '.png')
+    // iPhones round the corners themselves and need an icon with no transparency.
+    if (!variant)
+      await sharp(Buffer.from(svg))
+        .resize(180)
+        .flatten({ background: paper })
+        .png()
+        .toFile('src/app/apple-icon.png')
   }
 }
 exportIcons().catch((error) => {

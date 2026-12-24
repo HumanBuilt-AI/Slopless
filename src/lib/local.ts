@@ -29,6 +29,8 @@ function database(folder: string) {
       db.exec("INSERT INTO settings VALUES('introduced','yes')")
     }
     db.exec("INSERT OR IGNORE INTO settings VALUES('setup_scope', lower(hex(randomblob(16))))")
+    if (!db.prepare("SELECT 1 FROM pragma_table_info('refs') WHERE name='clip'").get())
+      db.exec('ALTER TABLE refs ADD COLUMN clip BLOB')
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')
@@ -145,13 +147,13 @@ export function localStore(
         throw error
       }
     },
-    async create(r, data) {
+    async create(r, data, clip) {
       if (
         !db
           .prepare(
-            'INSERT INTO refs SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM projects WHERE name=? COLLATE BINARY)',
+            'INSERT INTO refs(id,meta,image,clip) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM projects WHERE name=? COLLATE BINARY)',
           )
-          .run(r.id, JSON.stringify(r), data, r.project).changes
+          .run(r.id, JSON.stringify(r), data, clip ?? null, r.project).changes
       )
         throw conflict()
     },
@@ -172,6 +174,11 @@ export function localStore(
       if (r.example) return demoImage(r.example)
       const bytes = db.prepare('SELECT image FROM refs WHERE id=?').get(r.id)?.image
       if (!(bytes instanceof Uint8Array)) throw new Problem(404, 'Image unavailable.')
+      return Buffer.from(bytes)
+    },
+    async clip(r) {
+      const bytes = db.prepare('SELECT clip FROM refs WHERE id=?').get(r.id)?.clip
+      if (!(bytes instanceof Uint8Array)) throw new Problem(404, 'Video unavailable.')
       return Buffer.from(bytes)
     },
     async issue(hash, data) {

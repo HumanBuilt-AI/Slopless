@@ -73,6 +73,31 @@ async function setup(page: Page, enabled = true) {
   return calls
 }
 
+test('phone reveal preserves native autofill and masks on timeout, escape and blur', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await setup(page)
+  const field = page.getByLabel('Password', { exact: true })
+  await field.fill(password)
+  const eye = page.getByRole('button', { name: 'Reveal password' })
+  await eye.click()
+  await expect(field).toHaveAttribute('type', 'text')
+  await expect(field).toHaveAttribute('autocomplete', 'current-password')
+  await page.getByRole('button', { name: 'Hide password' }).click()
+  await expect(field).toHaveAttribute('type', 'password')
+  await eye.click()
+  await page.keyboard.press('Escape')
+  await expect(field).toHaveAttribute('type', 'password')
+  await eye.click()
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await expect(field).toHaveAttribute('type', 'password')
+  await eye.click()
+  await expect(field).toHaveAttribute('type', 'password', { timeout: 7000 })
+  await expect(field).toHaveValue(password)
+  await expect(page.getByRole('button', { name: /copy/i })).toHaveCount(0)
+})
+
 test('signup, resend and verification open Quick Start once', async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -107,11 +132,11 @@ test('password recovery survives reload and blocks the library until the passwor
   await expect(page.getByText('Choose a new password')).toBeVisible()
   await page.reload()
   await page.getByLabel('New password', { exact: true }).fill(password)
-  await page.getByLabel('Confirm new password').fill('mismatch')
+  await page.getByLabel('Confirm new password', { exact: true }).fill('mismatch')
   await page.getByText('Update password', { exact: true }).click()
   await expect(page.getByRole('form').getByRole('alert')).toContainText('do not match')
   expect(calls).not.toContain('library')
-  await page.getByLabel('Confirm new password').fill(password)
+  await page.getByLabel('Confirm new password', { exact: true }).fill(password)
   await page.getByText('Update password', { exact: true }).click()
   await expect(page.getByText('Password updated', { exact: true })).toBeVisible()
   await page.getByText('Continue', { exact: true }).click()
@@ -348,10 +373,10 @@ for (const link of [false, true]) {
       await page.goto(link ? '/?visit=1#guest=' + code : '/')
       if (!link) {
         await page.getByRole('button', { name: 'Continue as guest' }).click()
-        await page.getByLabel('Guest code').fill('0000000000000000')
+        await page.getByLabel('Guest code', { exact: true }).fill('0000000000000000')
         await page.getByRole('button', { name: 'Open guest library' }).click()
         await expect(page.locator('form [role=alert]')).toContainText('invalid')
-        await page.getByLabel('Guest code').fill(code.toLowerCase())
+        await page.getByLabel('Guest code', { exact: true }).fill(code.toLowerCase())
         await page.getByRole('button', { name: 'Open guest library' }).click()
       }
       await expect(page.getByText('Skip to library')).toBeVisible()
@@ -399,6 +424,12 @@ test('Invitation manager creates, copies and revokes one invitation', async ({ p
   await click('Account settings')
   await click('Account')
   await click('Invite one guest')
+  const value = page.locator('.key-chars')
+  await expect(value).not.toContainText('AABB-CCDD-EEFF-0000')
+  await click('Reveal code')
+  await expect(value).toHaveText('AABB-CCDD-EEFF-0000')
+  await click('Hide code')
+  await expect(value).toContainText('•')
   await click('Copy code')
   await expect
     .poll(() => page.evaluate(() => navigator.clipboard.readText()))
@@ -435,14 +466,15 @@ test('Claude Desktop setup copies the hosted URL and offers a chat test without 
   await button('Claude Code').click()
   await expect(button('Copy command')).toBeVisible()
   await button('Connect MCP').click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Claude Code' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Claude Code', exact: true }).click()
   await page.getByText('Using Claude Desktop?').click()
   await expect(
     page.getByRole('dialog').getByRole('link', { name: /Claude Connectors/ }),
   ).toHaveAttribute('href', 'https://claude.ai/customize/connectors')
 })
 
-test('MCP agent setup and revocation', async ({ page }, info) => {
+test('MCP agent setup and revocation', async ({ page, context }, info) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await setup(page)
   let connected = true
   await page.route('**/user/oauth/grants**', (route) => {
@@ -459,7 +491,16 @@ test('MCP agent setup and revocation', async ({ page }, info) => {
   const dialog = page.getByRole('dialog')
   const toggle = dialog.getByRole('switch', { name: 'Disconnect Codex' })
   await expect(toggle).toBeChecked()
-  await expect(dialog).toContainText('codex mcp login slopless_cloud')
+  // The steps stay stacked for someone who already has an agent connected.
+  const stack = dialog.getByRole('button', { name: '3 agents' })
+  await expect(stack).toHaveAttribute('aria-expanded', 'false')
+  await expect(dialog.getByRole('button', { name: 'Copy command' })).toHaveCount(0)
+  await stack.click()
+  await expect(dialog.getByText('codex mcp login slopless_cloud')).toBeVisible()
+  // The note under the steps keeps its own line. It once shared a class with the chat helper, which
+  // pinned it to the corner on top of the card.
+  const note = dialog.getByText('Authorized agents can read')
+  await expect(note).toHaveCSS('position', 'static')
   await page.screenshot({ path: info.outputPath('desktop.png') })
   await page.setViewportSize({ width: 375, height: 812 })
   for (const [name, command] of [
@@ -467,15 +508,10 @@ test('MCP agent setup and revocation', async ({ page }, info) => {
     ['Antigravity', 'agy mcp add --type http'],
   ]) {
     await dialog.getByRole('button', { name, exact: true }).click()
-    await expect(dialog).toContainText(command)
-    await expect(dialog.locator('.agent-options [aria-pressed="true"] svg')).toHaveCSS(
-      'fill',
-      'rgb(0, 0, 0)',
-    )
-    const inactive = dialog.locator('.agent-options [aria-pressed="false"] svg')
-    await expect(inactive).toHaveCount(2)
-    for (const logo of await inactive.all())
-      await expect(logo).toHaveCSS('fill', 'rgb(255, 255, 255)')
+    await expect(dialog.getByText(command)).toBeVisible()
+    // The page you leave stays on screen while it slides away, so look in the current one.
+    await dialog.locator('.source-page:not([data-side])').getByText('Copy command').click()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(command)
     expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy()
   }
   await expect(dialog.getByRole('button', { name: 'Antigravity', exact: true })).toHaveAttribute(
@@ -483,6 +519,13 @@ test('MCP agent setup and revocation', async ({ page }, info) => {
     'true',
   )
   await page.screenshot({ path: info.outputPath('phone.png') })
+  await dialog.getByRole('button', { name: 'Antigravity', exact: true }).press('ArrowRight')
+  await expect(dialog.getByRole('button', { name: 'Codex', exact: true })).toBeFocused()
+  await expect(dialog.getByText('codex mcp login slopless_cloud')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Previous' }).click()
+  await expect(dialog.getByText('agy mcp add --type http')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Collapse agents' }).click()
+  await expect(dialog.getByText('agy mcp add --type http')).toBeHidden()
   page.once('dialog', (d) => d.dismiss())
   await toggle.click()
   await expect(toggle).toBeChecked()
@@ -490,4 +533,168 @@ test('MCP agent setup and revocation', async ({ page }, info) => {
   await toggle.click()
   await expect(dialog).toContainText('No agents connected')
   expect(connected).toBe(false)
+})
+
+test('repeat sign-ins share one row and older ones can be removed', async ({ page }, info) => {
+  await setup(page)
+  let grants = [
+    { id: 'claude-1', name: 'Claude', at: '2026-12-20T10:00:00Z' },
+    { id: 'codex-1', name: 'Codex', at: '2026-12-21T10:00:00Z' },
+    { id: 'claude-3', name: 'Claude', at: '2026-12-23T10:00:00Z' },
+    { id: 'claude-2', name: 'Claude', at: '2026-12-22T10:00:00Z' },
+  ]
+  await page.route('**/user/oauth/grants**', (route) => {
+    if (route.request().method() === 'DELETE') {
+      const id = new URL(route.request().url()).searchParams.get('client_id')
+      grants = grants.filter((g) => g.id !== id)
+      return route.fulfill({ status: 204 })
+    }
+    return route.fulfill({
+      json: grants.map(({ id, name, at }) => ({
+        client: { id, name },
+        scopes: [],
+        granted_at: at,
+      })),
+    })
+  })
+  await page.getByText('Continue with Google').click()
+  await page.getByText('Skip to library').click()
+  await page.getByRole('button', { name: 'Connect MCP' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('switch')).toHaveCount(2)
+  await dialog.getByText('3 sign-ins').click()
+  await expect(dialog.locator('.agent-list li')).toHaveCount(3)
+  await expect(dialog.locator('.agent-list li').first()).toContainText('newest')
+  await page.screenshot({ path: info.outputPath('grouped.png') })
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy()
+  await page.screenshot({ path: info.outputPath('grouped-phone.png') })
+  page.once('dialog', (d) => d.accept())
+  await dialog.getByRole('button', { name: 'Keep only the newest' }).click()
+  await expect(dialog.getByText('3 sign-ins')).toBeHidden()
+  await expect(dialog.getByRole('switch')).toHaveCount(2)
+  expect(grants.map((g) => g.id)).toEqual(['codex-1', 'claude-3'])
+})
+
+for (const replace of [false, true])
+  test(`reconnecting ${replace ? 'replaces' : 'keeps'} earlier sign-ins`, async ({
+    page,
+  }, info) => {
+    await setup(page)
+    const id = 'd476c699-792f-474a-998f-707f0130afc1'
+    const steps: string[] = []
+    await page.route('**/oauth/authorizations/' + id, (route) =>
+      route.fulfill({
+        json: {
+          authorization_id: id,
+          client: { id: 'claude-2', name: 'Claude' },
+          user,
+          scope: 'openid',
+          redirect_uri: 'https://client.invalid/',
+        },
+      }),
+    )
+    await page.route('**/oauth/authorizations/' + id + '/consent', (route) => {
+      steps.push('approve')
+      return route.fulfill({ json: { redirect_url: 'https://client.invalid/?code=test' } })
+    })
+    await page.route('**/user/oauth/grants**', (route) => {
+      if (route.request().method() === 'DELETE') {
+        steps.push('revoke ' + new URL(route.request().url()).searchParams.get('client_id'))
+        return route.fulfill({ status: 204 })
+      }
+      return route.fulfill({
+        json: [
+          { client: { id: 'claude-1', name: 'Claude' } },
+          { client: { id: 'codex-1', name: 'Codex' } },
+        ],
+      })
+    })
+    await page.route('https://client.invalid/**', (route) => {
+      steps.push('redirect')
+      return route.fulfill({ contentType: 'text/html', body: 'Connected' })
+    })
+    await page.goto('/?authorization_id=' + id)
+    await page.getByText('Continue with Google').click()
+    const option = page.getByRole('checkbox', { name: /Replace my earlier Claude sign-in/ })
+    await expect(option).not.toBeChecked()
+    if (replace) await option.check()
+    await page.screenshot({ path: info.outputPath('consent.png') })
+    await page.getByRole('button', { name: 'Allow access' }).click()
+    await expect(page.getByText('Connected', { exact: true })).toBeVisible()
+    expect(steps).toEqual(
+      replace ? ['approve', 'revoke claude-1', 'redirect'] : ['approve', 'redirect'],
+    )
+  })
+
+test('a hosted video goes to private storage before its still is saved, and a failed save removes it', async ({
+  page,
+}) => {
+  const steps: string[] = []
+  let fail = true
+  await setup(page)
+  await page.unroute('**/api/library')
+  await page.route('**/api/library', (route) => {
+    const req = route.request()
+    if (req.method() === 'GET')
+      return route.fulfill({
+        json: { projects: ['Characters'], references: [], settings: initialSettings() },
+      })
+    const body = req.postDataBuffer()!.toString('latin1')
+    const field = (name: string) =>
+      body.match(new RegExp(`name="${name}"\\r\\n\\r\\n(.*)\\r\\n`))?.[1]
+    expect(body).toContain('filename="still.jpg"')
+    expect(body).not.toContain('name="video"')
+    expect(field('clip')).toBe('mp4')
+    expect(field('file')).toBe('clip.mp4')
+    steps.push('save ' + field('id'))
+    if (fail) return route.fulfill({ status: 502, json: { error: 'Storage request failed.' } })
+    return route.fulfill({
+      json: {
+        id: field('id'),
+        project: 'Characters',
+        title: 'clip',
+        note: '',
+        source: '',
+        tags: [],
+        description: '',
+        starred: false,
+        created: new Date().toISOString(),
+        colors: ['#FFFFFF'],
+        width: 320,
+        height: 180,
+        method: 'local',
+        file: 'clip.mp4',
+        clip: 'mp4',
+      },
+    })
+  })
+  await page.route('**/api/library?image=*', (route) =>
+    route.fulfill({ path: 'public/examples/forma.jpg' }),
+  )
+  await page.route('https://slopless-test.invalid/storage/v1/object/**', (route) => {
+    const req = route.request()
+    expect(req.headers().authorization).toBe('Bearer access')
+    if (req.method() === 'DELETE') {
+      steps.push('remove ' + req.postDataJSON().prefixes[0])
+      return route.fulfill({ json: [] })
+    }
+    steps.push('upload ' + new URL(req.url()).pathname.split('/slopless/')[1])
+    return route.fulfill({ json: { Id: '1', Key: 'clip' } })
+  })
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByText('Skip to library').click()
+  await page.getByRole('button', { name: 'Add reference', exact: true }).first().click()
+  await page.getByLabel('Choose screenshot').setInputFiles('tests/fixtures/clip.mp4')
+  const save = page.getByRole('button', { name: 'Save reference' })
+  await save.click()
+  await expect(page.locator('dialog').getByRole('alert')).toContainText('Storage request failed.')
+  const id = steps[1].split(' ')[1]
+  expect(steps).toEqual([`upload user-1/${id}.mp4`, `save ${id}`, `remove user-1/${id}.mp4`])
+  fail = false
+  await save.click()
+  await expect(page.getByRole('button', { name: 'Open clip', exact: true })).toBeVisible()
+  expect(steps).toHaveLength(5)
 })

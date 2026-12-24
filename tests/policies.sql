@@ -17,6 +17,7 @@ grant select,insert,delete on storage.objects to authenticated;
 \ir ../supabase/migrations/20261216161841_slopless_directions.sql
 \ir ../supabase/migrations/20261217140500_project_changes.sql
 \ir ../supabase/migrations/20261218221151_account_settings.sql
+\ir ../supabase/migrations/20261224120000_reference_clips.sql
 insert into auth.users values ('10000000-0000-0000-0000-000000000001'),('20000000-0000-0000-0000-000000000002');
 set role authenticated;
 set test.uid='10000000-0000-0000-0000-000000000001';
