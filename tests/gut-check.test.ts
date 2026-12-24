@@ -8,7 +8,14 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createSloplessServer } from '../src/mcp/server'
-import { gutCheckSchema, gutPreferences, type GutResult } from '../src/lib/gut-check'
+import {
+  addGutChanges,
+  gutCheckSchema,
+  gutPreferences,
+  gutRunning,
+  type GutResult,
+  type GutRunning,
+} from '../src/lib/gut-check'
 import { deck } from '../src/lib/gut-deck'
 import { initialSettings } from '../src/lib/directions'
 import { localStore } from '../src/lib/local'
@@ -268,4 +275,83 @@ test('library endpoint saves a round independently of Directions and rejects sta
   assert.deepEqual((await (await save(2, updated)).json()).gutCheck, updated)
   const clear = await save(3, null)
   assert.equal((await clear.json()).gutCheck, undefined)
+})
+
+test('A running tally needs a clear lead, follows recent taste and keeps earlier rounds', () => {
+  const tally = (scores: GutRunning['scores']): GutRunning => ({
+    version: 3,
+    enabled: true,
+    count: 9,
+    scores,
+  })
+  assert.equal(gutPreferences(tally({ tone: [1, 0] })), null)
+  assert.equal(gutPreferences(tally({ tone: [11, 9] })), null)
+  assert.equal(gutPreferences(tally({ labels: [0, 6] })), null)
+  assert.deepEqual(gutPreferences(tally({ tone: [1, 4], labels: [3, 0] })), {
+    favor: ['Dark backgrounds'],
+    avoid: ['Light backgrounds'],
+    usability: ['Descriptive action labels'],
+  })
+  assert.equal(gutPreferences({ ...tally({ tone: [5, 0] }), enabled: false }), null)
+
+  let changed = tally({ tone: [40, 0] })
+  for (let i = 0; i < 40; i++)
+    changed = addGutChanges(changed, { count: 1, scores: { tone: [0, 1] } })
+  assert.deepEqual(gutPreferences(changed)?.favor, ['Dark backgrounds'])
+  assert.ok(gutCheckSchema.safeParse(changed).success)
+  // Undoing a vote that was already saved never leaves a negative tally.
+  assert.deepEqual(
+    addGutChanges(undefined, { count: -1, scores: { tone: [-2, 0] } }).scores.tone,
+    [0, 0],
+  )
+
+  const contrast = round({ 7: 2, 25: 2, 15: 2, 16: 0 })
+  assert.deepEqual(gutPreferences(gutRunning(contrast)), gutPreferences(contrast))
+  assert.equal(gutRunning(contrast).count, 30)
+  assert.equal(gutRunning({ ...contrast, enabled: false }).enabled, false)
+  assert.deepEqual(gutPreferences(gutRunning(result))?.favor, [
+    'Rounded panels',
+    'Soft gradient backgrounds',
+  ])
+})
+
+test('What Gut Check learns belongs to the default direction', () => {
+  const { references } = examples()
+  const settings = initialSettings()
+  settings.gutCheck = result
+  settings.directions.push({ id: 'other', name: 'Editorial', prefer: '', avoid: '', picks: [] })
+  const brief = (name?: string) => makeBrief(references, '', 'Design a portfolio', settings, name)
+  assert.ok(brief().gut)
+  assert.ok(brief('Master').gut)
+  assert.equal(brief('Editorial').gut, null)
+  settings.defaultId = 'other'
+  assert.ok(brief('Editorial').gut)
+  assert.equal(brief('Master').gut, null)
+})
+
+test('votes add up on the server without a revision and survive edits made elsewhere', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'slopless-gut-add-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  process.env.SLOPLESS_DATA_DIR = dir
+  const { POST } = await import('../src/app/api/library/route')
+  const post = (body: unknown) =>
+    POST(
+      new Request('http://localhost/api/library', {
+        method: 'POST',
+        headers: { host: 'localhost', 'X-Slopless': '1', 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    )
+  const add = (changes: unknown) => post({ action: 'gut-add', changes })
+  assert.equal((await add({ count: 1, scores: { nope: [1, 0] } })).status, 400)
+  const before = await (await add({ count: 5, scores: { tone: [2, 0] } })).json()
+  const start = before.gutCheck.count
+  const settings = { ...before, gutCheck: undefined }
+  settings.directions[0].prefer = 'Big type'
+  assert.equal((await post({ action: 'directions', settings })).status, 200)
+  const saved = await (await add({ count: 5, scores: { tone: [1, 0], shape: [0, 2] } })).json()
+  assert.equal(saved.gutCheck.count, start + 5)
+  assert.deepEqual(saved.gutCheck.scores.tone, [3, 0])
+  assert.deepEqual(saved.gutCheck.scores.shape, [0, 2])
+  assert.equal(saved.directions[0].prefer, 'Big type')
 })

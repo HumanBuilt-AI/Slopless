@@ -1,26 +1,20 @@
 import { track } from './analytics'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Undo2, Maximize2 } from 'lucide-react'
 import { ActionButton, Modal, useAction } from './shared'
-import { api, cloud } from './client'
+import { api } from './client'
+import { saveChanges, setSession, unsavedChanges, useGutEntry } from './gut-store'
+import { Lemon, moodOf, type Mood } from './lemon'
 import type { Settings } from '@/lib/directions'
-import { designIds as ids, gutDraftKey, gutPreferences, type GutResult } from '@/lib/gut-check'
-import { deck, gutImage } from '@/lib/gut-deck'
-import {
-  start,
-  readDraft,
-  savedRound,
-  resultOf,
-  undoVote,
-  advance,
-  singles,
-  reactions,
-} from '@/lib/gut-round'
+import { addGutChanges, gutDraftKey, gutPreferences, type GutRunning } from '@/lib/gut-check'
+import { react, startSession, undo } from '@/lib/gut-session'
+import { designImage } from '@/lib/gut-art'
+import { pairKey, pairTask, type Axis, type Pair, type Side } from '@/lib/gut-pairs'
 import './gut-check.css'
 
 const labels = ['👎 Not for me', '😐 Neutral', '❤️ Love it']
-const tasks = ['Portfolio', 'Print plans', 'Notifications']
-const questions = {
+const questions: Record<Axis, string> = {
   type: 'Which headline font do you prefer?',
   density: 'How much detail feels right?',
   color: 'Which palette do you prefer?',
@@ -32,97 +26,124 @@ const questions = {
   typography: 'Which type is easier to read?',
   priority: 'Which makes the next step clearer?',
 }
-function restore(key: string, saved?: GutResult) {
-  try {
-    const draft = readDraft(JSON.parse(localStorage.getItem(key) ?? 'null'))
-    if (draft) return draft
-  } catch {}
-  return saved ? savedRound(saved) : start()
+const firstLines = [
+  'Harsh. I like it.',
+  'The fence is comfy, isn’t it?',
+  'Look at you, having feelings.',
+]
+const milestones: Record<number, string> = {
+  25: '25 already? Long wait.',
+  50: '50. You’re procrastinating.',
+  100: '100. I’m impressed. Slightly.',
 }
 const pose = (x: number, y: number) =>
   'translate3d(' + x + 'px,' + y + 'px,0) rotate(' + Math.max(-16, Math.min(16, x / 28)) + 'deg)'
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const noVotes = { count: 0, scores: {} }
+function verdict(result: GutRunning) {
+  if (!result.count) return 'Nothing to judge yet.'
+  const { length } = traits(result)
+  if (!length) return 'Still can’t read you.'
+  return length < 3 ? 'I’m starting to get you.' : 'So you do have taste. I had my doubts.'
+}
+const traits = (result: GutRunning) => {
+  const prefs = gutPreferences({ ...result, enabled: true })
+  return prefs ? [...prefs.favor, ...(prefs.usability ?? [])] : []
+}
 type Drag = { id: number; x: number; y: number; limit: number; samples: number[][] }
 export function GutCheck({
   user,
   preview,
   settings,
   save,
-  close,
 }: {
   preview?: boolean
   user: string
   settings: Settings
   save: (next: Settings) => void
-  close: () => void
 }) {
-  const saved = settings.gutCheck
   const { run, pending, error, clearError } = useAction()
   const key = gutDraftKey(user)
-  const [round, set] = useState(() => restore(key, saved)),
-    [inspect, zoom] = useState(0),
-    [restart, ask] = useState<false | 'replace' | 'clear'>(false),
-    [temporary, warn] = useState(false)
-  const { votes, order } = round,
-    n = votes.length,
-    id = order[n],
-    next = order[n + 1]
-  const legacy = round.version === 1
-  const total = legacy ? ids.length : reactions
-  const other = !legacy && id && n >= singles ? deck[id - 1].partner : undefined
-  const image = (id: number) => (legacy ? '/gut-check/' + id + '.webp' : gutImage(id))
-  const task = (id: number) => (legacy ? tasks[(id - 1) % 3] : deck[id - 1].task)
-  const result = resultOf(round)
-  const matchesSaved =
-    !!result &&
-    !!saved &&
-    result.version === saved.version &&
-    JSON.stringify(savedRound(result)) === JSON.stringify(savedRound(saved))
-  const prefs = result ? gutPreferences(result) : null
-  function persist(value: GutResult | null) {
-    run(async () => {
-      const next: Settings = await api({
-        action: 'gut-check',
-        revision: settings.revision,
-        result: value,
-      })
-      save(next)
-      if (value && !matchesSaved) track('gut_check_saved')
-      if (!value) set(start())
-      ask(false)
-    })
-  }
+  const entry = useGutEntry(key)
+  const { session } = entry
+  const [card, next] = session.queue
+  const { pair, side, both } = card
+  const total = addGutChanges(settings.gutCheck, unsavedChanges(entry))
+  const direction = settings.directions.find((d) => d.id === settings.defaultId)!.name
+  const prefs = gutPreferences({ ...total, enabled: true })
+  const [taste, showTaste] = useState(false),
+    [inspect, zoom] = useState<{ pair: Pair; side: Side } | null>(null),
+    [confirming, confirm] = useState(false),
+    [unsaved, setUnsaved] = useState(false)
+  const [mood, feel] = useState<{ mood: Mood; beat: number }>({ mood: 'rest', beat: 0 }),
+    [say, speak] = useState('First reaction only. Don’t overthink it.'),
+    [dialog, setDialog] = useState<Element | null>(null)
+  const visit = useRef({ votes: 0, saved: false, used: new Set<number>() })
   const front = useRef<HTMLDivElement>(null),
     back = useRef<HTMLImageElement>(null),
     stamp = useRef<HTMLSpanElement>(null)
   const drag = useRef<Drag | null>(null),
     busy = useRef(false)
-  useEffect(() => {
+
+  async function sync() {
+    if (preview) return
     try {
-      if (matchesSaved) localStorage.removeItem(key)
-      else localStorage.setItem(key, JSON.stringify(round))
+      await saveChanges(key, save)
+      setUnsaved(false)
+      if (!visit.current.saved && visit.current.votes) {
+        visit.current.saved = true
+        track('gut_check_saved')
+      }
     } catch {
-      warn(true)
+      setUnsaved(true)
     }
-  }, [key, round, matchesSaved])
-  function undo() {
-    if (!pending && !busy.current && !drag.current && n) {
-      clearError()
-      ask(false)
-      set(undoVote(round))
-    }
+  }
+  const leave = useEffectEvent(() => void sync())
+  useEffect(() => () => leave(), [])
+  useEffect(() => {
+    if (mood.mood === 'rest') return
+    const timer = setTimeout(() => feel((m) => ({ ...m, mood: 'rest' })), 1500)
+    return () => clearTimeout(timer)
+  }, [mood])
+  function look(x: number, y: number) {
+    const el = dialog?.querySelector<HTMLElement>('.lemon')
+    el?.style.setProperty('--look-x', String(Math.max(-1, Math.min(1, x))))
+    el?.style.setProperty('--look-y', String(Math.max(-1, Math.min(1, y))))
+  }
+  function record(k: number) {
+    const after = react(session, k)
+    const { current } = visit
+    const learned = traits(
+      addGutChanges(settings.gutCheck, unsavedChanges({ ...entry, session: after })),
+    ).find((trait) => !traits(total).includes(trait))
+    setSession(key, after)
+    current.votes++
+    const isNew = !both && !current.used.has(k)
+    if (!both) current.used.add(k)
+    speak(
+      learned
+        ? learned + '? Noted.' + (total.enabled && !preview ? ' Added to ' + direction + '.' : '')
+        : (milestones[current.votes] ?? (isNew ? firstLines[k] : '')),
+    )
+    if (current.votes === 1) track('gut_check_started')
+    if (after.unsaved.count >= 5) void sync()
+  }
+  function goBack() {
+    if (pending || busy.current || drag.current || !session.history.length) return
+    clearError()
+    setSession(key, undo(session))
+    speak('Second thoughts? Allowed.')
   }
   async function vote(k: number, speed = 0) {
     const el = front.current,
       under = back.current
-    if (busy.current || drag.current || inspect || !id) return
-    if (other) {
-      set(advance(round, k))
-      return
-    }
+    if (busy.current || drag.current || inspect || taste) return
+    feel((m) => ({ mood: both && k !== 1 ? 'love' : moodOf(k), beat: m.beat + 1 }))
+    if (both) return record(k)
     if (!el) return
     busy.current = true
     if (!reduced()) {
+      look(k - 1, k === 1 ? -1 : 0)
       const duration = Math.max(165, 285 - speed * 55)
       const end = k === 1 ? pose(0, -innerHeight) : pose((k ? 1 : -1) * innerWidth, 0)
       const leave = el.animate(
@@ -145,23 +166,20 @@ export function GutCheck({
           { duration, easing: 'cubic-bezier(.2,.78,.3,1)', fill: 'forwards' },
         )
       await leave.finished.catch(() => {})
+      look(0, 0)
     }
     busy.current = false
-    if (el.isConnected) {
-      set(advance(round, k))
-      if (n === 0) track('gut_check_started')
-      if (n + 1 === total) track('gut_check_completed')
-    }
+    if (el.isConnected) record(k)
   }
   useEffect(() => {
     function handle(e: KeyboardEvent) {
-      if (!id || inspect || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      if (inspect || taste || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
       const k = ['ArrowLeft', 'ArrowUp', 'ArrowRight'].indexOf(e.key)
       if (k >= 0) {
         e.preventDefault()
-        void vote(other ? 2 - k : k)
+        void vote(both ? 2 - k : k)
       }
-      if (e.key === 'z') undo()
+      if (e.key === 'z') goBack()
     }
     window.addEventListener('keydown', handle)
     return () => window.removeEventListener('keydown', handle)
@@ -198,6 +216,7 @@ export function GutCheck({
       stamp.current.textContent = labels[dir]?.split(' ')[0] ?? ''
       stamp.current.style.opacity = String(commit ? 1 : t * 0.78)
     }
+    look(x / d.limit, y / d.limit)
     if (!reduced()) {
       e.currentTarget.style.transform = pose(x, y)
       const under = back.current
@@ -217,6 +236,7 @@ export function GutCheck({
   function cancel(e: PointerEvent<HTMLDivElement>) {
     if (drag.current?.id !== e.pointerId) return
     drag.current = null
+    look(0, 0)
     if (stamp.current) stamp.current.textContent = ''
     for (const el of [front.current, back.current]) {
       if (!el) continue
@@ -233,126 +253,77 @@ export function GutCheck({
         )
     }
   }
-  function download() {
-    const data = order.map((design, i) => ({
-      design,
-      task: task(design),
-      ...(!legacy ? { version: 2 } : {}),
-      ...(i >= singles
-        ? { other: deck[design - 1].partner, reaction: ['B', 'No preference', 'A'][votes[i]] }
-        : { reaction: labels[votes[i]] }),
-    }))
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(
-      new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
-    )
-    a.download = 'Gut-Check.json'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  function update(result: GutRunning | null) {
+    run(async () => {
+      // Send finished votes first, so the change applies to everything rated so far.
+      let current = settings
+      await saveChanges(key, (next) => save((current = next)))
+      save(
+        await api({
+          action: 'gut-check',
+          revision: current.revision,
+          result: result && {
+            ...addGutChanges(current.gutCheck, noVotes),
+            enabled: result.enabled,
+          },
+        }),
+      )
+      if (!result) {
+        setSession(key, startSession())
+        showTaste(false)
+        speak('Clean slate. Impress me.')
+      }
+      confirm(false)
+    })
   }
+  const name = pairTask(pair)
+  const other: Side = side ? 0 : 1
+  const cardId = pairKey(pair) + side
   return (
-    <div className="gut">
+    <div className="gut" ref={(node) => setDialog(node?.closest('dialog') ?? null)}>
+      {dialog && createPortal(<Lemon {...mood} say={taste ? verdict(total) : say} />, dialog)}
       <div className="gut-top">
         <span aria-live="polite">
-          {id
-            ? n + 1 + ' / ' + total + ' · ' + task(id)
-            : legacy
-              ? 'Your reactions · Original round'
-              : 'Your reactions'}
+          {taste ? 'Your taste so far' : total.count + ' rated · ' + name}
         </span>
-        <button className="text-link" disabled={!n || pending} onClick={undo}>
-          <Undo2 /> Undo
-        </button>
+        <div className="gut-links">
+          {!taste && (
+            <button
+              className="text-link"
+              disabled={!session.history.length || pending}
+              onClick={goBack}
+            >
+              <Undo2 /> Undo
+            </button>
+          )}
+          <button
+            className="text-link"
+            onClick={() => {
+              if (busy.current) return
+              if (!taste) void sync()
+              confirm(false)
+              clearError()
+              showTaste(!taste)
+            }}
+          >
+            {taste ? 'Back to rating' : 'Your taste'}
+          </button>
+        </div>
       </div>
-      {inspect > 0 && (
-        <Modal wide title={task(inspect)} close={() => zoom(0)}>
+      {inspect && (
+        <Modal wide title={pairTask(inspect.pair)} close={() => zoom(null)}>
           <div className="gut-zoom">
-            <img src={image(inspect)} alt={task(inspect) + ' full size'} />
+            <img
+              src={designImage(inspect.pair, inspect.side)}
+              alt={pairTask(inspect.pair) + ' full size'}
+            />
           </div>
         </Modal>
       )}
-      {other ? (
-        <>
-          <h3 aria-live="polite">{questions[deck[id - 1].axis]}</h3>
-          <div className="gut-pair">
-            {[id, other].map((design, i) => {
-              const option = i ? 'B' : 'A'
-              return (
-                <div key={option}>
-                  <button
-                    className="gut-option"
-                    onClick={() => vote(i ? 0 : 2)}
-                    aria-label={'Choose ' + option}
-                  >
-                    <img
-                      key={design}
-                      src={image(design)}
-                      alt={task(design) + ' option ' + option}
-                    />
-                    <span>
-                      {i ? '→' : '←'} Choose {option}
-                    </span>
-                  </button>
-                  <button className="text-link" onClick={() => zoom(design)}>
-                    <Maximize2 /> Inspect {option}
-                  </button>
-                </div>
-              )
-            })}
-          </div>
-          <button className="btn gut-tie" onClick={() => vote(1)}>
-            ↑ No preference
-          </button>
-        </>
-      ) : !result ? (
-        <>
-          <div className="gut-stage" key={id}>
-            {next && (
-              <img className="gut-next" ref={back} src={image(next)} alt="" draggable={false} />
-            )}
-            <div
-              ref={front}
-              className="gut-card"
-              onPointerDown={down}
-              onPointerMove={move}
-              onPointerUp={move}
-              onPointerCancel={cancel}
-              onLostPointerCapture={cancel}
-            >
-              <img src={image(id)} draggable={false} alt={task(id) + ' example ' + id} />
-              <span ref={stamp} aria-hidden="true" />
-            </div>
-          </div>
-          <div className="gut-buttons">
-            {labels.map((l, i) => (
-              <button key={l} onClick={() => vote(i)}>
-                <span>{l.split(' ')[0]}</span>
-                {['←', '↑', '→'][i]} {l.slice(l.indexOf(' ') + 1)}
-              </button>
-            ))}
-          </div>
-          <div className="gut-top">
-            <span>Swipe or use arrow keys</span>
-            <button className="text-link" onClick={() => zoom(id)}>
-              <Maximize2 /> Inspect
-            </button>
-          </div>
-        </>
-      ) : (
+      {taste ? (
         <div className="gut-results">
-          {labels.map((l, i) => (
-            <div className="gut-top" key={l}>
-              {l}
-              <strong>{votes.slice(0, singles).filter((v) => v === i).length}</strong>
-            </div>
-          ))}
-          {!legacy && (
-            <div className="gut-top">
-              Comparisons<strong>{reactions - singles}</strong>
-            </div>
-          )}
-          <section className="gut-summary" aria-label="Brief preferences">
-            <h3>{prefs ? 'Suggested preferences' : 'No clear pattern yet'}</h3>
+          <section className="gut-summary" aria-label="Your taste">
+            <h3>{prefs ? 'What you lean toward' : 'No clear pattern yet'}</h3>
             {prefs ? (
               <>
                 {prefs.favor.length > 0 && (
@@ -370,129 +341,132 @@ export function GutCheck({
                     <strong>Usability priorities</strong> {prefs.usability.join(' · ')}
                   </p>
                 )}
-                <p>
-                  These suggestions guide open choices. Your instructions and references come first.
-                </p>
               </>
             ) : (
-              <p>
-                Your choices didn’t show a strong preference. This round won’t add guidance to
-                briefs.
-              </p>
+              <p>Rate a few more designs and your preferences will show up here.</p>
             )}
+            <p>
+              {preview
+                ? 'This preview stays in your browser. Your live settings stay unchanged.'
+                : !total.enabled
+                  ? 'Paused. ' + direction + ' ignores Gut Check until you turn it back on.'
+                  : (prefs ? 'Added to ' : 'Anything it learns goes to ') +
+                    direction +
+                    ', your default direction, and updates as you rate. Your own notes and references come first.'}
+            </p>
           </section>
-          {restart ? (
+          {confirming ? (
             <>
-              <p>
-                {restart === 'clear'
-                  ? 'Remove your saved reactions and stop using them in briefs?'
-                  : saved
-                    ? preview
-                      ? 'Start a preview round? Your live settings stay unchanged.'
-                      : 'Start over? Your saved round stays in place until you save a new one.'
-                    : 'Replace this round and its reactions?'}
-              </p>
-              <button className="btn" disabled={pending} onClick={() => ask(false)}>
-                Cancel
-              </button>
-              <button
-                className="btn"
-                disabled={pending}
-                onClick={() => {
-                  if (restart === 'clear') return persist(null)
-                  ask(false)
-                  clearError()
-                  set(start())
-                }}
-              >
-                {restart === 'clear' ? 'Remove saved round' : 'Replace round'}
-              </button>
-            </>
-          ) : (
-            <>
-              {preview ? (
-                <p>
-                  This preview keeps your round in this browser. You can download it below. Your
-                  live settings stay unchanged.
-                </p>
-              ) : (
-                <div className="gut-actions">
-                  {!matchesSaved && (
-                    <ActionButton
-                      type="button"
-                      specular={!!prefs}
-                      disabled={pending}
-                      onClick={() => persist({ ...result, enabled: !!prefs })}
-                    >
-                      {pending ? 'Saving…' : prefs ? 'Save and use in briefs' : 'Save round'}
-                    </ActionButton>
-                  )}
-                  {matchesSaved && prefs && (
-                    <button
-                      className="btn"
-                      disabled={pending}
-                      onClick={() => persist({ ...result, enabled: !saved.enabled })}
-                    >
-                      {saved.enabled ? 'Pause in briefs' : 'Use in briefs'}
-                    </button>
-                  )}
-                  {matchesSaved && (
-                    <button className="btn primary" disabled={pending} onClick={close}>
-                      Done
-                    </button>
-                  )}
-                </div>
-              )}
+              <p>Clear everything Gut Check has learned and start over?</p>
               <div className="gut-actions">
-                <button className="text-link" onClick={download}>
-                  Download JSON
+                <button className="btn" disabled={pending} onClick={() => confirm(false)}>
+                  Cancel
                 </button>
-                <button className="text-link" disabled={pending} onClick={() => ask('replace')}>
-                  {legacy ? 'New round · 30 reactions' : 'New round'}
+                <button className="btn" disabled={pending} onClick={() => update(null)}>
+                  Clear my taste
                 </button>
-                {!preview && matchesSaved && (
-                  <button className="text-link" disabled={pending} onClick={() => ask('clear')}>
-                    Remove round
-                  </button>
-                )}
               </div>
             </>
+          ) : (
+            <div className="gut-actions">
+              <ActionButton type="button" onClick={() => showTaste(false)}>
+                Keep rating
+              </ActionButton>
+              {!preview && total.count > 0 && (
+                <>
+                  <button
+                    className="btn"
+                    disabled={pending}
+                    onClick={() => update({ ...total, enabled: !total.enabled })}
+                  >
+                    {total.enabled ? 'Pause in ' + direction : 'Use in ' + direction}
+                  </button>
+                  <button className="text-link" disabled={pending} onClick={() => confirm(true)}>
+                    Start over
+                  </button>
+                </>
+              )}
+            </div>
           )}
         </div>
-      )}
-      {saved && !matchesSaved && (
-        <button
-          className="text-link"
-          disabled={pending}
-          onClick={() => {
-            clearError()
-            ask(false)
-            set(savedRound(saved))
-          }}
-        >
-          Return to saved round
-        </button>
+      ) : both ? (
+        <>
+          <h3 aria-live="polite">{questions[pair.axis]}</h3>
+          <div className="gut-pair">
+            {[side, other].map((shown, i) => {
+              const option = i ? 'B' : 'A'
+              return (
+                <div key={option}>
+                  <button
+                    className="gut-option"
+                    onClick={() => vote(i ? 0 : 2)}
+                    aria-label={'Choose ' + option}
+                  >
+                    <img src={designImage(pair, shown)} alt={name + ' option ' + option} />
+                    <span>
+                      {i ? '→' : '←'} Choose {option}
+                    </span>
+                  </button>
+                  <button className="text-link" onClick={() => zoom({ pair, side: shown })}>
+                    <Maximize2 /> Inspect {option}
+                  </button>
+                </div>
+              )
+            })}
+          </div>
+          <button className="btn gut-tie" onClick={() => vote(1)}>
+            ↑ No preference
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="gut-stage" key={cardId}>
+            {!next.both && (
+              <img
+                className="gut-next"
+                ref={back}
+                src={designImage(next.pair, next.side)}
+                alt=""
+                draggable={false}
+              />
+            )}
+            <div
+              ref={front}
+              className="gut-card"
+              onPointerDown={down}
+              onPointerMove={move}
+              onPointerUp={move}
+              onPointerCancel={cancel}
+              onLostPointerCapture={cancel}
+            >
+              <img src={designImage(pair, side)} draggable={false} alt={name + ' example'} />
+              <span ref={stamp} aria-hidden="true" />
+            </div>
+          </div>
+          <div className="gut-buttons">
+            {labels.map((l, i) => (
+              <button key={l} onClick={() => vote(i)}>
+                <span>{l.split(' ')[0]}</span>
+                {['←', '↑', '→'][i]} {l.slice(l.indexOf(' ') + 1)}
+              </button>
+            ))}
+          </div>
+          <div className="gut-top">
+            <span>Swipe or use arrow keys</span>
+            <button className="text-link" onClick={() => zoom({ pair, side })}>
+              <Maximize2 /> Inspect
+            </button>
+          </div>
+        </>
       )}
       {error && <p role="alert">{error}</p>}
       <p role="status">
-        {matchesSaved
-          ? saved.enabled
-            ? 'Saved. Gut Check is active in automatic briefs.'
-            : 'Saved. Gut Check is off for briefs.'
-          : preview && result
-            ? null
-            : result
-              ? (cloud
-                  ? 'Your account saves these reactions with Directions. Connected apps with access to Directions can read them.'
-                  : 'Saving stores your reactions in this local library.') +
-                (saved ? ' This replaces your previous round.' : '') +
-                ' Only the summary appears in briefs.'
-              : preview
-                ? 'This preview stays in your browser.'
-                : 'This round stays in this browser until you save it.'}
-        {temporary &&
-          !matchesSaved &&
-          ' Browser storage unavailable. Keep this window open to finish.'}
+        {unsaved
+          ? 'Couldn’t save just now. Your ratings are kept here and will be sent with your next ones.'
+          : preview
+            ? 'This preview stays in your browser.'
+            : 'Stop whenever you like. Your ratings save as you go.'}
+        {!entry.stored && ' Browser storage is unavailable, so keep this window open.'}
       </p>
     </div>
   )

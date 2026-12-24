@@ -659,6 +659,20 @@ details pre {
   flex: 1;
   min-width: 0;
 }
+.direction-list .learned {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.direction-list .learned .text-link {
+  min-height: 32px;
+}
+.direction-list .learned svg {
+  width: 16px;
+}
 .direction-list .summary p {
   display: -webkit-box;
   -webkit-line-clamp: 2;

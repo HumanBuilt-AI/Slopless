@@ -120,8 +120,11 @@ export function makeBrief(
         ),
       ).summary
     : ''
+  // Gut Check teaches the default direction. Other directions keep their own point of view.
   const gut =
-    includeAnalysis && result.reference_mode !== 'only' ? gutPreferences(settings.gutCheck) : null
+    includeAnalysis && result.reference_mode !== 'only' && direction.id === settings.defaultId
+      ? gutPreferences(settings.gutCheck)
+      : null
   const priority =
     'Follow the task, brand, design system, direction, approved decisions and reference notes before applying optional preferences. Preserve legibility and clear controls in every style.'
   const checks = designChecks(task)

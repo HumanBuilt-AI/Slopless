@@ -290,15 +290,15 @@ export function GetStarted({
         <div className="setup-extra">
           <Heart aria-hidden="true" />
           <div>
-            <h3>Gut Check{gutSaved ? ' · Saved' : ''}</h3>
+            <h3>Gut Check{gutSaved ? ' · Started' : ''}</h3>
             <p>
               {gutSaved
-                ? 'Review your preferences or change whether they appear in briefs.'
-                : 'Rate 24 designs and compare six pairs. Choose whether to use your preferences in briefs.'}
+                ? 'There are always new designs to rate. Your default direction keeps learning.'
+                : 'Rate designs for as long as you like. Your default direction learns your taste.'}
             </p>
           </div>
           <button className="btn" onClick={gutCheck}>
-            {gutSaved ? 'Review Gut Check' : 'Try Gut Check'}
+            {gutSaved ? 'Keep rating' : 'Try Gut Check'}
           </button>
         </div>
         {cloud && (

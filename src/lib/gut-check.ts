@@ -1,8 +1,9 @@
 import { z } from 'zod'
-import { deck, type Card } from './gut-deck'
+import { axes, deck, type Card } from './gut-deck'
+import { axisKeys, axisSchema, usabilityAxes, type Axis } from './gut-pairs'
 
 // Legacy rounds store one reaction per design in stable ID order.
-export const gutDraftKey = (user: string) => 'slopless-gut-v1-' + user
+export const gutDraftKey = (user: string) => 'slopless-gut-v3-' + user
 export const designIds = Array.from({ length: 12 }, (_, index) => index + 1)
 const vote = z.number().int().min(0).max(2)
 const legacy = z.strictObject({
@@ -35,8 +36,23 @@ const contrasts = z.strictObject({
       )
     }, 'Complete each matched comparison once.'),
 })
-export const gutCheckSchema = z.discriminatedUnion('version', [legacy, contrasts])
+// An endless Gut Check keeps a running tally per trait instead of a fixed list of answers.
+const tally = z.number().int().min(0).max(1000)
+const running = z.strictObject({
+  version: z.literal(3),
+  enabled: z.boolean(),
+  count: z.number().int().min(0).max(10_000_000),
+  scores: z.partialRecord(axisSchema, z.tuple([tally, tally])),
+})
+export const gutCheckSchema = z.discriminatedUnion('version', [legacy, contrasts, running])
 export type GutResult = z.infer<typeof gutCheckSchema>
+export type GutRunning = z.infer<typeof running>
+const change = z.number().int().min(-1000).max(1000)
+export const gutChangesSchema = z.strictObject({
+  count: z.number().int().min(-1000).max(1000),
+  scores: z.partialRecord(axisSchema, z.tuple([change, change])),
+})
+export type GutChanges = z.infer<typeof gutChangesSchema>
 
 // Hand-labelled visual differences in the twelve bundled samples. Compare each
 // design only with alternatives for the same subject (portfolio, plans, settings).
@@ -52,7 +68,7 @@ const features: [string, number[]][] = [
 
 type Preferences = { favor: string[]; avoid: string[]; usability?: string[] }
 
-function contrastPreferences(answers: z.infer<typeof answer>[]): Preferences | null {
+function contrastScores(answers: z.infer<typeof answer>[]) {
   const byId = new Map(answers.map((a) => [a.id, a]))
   const scores = new Map<string, { first: Card; second: Card; score: number }>()
   // Visit each pair once, in stable order regardless of presentation.
@@ -72,11 +88,14 @@ function contrastPreferences(answers: z.infer<typeof answer>[]): Preferences | n
     axis.score += delta
     scores.set(first.axis, axis)
   }
+  return scores
+}
 
+function contrastPreferences(answers: z.infer<typeof answer>[]): Preferences | null {
   const favor: string[] = [],
     avoid: string[] = [],
     usability: string[] = []
-  for (const { first, second, score } of scores.values()) {
+  for (const { first, second, score } of contrastScores(answers).values()) {
     if (Math.abs(score) < 2) continue
     if (first.usability) {
       // Only the first example models a usability practice worth repeating.
@@ -90,8 +109,66 @@ function contrastPreferences(answers: z.infer<typeof answer>[]): Preferences | n
   return { favor, avoid, ...(usability.length ? { usability } : {}) }
 }
 
+// Suggest a trait once it leads by two points and by a quarter of its own evidence.
+function runningPreferences(scores: GutRunning['scores']): Preferences | null {
+  const favor: string[] = [],
+    avoid: string[] = [],
+    usability: string[] = []
+  for (const [key, first, second] of axes) {
+    const [a, b] = scores[key] ?? [0, 0]
+    const lead = a - b
+    if (Math.abs(lead) < 2 || Math.abs(lead) * 4 < a + b) continue
+    if (usabilityAxes.includes(key)) {
+      if (lead > 0) usability.push(first)
+    } else {
+      favor.push(lead > 0 ? first : second)
+      avoid.push(lead > 0 ? second : first)
+    }
+  }
+  if (!favor.length && !usability.length) return null
+  return { favor, avoid, ...(usability.length ? { usability } : {}) }
+}
+
+// Earlier fixed rounds become a starting tally, so nobody loses what they already taught it.
+export function gutRunning(result?: GutResult): GutRunning {
+  if (result?.version === 3) return result
+  const next: GutRunning = { version: 3, enabled: result?.enabled ?? true, count: 0, scores: {} }
+  if (!result) return next
+  if (result.version === 2) {
+    next.count = result.answers.length
+    for (const [key, { score }] of contrastScores(result.answers))
+      next.scores[key as Axis] = [Math.max(score, 0), Math.max(-score, 0)]
+    return next
+  }
+  next.count = result.votes.length
+  const earlier = gutPreferences({ ...result, enabled: true })
+  for (const [key, first, second] of axes) {
+    // Original rounds share only some traits with the current designs.
+    const points = (trait: string) =>
+      earlier?.favor.includes(trait) ? 2 : earlier?.avoid.includes(trait) ? -2 : 0
+    const lead = points(first) - points(second)
+    if (lead) next.scores[key] = [Math.max(lead, 0), Math.max(-lead, 0)]
+  }
+  return next
+}
+
+export function addGutChanges(result: GutResult | undefined, changes: GutChanges): GutRunning {
+  const before = gutRunning(result)
+  const scores = { ...before.scores }
+  for (const key of axisKeys) {
+    const added = changes.scores[key]
+    if (!added) continue
+    let [a, b] = (scores[key] ?? [0, 0]).map((n, i) => Math.max(0, n + added[i]))
+    // Halve old evidence so recent choices can still change a long-held preference.
+    while (a + b > 40) [a, b] = [Math.round(a / 2), Math.round(b / 2)]
+    scores[key] = [a, b]
+  }
+  return { ...before, count: Math.max(0, before.count + changes.count), scores }
+}
+
 export function gutPreferences(result?: GutResult): Preferences | null {
   if (!result?.enabled) return null
+  if (result.version === 3) return runningPreferences(result.scores)
   if (result.version === 2) return contrastPreferences(result.answers)
   const favor: string[] = [],
     avoid: string[] = []

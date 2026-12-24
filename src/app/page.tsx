@@ -287,13 +287,7 @@ function Workspace({ user }: { user: string }) {
     window.scrollTo(0, 0)
   }
   const gut = (
-    <GutCheck
-      preview={lib.gutPreview}
-      user={user}
-      settings={lib.settings}
-      save={updateSettings}
-      close={close}
-    />
+    <GutCheck preview={lib.gutPreview} user={user} settings={lib.settings} save={updateSettings} />
   )
   if (flow)
     return (
@@ -705,6 +699,7 @@ function Workspace({ user }: { user: string }) {
         ) : view === 'directions' ? (
           <Directions
             library={lib}
+            gutCheck={() => open('gut')}
             edit={(d) => begin(false, d)}
             brief={(name) => {
               prefer(name)
