@@ -111,38 +111,31 @@
 .helper-launcher[aria-expanded='true'] .helper-ask {
   display: none;
 }
-/* Cream paper, like the paintbrush's gloves, so the chat stands apart from the dark pages behind it.
-   A little of the page shows through, softened so it never competes with the words.
-   Everything inside uses these colors instead of the page's. */
+/* Frosted glass with a fine grain. Colors inside are brighter than the page's, because
+   any design in the library can be behind it. */
 .helper-chat {
-  color-scheme: light;
-  --ink: #2a1f18;
-  --muted: #493a2f;
-  --paint: #a33c08;
-  --tint: #fbf7ed;
-  --hover: #fffdf7;
-  --pearl: rgb(163 60 8 / 8%);
-  --accent: var(--paint);
-  --on-accent: #fff;
-  --edge: inset 0 0 0 1px rgb(42 31 24 / 12%);
+  --muted: #e6e7ea;
+  --paint: #ff9552;
+  --tint: rgb(255 255 255 / 9%);
+  --hover: rgb(255 255 255 / 15%);
   display: flex;
   flex-direction: column;
   width: min(384px, calc(100vw - 24px));
   max-height: min(560px, calc(100dvh - var(--figure) - 40px));
   border-radius: 24px;
   color: var(--ink);
-  /* Lighter than the paper itself, because the dark pages behind it pull the color down. */
-  background: rgb(255 243 218 / 80%)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .35' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .26 0 0 0 0 .2 0 0 0 .5 -.17'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23f)' opacity='.42'/%3E%3C/svg%3E");
-  backdrop-filter: blur(12px);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .5 -.17'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23f)' opacity='.3'/%3E%3C/svg%3E"),
+    var(--speech-glass);
+  backdrop-filter: var(--speech-frost);
   box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 45%),
+    var(--speech-edge),
     0 24px 80px rgb(8 10 30 / 45%);
   overflow: hidden;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .helper-chat {
-    background-color: #efe3cc;
+    background: var(--speech-solid);
     backdrop-filter: none;
   }
 }
@@ -153,7 +146,7 @@
   color: var(--muted);
 }
 .helper-chat [role='alert'] {
-  color: #7d1529;
+  color: #ffd0d0;
 }
 .helper-corner:has(.tucked) .helper-chat {
   max-height: min(560px, calc(100dvh - var(--peek) - 82px));
@@ -234,7 +227,7 @@
   gap: 8px;
   padding: 12px;
   border-radius: 14px;
-  background: var(--pearl);
+  background: var(--tint);
 }
 .helper-command code {
   justify-self: stretch;
@@ -282,7 +275,8 @@
   margin: 0 12px;
   padding: 6px 6px 6px 16px;
   border-radius: 22px;
-  background: var(--tint);
+  background: rgb(10 11 14 / 30%);
+  box-shadow: var(--edge);
 }
 .helper-chat form:focus-within {
   outline: 3px solid var(--paint);
@@ -319,7 +313,7 @@
   margin: 0;
   padding: 8px 20px 13px;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--ink);
 }
 /* Keep the last row of the library clear of the paintbrush. */
 .shell:has(.helper-launcher:not(.tucked)) main {
