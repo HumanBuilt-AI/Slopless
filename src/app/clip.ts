@@ -22,8 +22,11 @@ export async function still(file: File, type: Clip) {
     video.autoplay = true
     await ready(video, 'loadeddata', () => (video.src = url))
     video.pause()
-    if (video.duration > clipSeconds + 0.5)
-      throw Error(`Choose a video up to ${clipSeconds} seconds long.`)
+    // Some recorders leave the length out, which reads as Infinity. The size limit still applies.
+    if (Number.isFinite(video.duration) && video.duration > clipSeconds + 0.5)
+      throw Error(
+        `This video is ${Math.round(video.duration)} seconds long. Choose one up to ${clipSeconds / 60} minutes.`,
+      )
     // Many clips open on a blank or fading frame.
     await ready(video, 'seeked', () => (video.currentTime = Math.min(1, video.duration / 2)))
     return await draw(video, video.videoWidth, video.videoHeight)
