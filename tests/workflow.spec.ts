@@ -42,7 +42,7 @@ test('glass actions and layout controls respect accessibility settings', async (
   const add = page.getByRole('button', { name: 'Add reference', exact: true })
   const edge = () => add.evaluate((el) => getComputedStyle(el, '::before').content)
   await add.hover({ position: { x: 10, y: 12 } })
-  await expect(add).toHaveCSS('background-color', 'rgb(255, 154, 149)')
+  await expect(add).toHaveCSS('background-color', 'rgb(255, 149, 82)')
   const first = await add.evaluate((el) => el.style.getPropertyValue('--light-at'))
   expect(first).toContain('px')
   await add.hover({ position: { x: 80, y: 12 } })
@@ -91,9 +91,9 @@ test('glass actions and layout controls respect accessibility settings', async (
       const style = getComputedStyle(el)
       return [style.backdropFilter, style.backgroundColor, style.transitionDuration]
     }),
-  ).toEqual(['none', 'rgb(255, 127, 122)', '0s'])
+  ).toEqual(['none', 'rgb(255, 122, 43)', '0s'])
   await add.hover()
-  await expect(add).toHaveCSS('background-color', 'rgb(255, 154, 149)')
+  await expect(add).toHaveCSS('background-color', 'rgb(255, 149, 82)')
   expect(await edge()).toBe('none')
 
   await page.getByRole('navigation').getByText('Directions').click()
