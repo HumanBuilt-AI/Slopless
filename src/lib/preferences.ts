@@ -17,7 +17,7 @@ const patterns: [string, RegExp][] = [
   ['grid layouts', /\b(grids?|columns?)\b/],
   ['generous whitespace', /\b(spacious|white ?space|negative space|airy)\b/],
 ]
-function traits(r: Reference) {
+export function traits(r: Reference) {
   const text = [...r.tags, r.description]
     .join(' ')
     .toLowerCase()

@@ -6,6 +6,7 @@ import {
   Heart,
   LibraryBig,
   BookOpenText,
+  Clapperboard,
   Compass,
   Layers,
   CirclePlay,
@@ -36,6 +37,7 @@ import {
 } from 'lucide-react'
 import { purposeLines, type Reference } from '@/lib/model'
 import { DirectionFlow, Directions, ProjectDirection } from './directions'
+import { PointOfView } from './point-of-view'
 import { FlipCard } from './FlipCard'
 import { ReferenceBack } from './reference-back'
 import { ProjectFolders } from './project-folders'
@@ -71,7 +73,7 @@ const titles = {
   settings: cloud ? 'Settings' : 'Workspace',
   menu: 'Navigation',
 }
-type View = 'guide' | 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
+type View = 'pov' | 'guide' | 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
 
 // Keep portrait and landscape shots in the same row without cutting off their edges.
 // Limit extreme aspect ratios so long pages and wide banners remain easy to open.
@@ -327,6 +329,24 @@ function Workspace({ user }: { user: string }) {
         />
       </>
     )
+  if (view === 'pov')
+    return (
+      <>
+        {panel === 'gut' && (
+          <Modal title="Gut Check" wide close={close}>
+            {gut}
+          </Modal>
+        )}
+        <PointOfView
+          library={lib}
+          author={account.profile?.display_name}
+          paused={!!panel}
+          exit={() => go('all')}
+          gutCheck={() => open('gut')}
+          edit={(d) => begin(false, d)}
+        />
+      </>
+    )
   const progress = setupProgress(references, lib.settings, setup.previewed)
   const setupActions = [
     () => add(),
@@ -461,6 +481,10 @@ function Workspace({ user }: { user: string }) {
       <button onClick={() => open('gut')}>
         <Heart />
         Gut Check
+      </button>
+      <button onClick={() => go('pov')}>
+        <Clapperboard />
+        Point of View
       </button>
       <button
         aria-current={view === 'directions' ? 'page' : undefined}
