@@ -1087,6 +1087,14 @@ dialog header {
   padding: 17px 26px;
   border-bottom: 1px solid var(--line);
 }
+dialog header .paper-icon {
+  width: 40px;
+  height: 40px;
+  margin: -4px -4px -4px -6px;
+}
+dialog header h2 {
+  margin-right: auto;
+}
 dialog header .icon {
   margin-right: -7px;
   background: var(--tint);
@@ -1631,6 +1639,10 @@ dialog header {
   }
   dialog h2 {
     font-size: 20px;
+  }
+  dialog header .paper-icon {
+    width: 34px;
+    height: 34px;
   }
   dialog .btn {
     padding: 0 12px;

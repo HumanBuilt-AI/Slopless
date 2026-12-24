@@ -32,7 +32,7 @@ import { PointOfView } from './point-of-view'
 import { FlipCard } from './FlipCard'
 import { ReferenceBack } from './reference-back'
 import { ProjectFolders } from './project-folders'
-import { PaperIcon } from './paper-icon'
+import { PaperIcon, type PaperIconName } from './paper-icon'
 import { SidebarProjects, useProjectsOpen } from './sidebar-projects'
 import { SidebarResize, useSidebarWidth } from './sidebar-resize'
 import { GooeyNav } from './GooeyNav'
@@ -64,6 +64,16 @@ const titles = {
   connect: 'Connect MCP',
   settings: cloud ? 'Settings' : 'Workspace',
   menu: 'Navigation',
+}
+const icons: Partial<Record<Panel, PaperIconName>> = {
+  gut: 'lemon',
+  upload: 'add',
+  edit: 'library',
+  project: 'folder',
+  manage: 'folder',
+  brief: 'brief',
+  connect: 'plug',
+  settings: 'gear',
 }
 type View = 'pov' | 'guide' | 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
 
@@ -298,7 +308,7 @@ function Workspace({ user }: { user: string }) {
     return (
       <>
         {panel === 'gut' && (
-          <Modal title="Gut Check" wide close={close}>
+          <Modal title="Gut Check" icon="lemon" wide close={close}>
             {gut}
           </Modal>
         )}
@@ -325,7 +335,7 @@ function Workspace({ user }: { user: string }) {
     return (
       <>
         {panel === 'gut' && (
-          <Modal title="Gut Check" wide close={close}>
+          <Modal title="Gut Check" icon="lemon" wide close={close}>
             {gut}
           </Modal>
         )}
@@ -932,6 +942,7 @@ function Workspace({ user }: { user: string }) {
         <Modal
           key={panel}
           title={titles[panel]}
+          icon={icons[panel]}
           close={close}
           wide={panel === 'gut' || panel === 'upload' || panel === 'edit'}
         >
