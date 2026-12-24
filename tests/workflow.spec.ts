@@ -894,7 +894,7 @@ test('switching preview pages keeps chosen IDs and changing projects clears them
   await project.selectOption('Field journal')
   await button('Generate brief').click()
   await expect(dialog).toContainText('No matching references')
-  await expect(dialog.locator('img')).toHaveCount(0)
+  await expect(dialog.locator('img:not(.paper-icon)')).toHaveCount(0)
 })
 
 test('the brief still works when the browser cannot draw the gallery', async ({ page }) => {

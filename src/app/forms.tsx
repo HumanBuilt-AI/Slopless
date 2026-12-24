@@ -521,7 +521,7 @@ export function Editor({
     <>
       {editor}
       {creating && (
-        <Modal title="New project" close={() => setCreating(false)}>
+        <Modal title="New project" icon="folder" close={() => setCreating(false)}>
           <NewProject
             done={(name) => {
               onProjectCreated(name)
