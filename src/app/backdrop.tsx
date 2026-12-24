@@ -31,24 +31,34 @@ export function Backdrop() {
           <div key={name} style={{ backgroundImage: `url(/backdrop/${name}.webp)`, ...delay(i) }} />
         ))}
       </div>
-      <svg className="places" viewBox="-44 -44 88 88" aria-hidden="true">
-        <path id="place-ring" d="M-32 0a32 32 0 0 1 64 0a32 32 0 0 1-64 0" fill="none" />
-        <circle cx="-36" r="1.5" />
-        <circle cx="36" r="1.5" />
-        {photos.map(
-          ({ name, at }, i) =>
-            at && (
-              <text key={name} data-first={i === 0 || undefined} style={delay(i)}>
-                <textPath href="#place-ring" startOffset="25%">
-                  {degrees(at[0], 'NS')}
-                </textPath>
-                <textPath href="#place-ring" startOffset="75%">
-                  {degrees(at[1], 'EW')}
-                </textPath>
-              </text>
-            ),
-        )}
-      </svg>
+      <div className="places" aria-hidden="true">
+        <svg viewBox="-44 -44 88 88" fill="none" stroke="currentColor">
+          <circle r="28" />
+          <g strokeWidth="1.3">
+            <circle r="9" />
+            <ellipse rx="4" ry="9" />
+            <path d="M-8.5-3h17M-8.5 3h17" />
+          </g>
+        </svg>
+        <svg className="places-turn" viewBox="-44 -44 88 88">
+          <path id="place-ring" d="M-32 0a32 32 0 0 1 64 0a32 32 0 0 1-64 0" fill="none" />
+          <circle cx="-36" r="1.5" />
+          <circle cx="36" r="1.5" />
+          {photos.map(
+            ({ name, at }, i) =>
+              at && (
+                <text key={name} data-first={i === 0 || undefined} style={delay(i)}>
+                  <textPath href="#place-ring" startOffset="25%">
+                    {degrees(at[0], 'NS')}
+                  </textPath>
+                  <textPath href="#place-ring" startOffset="75%">
+                    {degrees(at[1], 'EW')}
+                  </textPath>
+                </text>
+              ),
+          )}
+        </svg>
+      </div>
     </>
   )
 }
