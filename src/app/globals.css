@@ -92,9 +92,51 @@ body::before {
     transform: scale(1.12) translate(-1.5%, -1%);
   }
 }
+/* Each photo's coordinates arrive and leave with it. */
+.backdrop span {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 9px);
+  right: calc(env(safe-area-inset-right) + var(--inset) + 4px);
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  opacity: 0;
+  animation: place-cycle 80s linear infinite;
+}
+/* Stay above the menu button on a phone. */
+@media (max-width: 760px) {
+  .backdrop span {
+    top: calc(env(safe-area-inset-top) + 3px);
+    font-size: 11px;
+  }
+}
+@keyframes place-cycle {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px);
+    animation-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+  2.5%,
+  12.5% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
+  }
+  15%,
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .backdrop div {
+  .backdrop div,
+  .backdrop span {
     animation: none;
+  }
+  .backdrop span[data-first] {
+    opacity: 1;
   }
 }
 button,
