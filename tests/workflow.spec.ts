@@ -1120,6 +1120,48 @@ test('retrying a batch only uploads the failed files', async ({ page }) => {
     await expect(button('Open ' + title)).toBeVisible()
 })
 
+test('the project tree traces a line to the open project and fits narrow and wide sidebars', async ({
+  page,
+}) => {
+  const library = { ...examples(), settings: { ...initialSettings(), revision: 1 } }
+  library.projects.push('A project with a very long name that cannot fit')
+  await page.route('**/api/library', (route) => route.fulfill({ json: library }))
+  await page.goto('/')
+  const tree = page.locator('#library-sidebar .branch-tree')
+  const rows = tree.getByRole('button')
+  const traced = () =>
+    tree
+      .locator('.branch-reach')
+      .evaluateAll((lines) => lines.map((el) => parseFloat(getComputedStyle(el).strokeDashoffset)))
+  await expect(rows).toHaveCount(4)
+  expect((await traced()).every((offset) => offset > 0)).toBe(true)
+  for (const i of [1, 2]) {
+    await rows.nth(i).click()
+    await expect(rows.nth(i)).toHaveAttribute('aria-current', 'page')
+    await expect.poll(async () => (await traced()).indexOf(0)).toBe(i)
+    expect((await traced()).filter((offset) => offset === 0)).toHaveLength(1)
+  }
+  for (const height of [700, 900]) {
+    await page.setViewportSize({ width: 1280, height })
+    for (const width of [220, 420]) {
+      await page.addStyleTag({ content: `#library-sidebar { width: ${width}px }` })
+      const fits = await tree.evaluate((el) => {
+        const edge = el.closest('nav')!.getBoundingClientRect().right
+        return Array.from(el.querySelectorAll('button'), (button) => ({
+          height: button.getBoundingClientRect().height,
+          inside:
+            button.getBoundingClientRect().right <= edge &&
+            button.lastElementChild!.getBoundingClientRect().right <= edge,
+        }))
+      })
+      expect(fits).toEqual(Array(4).fill({ height: 35, inside: true }))
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await expect(page.locator('dialog .branch').first()).toHaveCSS('height', '44px')
+})
+
 test('the sidebar project list collapses, stays collapsed and opens for a new project', async ({
   page,
 }) => {
