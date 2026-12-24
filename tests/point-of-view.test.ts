@@ -75,6 +75,10 @@ test('Gut Check draws the poster and disagreements with the words are named', ()
     direction,
   )
   assert.ok(!paused.look.round && !paused.clashes.length)
+  // Gut Check belongs to the default direction, so other posters ignore it.
+  const other = { ...direction, id: 'other' }
+  const second = pointOfView(examples(), { ...settings, directions: [direction, other] }, other)
+  assert.ok(!second.learns && !second.look.round && !second.clashes.length)
   assert.ok(look(['Serif headlines']).serif && !look(['Sans-serif headlines']).serif)
 })
 test('the walk hangs every picture once, in rooms that change color', () => {

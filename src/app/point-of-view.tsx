@@ -697,14 +697,18 @@ export function PointOfView({
                 </>
               ) : (
                 <p>
-                  This poster comes from your references and your words. Play Gut Check and your
-                  answers will change its corners, color and type.
+                  This poster comes from your references and your words.{' '}
+                  {pov.learns
+                    ? 'Play Gut Check and your answers will change its corners, color and type.'
+                    : 'Gut Check changes the poster for your default direction only.'}
                 </p>
               )}
               <div className="actions">
-                <button className="btn" onClick={gutCheck}>
-                  <Heart /> {decided.length ? 'Keep answering' : 'Play Gut Check'}
-                </button>
+                {pov.learns && (
+                  <button className="btn" onClick={gutCheck}>
+                    <Heart /> {decided.length ? 'Keep answering' : 'Play Gut Check'}
+                  </button>
+                )}
                 <button className="btn" onClick={() => play(true)}>
                   <Play /> Play film
                 </button>

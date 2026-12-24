@@ -224,7 +224,9 @@ export function walk(refs: Reference[], titles: string[]): Room[] {
 }
 
 export function pointOfView(library: Library, settings: Settings, direction: Direction) {
-  const gut = gutPreferences(settings.gutCheck)
+  // Gut Check teaches the default direction only.
+  const learns = direction.id === settings.defaultId
+  const gut = learns ? gutPreferences(settings.gutCheck) : null
   const refs = cast(library, direction)
   const written = phrases(direction.prefer)
   // Spread the titles across the whole text instead of taking the first few.
@@ -261,6 +263,7 @@ export function pointOfView(library: Library, settings: Settings, direction: Dir
     palette: palette(refs),
     look: look(gut?.favor ?? []),
     gut,
+    learns,
     clashes: clashing,
     saves,
     total,
