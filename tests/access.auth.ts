@@ -497,6 +497,10 @@ test('MCP agent setup and revocation', async ({ page, context }, info) => {
   await expect(dialog.getByRole('button', { name: 'Copy command' })).toHaveCount(0)
   await stack.click()
   await expect(dialog.getByText('codex mcp login slopless_cloud')).toBeVisible()
+  // The note under the steps keeps its own line. It once shared a class with the chat helper, which
+  // pinned it to the corner on top of the card.
+  const note = dialog.getByText('Authorized agents can read')
+  await expect(note).toHaveCSS('position', 'static')
   await page.screenshot({ path: info.outputPath('desktop.png') })
   await page.setViewportSize({ width: 375, height: 812 })
   for (const [name, command] of [

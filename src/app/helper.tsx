@@ -276,7 +276,7 @@ export function Helper({ view, ai }: { view: NonNullable<HelperRequest['view']>;
   }
 
   return (
-    <div className="helper" role="complementary" aria-label="Slopless helper">
+    <div className="helper-corner" role="complementary" aria-label="Slopless helper">
       {open && (
         <section
           id="helper-chat"
