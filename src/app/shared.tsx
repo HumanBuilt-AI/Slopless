@@ -1,5 +1,5 @@
 import SpecularButton from './SpecularButton'
-import { BetaTag, BrandMark } from './brand-mark'
+import { Lockup } from './brand-mark'
 export { BrandMark } from './brand-mark'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, LoaderCircle, X, ImageOff } from 'lucide-react'
@@ -34,19 +34,14 @@ export function ActionButton({
 }
 
 export function Brand({ home }: { home?: () => void }) {
-  const wordmark = (
-    <>
-      <BrandMark />
-      Slopless
-      <BetaTag />
-    </>
-  )
   return home ? (
     <button type="button" className="brand" aria-label="Slopless home" onClick={home}>
-      {wordmark}
+      <Lockup />
     </button>
   ) : (
-    <div className="brand">{wordmark}</div>
+    <div className="brand">
+      <Lockup />
+    </div>
   )
 }
 export function Modal({

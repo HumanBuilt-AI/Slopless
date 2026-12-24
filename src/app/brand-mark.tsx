@@ -14,6 +14,13 @@ export function BrandMark() {
     </svg>
   )
 }
-export function BetaTag() {
-  return <span className="beta-tag">Beta</span>
+/** The logo, name and beta tag, as every page header shows them. */
+export function Lockup() {
+  return (
+    <>
+      <BrandMark />
+      <span className="wordmark">Slopless</span>
+      <span className="beta-tag">Beta</span>
+    </>
+  )
 }
