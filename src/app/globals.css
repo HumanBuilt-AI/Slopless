@@ -2048,18 +2048,7 @@ dialog:has(.brief-builder) {
   min-height: 40px;
   text-decoration: underline;
 }
-.panel label.replace-grant {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-}
-.panel label.replace-grant input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 3px 0 0;
-}
-.panel label.replace-grant small {
+.opt small {
   display: block;
   margin-top: 4px;
 }

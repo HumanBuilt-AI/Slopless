@@ -66,7 +66,7 @@ export function Consent({ id }: { id: string }) {
             </p>
             <code>{info.redirect_uri}</code>
             {earlier.length > 0 && (
-              <label className="replace-grant">
+              <label className="opt">
                 <input
                   type="checkbox"
                   checked={replace}
