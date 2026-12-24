@@ -2,15 +2,58 @@ import { test, expect } from '@playwright/test'
 import { examples } from '../src/lib/examples'
 import { initialSettings } from '../src/lib/directions'
 
-test('a reference lights the logo and reveals its matching instruction every three seconds', async ({
-  page,
-}) => {
+test.beforeEach(async ({ page }) => {
   await page.route('**/api/library', (route) =>
     route.fulfill({ json: { ...examples(), settings: initialSettings() } }),
   )
+})
+
+test('phone cards keep their size and previews when downloads stall or fail', async ({ page }) => {
+  await page.setViewportSize({ width: 402, height: 813 })
+  const { promise, resolve } = Promise.withResolvers<void>()
+  await page.route('**/*', async (route) => {
+    if (route.request().resourceType() !== 'image') return route.fallback()
+    await promise
+    await route.abort()
+  })
+  await page.goto('/?splash=transform', { waitUntil: 'domcontentloaded' })
+  const cards = page.locator('.reference-stream img')
+  const sizes = () =>
+    cards.evaluateAll((images: HTMLImageElement[]) =>
+      images.map((img) => [img.offsetWidth, img.offsetHeight]),
+    )
+  await expect(cards).toHaveCount(12)
+  const pending = await sizes()
+  resolve()
+  for (const [width, height] of pending) {
+    expect(width).toBeGreaterThan(0)
+    expect(Math.abs(height - width * 0.7)).toBeLessThan(1)
+  }
+  await expect
+    .poll(() =>
+      cards.evaluateAll((images: HTMLImageElement[]) =>
+        images.every((img) => img.currentSrc.startsWith('data:image/') && img.naturalWidth > 0),
+      ),
+    )
+    .toBe(true)
+  expect(await sizes()).toEqual(pending)
+})
+
+test('a reference lights the logo and reveals its matching instruction every three seconds', async ({
+  page,
+}) => {
   await page.goto('/?splash=transform')
   const stage = page.locator('.transform-stage')
   await page.getByRole('button', { name: 'Pause animation' }).click()
+  await expect
+    .poll(() =>
+      stage
+        .locator('.reference-stream img')
+        .evaluateAll((images: HTMLImageElement[]) =>
+          images.every((img) => img.naturalWidth > 0 && !img.currentSrc.startsWith('data:')),
+        ),
+    )
+    .toBe(true)
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 844 })
     const frames = await stage.evaluate((el) => {
