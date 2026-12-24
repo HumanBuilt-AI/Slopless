@@ -1074,7 +1074,7 @@ test('the native file chooser accepts several images and saves each in the chose
     'src/app/icon.svg',
   ])
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Skipped 1')
-  await expect(page.getByText('2 images selected')).toBeVisible()
+  await expect(page.getByText('2 files selected')).toBeVisible()
   await page.getByLabel('Designer note').fill('Folder import note')
   await button('Save 2 references').click()
   await expect(button('Open forma')).toBeVisible()

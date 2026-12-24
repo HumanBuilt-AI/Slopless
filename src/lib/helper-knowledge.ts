@@ -28,8 +28,10 @@ The usual path is: save a few references, set your default Direction, preview a 
   {
     id: 'reference',
     title: 'Adding references',
-    also: 'reference upload image screenshot save picture png jpeg paste drop file size limit add megabytes',
-    text: `A reference is one saved image plus your notes about it. Choose **Add reference**, or drop or paste an image anywhere in the library. Slopless accepts PNG and JPEG up to 4 MB and 24 megapixels.
+    also: 'reference upload image screenshot save picture png jpeg paste drop file size limit add megabytes video mp4 gif clip duplicate skipped same name twice',
+    text: `A reference is one saved image or short video plus your notes about it. Choose **Add reference**, or drop or paste a file anywhere in the library. Slopless accepts PNG and JPEG up to 4 MB and 24 megapixels, and GIF and MP4 up to 25 MB. An MP4 can run up to 30 seconds. Videos play when you open them, and your agent sees one still frame.
+
+A file with the same name as one already in the project is skipped. If it is a different picture, choose **Add anyway**.
 
 Write a **Designer note** that says exactly what to borrow, such as "the narrow headline and generous margins". Specific notes do more for a brief than extra images. Only save images you have permission to use.`,
   },

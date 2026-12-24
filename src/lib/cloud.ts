@@ -1,7 +1,7 @@
 import { conflict } from './directions'
 import { createClient } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { Problem, fields } from './model'
+import { Problem, clips, fields, type Clip } from './model'
 import type { Store } from './store'
 
 const metadata = fields.omit({ project: true }).extend({
@@ -9,6 +9,8 @@ const metadata = fields.omit({ project: true }).extend({
   height: z.number(),
   colors: z.array(z.string().regex(/^#[A-F0-9]{6}$/)),
   method: z.enum(['local', 'visual']),
+  file: z.string().max(200).optional(),
+  clip: z.enum(clips).optional(),
 })
 function check(error: { message: string; code?: string } | null) {
   if (error?.code === '23505') throw new Problem(409, 'That name is already in use.')
@@ -50,14 +52,16 @@ export async function cloudStore(
 ): Promise<Store> {
   const { db, user } = await verifiedSession(url, key, token, mcp)
   const bucket = db.storage.from('slopless')
-  const path = (id: string) => user.id + '/' + id + '.jpg'
+  const path = (id: string, type: 'jpg' | Clip = 'jpg') => user.id + '/' + id + '.' + type
+  // Removing a name that was never stored is harmless.
+  const files = (id: string) => [path(id), ...clips.map((type) => path(id, type))]
   // The Storage API runs after the database transaction. Retry pending files on the next library load.
   async function cleanImages() {
-    const { data, error } = await db.from('slo_pending_images').select('id').limit(501)
+    const { data, error } = await db.from('slo_pending_images').select('id').limit(301)
     check(error)
     if (!data?.length) return false
-    const ids = data.slice(0, 500).map((row) => row.id as string)
-    check((await bucket.remove(ids.map(path))).error)
+    const ids = data.slice(0, 300).map((row) => row.id as string)
+    check((await bucket.remove(ids.flatMap(files))).error)
     check((await db.from('slo_pending_images').delete().in('id', ids)).error)
     return data.length > ids.length
   }
@@ -130,6 +134,8 @@ export async function cloudStore(
       check(error)
     },
     async create({ id, project, ...meta }, bytes) {
+      if (meta.clip && !(await bucket.exists(path(id, meta.clip))).data)
+        throw new Problem(409, 'The video did not finish uploading. Try again.')
       check((await bucket.upload(path(id), bytes, { contentType: 'image/jpeg' })).error)
       const { error } = await db
         .from('slo_refs')
@@ -152,7 +158,7 @@ export async function cloudStore(
       )
     },
     async remove({ id }) {
-      check((await bucket.remove([path(id)])).error)
+      check((await bucket.remove(files(id))).error)
       check((await db.from('slo_refs').delete().eq('id', id)).error)
     },
     async image({ id }) {

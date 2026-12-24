@@ -9,6 +9,7 @@ import {
   Compass,
   Layers,
   CirclePlay,
+  Play,
   Star,
   Plus,
   Search,
@@ -229,8 +230,8 @@ function Workspace({ user }: { user: string }) {
     close()
     window.scrollTo(0, 0)
   }
-  function add(files?: File[], source = '') {
-    prepare({ project: current, note: '', source, files, showSource: view === 'discover' })
+  function add(files?: File[], source = '', title?: string) {
+    prepare({ project: current, note: '', source, files, title, showSource: view === 'discover' })
     open(current ? 'upload' : 'project')
   }
   useEffect(() => {
@@ -560,7 +561,7 @@ function Workspace({ user }: { user: string }) {
     >
       {drag && (
         <div className="overlay" onDragLeave={() => over(false)}>
-          Drop a screenshot to add it
+          Drop an image or short video to add it
         </div>
       )}
       <GlassSurface as="aside" depth={42} id="library-sidebar" data-setup={reminder || undefined}>
@@ -713,7 +714,7 @@ function Workspace({ user }: { user: string }) {
         ) : view === 'discover' ? (
           <Discover
             references={lib.references}
-            add={(file, source) => add(file ? [file] : undefined, source)}
+            add={(file, source, title) => add(file ? [file] : undefined, source, title)}
           />
         ) : view === 'rules' ? (
           <div className="rules">
@@ -818,6 +819,12 @@ function Workspace({ user }: { user: string }) {
                     >
                       <div className="thumb">
                         <Artwork item={r} />
+                        {r.clip && (
+                          <span className="clip-tag">
+                            <Play fill="currentColor" aria-hidden="true" />
+                            {r.clip === 'gif' ? 'GIF' : 'Video'}
+                          </span>
+                        )}
                       </div>
                       <div className="caption">
                         <h3>{r.title}</h3>
@@ -864,7 +871,7 @@ function Workspace({ user }: { user: string }) {
                     : view === 'starred'
                       ? 'Use the star beside a reference to save it here.'
                       : current
-                        ? 'Drop a screenshot here, paste it or choose a file.'
+                        ? 'Drop an image or short video here, paste it or choose a file.'
                         : 'Create a project to keep your screenshots and notes together.'}
                 </p>
                 <button
