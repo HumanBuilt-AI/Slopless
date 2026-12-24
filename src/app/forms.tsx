@@ -1107,6 +1107,10 @@ export function Brief({
       fail(e instanceof Error ? e.message : 'Please review your reference choices.')
     }
   }
+  const gutApplies =
+    !!library.settings.gutCheck?.enabled &&
+    brief?.reference_mode !== 'only' &&
+    brief?.direction.id === library.settings.defaultId
   if (brief)
     return (
       <div className="brief stack pad">
@@ -1141,16 +1145,14 @@ export function Brief({
         <h3>
           {!brief.matches.length && brief.candidate_count ? 'Project previews' : 'References'}
         </h3>
-        {(brief.matches.length > 0 ||
-          brief.candidate_count > 0 ||
-          (library.settings.gutCheck?.enabled && brief.reference_mode !== 'only')) && (
+        {(brief.matches.length > 0 || brief.candidate_count > 0 || gutApplies) && (
           <label className="opt">
             <input
               type="checkbox"
               checked={analysis}
               onChange={(e) => generate(brief.offset, e.target.checked)}
             />
-            {library.settings.gutCheck?.enabled && brief.reference_mode !== 'only'
+            {gutApplies
               ? 'Include image analysis and Gut Check preferences'
               : 'Include image observations and colors'}
           </label>

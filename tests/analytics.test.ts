@@ -26,7 +26,7 @@ test('actions wait for Umami, tolerate blocking and skip pages without analytics
     assert.doesNotThrow(() => track('reference_saved'))
     page.querySelector = () => null
     Object.assign(browser, { umami: { track: () => events.push('unexpected') } })
-    track('gut_check_completed')
+    track('gut_check_saved')
     assert.deepEqual(events, [
       ['signup', { source: 'email' }],
       ['search', { source: 'library' }],

@@ -1,6 +1,5 @@
-// Version 2 card IDs are durable. Keep each matched pair together, with the
-// accessible example first on usability axes. New decks need a new version.
-const axes = [
+// Traits compared in Gut Check. Earlier saved rounds refer to these cards by ID, so keep the order.
+export const axes = [
   ['type', 'Serif headlines', 'Sans-serif headlines'],
   ['density', 'Generous spacing', 'Compact layouts'],
   ['color', 'Restrained palettes', 'Saturated palettes'],
@@ -13,7 +12,7 @@ const axes = [
   ['priority', 'One primary action', 'Competing calls to action'],
 ] as const
 
-const tasks = [
+export const tasks = [
   'Art exhibition',
   'Book a flight',
   'Record shop',
@@ -49,4 +48,3 @@ export const deck: Card[] = tasks.flatMap((task, family) =>
     }
   }),
 )
-export const gutImage = (id: number) => '/gut-check/v2/' + id + '.webp'

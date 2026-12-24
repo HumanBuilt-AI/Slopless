@@ -1,6 +1,6 @@
 import { searchImages, webPreview } from '@/lib/web-images'
 import { searchArt, artwork } from '@/lib/discovery'
-import { gutCheckSchema } from '@/lib/gut-check'
+import { addGutChanges, gutChangesSchema, gutCheckSchema } from '@/lib/gut-check'
 import { conflict, currentSettings, validateSettings } from '@/lib/directions'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -147,6 +147,22 @@ export async function POST(req: Request) {
     const body = await req.json()
     if (body.action === 'discover')
       return json(await searchArt(z.string().trim().min(1).max(100).parse(body.query)))
+    if (body.action === 'gut-add') {
+      if (gutPreview) throw new Problem(409, 'Gut Check is browser-only in this preview.')
+      const changes = gutChangesSchema.parse(body.changes)
+      // Changes add up in any order, so retry on top of an edit made elsewhere.
+      for (let attempt = 0; ; attempt++) {
+        const settings = currentSettings(await store.settings(), { projects, references })
+        settings.gutCheck = addGutChanges(settings.gutCheck, changes)
+        settings.revision++
+        try {
+          await store.saveSettings(settings)
+          return json(settings)
+        } catch (error) {
+          if (attempt === 2 || !(error instanceof Problem) || error.status !== 409) throw error
+        }
+      }
+    }
     if (body.action === 'gut-check' || body.action === 'directions') {
       const library = { projects, references }
       const current = currentSettings(await store.settings(), library)

@@ -377,6 +377,7 @@ function Access({ email, children }: { email: string; children: ReactNode }) {
                 )
               try {
                 localStorage.removeItem(gutDraftKey(email))
+                localStorage.removeItem('slopless-gut-v1-' + email)
               } catch {
                 /* Browser storage may be unavailable. */
               }
