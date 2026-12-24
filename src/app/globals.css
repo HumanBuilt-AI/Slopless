@@ -15,6 +15,13 @@
   --hover: rgb(255 255 255 / 21%);
   --edge: inset 0 1px 0 rgb(255 255 255 / 15%), inset 0 0 0 1px rgb(255 255 255 / 10%);
   --frost: blur(38px) saturate(130%);
+  /* Frosted glass for the characters' speech cards: cloudier than the sidebar. The brightness
+     cut keeps white text readable when a white design is behind the glass. */
+  --speech-glass:
+    linear-gradient(155deg, rgb(255 255 255 / 11%), rgb(255 255 255 / 2%) 45%), rgb(76 80 91 / 50%);
+  --speech-frost: blur(26px) saturate(150%) brightness(0.4);
+  --speech-solid: #3a3c43;
+  --speech-edge: inset 0 1px 0 rgb(255 255 255 / 34%), inset 0 0 0 1px rgb(255 255 255 / 17%);
   --text: 'Figtree Variable', sans-serif;
   --display: 'Funnel Display Variable', sans-serif;
   --wordmark: 'Gabarito Variable', sans-serif;
