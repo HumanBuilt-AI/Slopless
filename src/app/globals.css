@@ -319,6 +319,47 @@ nav button[aria-current] > span {
   font-weight: 620;
   font-size: 14px;
 }
+nav .group-title .group-toggle {
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  margin-left: -10px;
+  border-radius: 10px;
+  font-weight: inherit;
+  letter-spacing: inherit;
+}
+.group-toggle svg.lucide {
+  width: 16px;
+  height: 16px;
+  transition: rotate 0.2s ease;
+}
+.group-toggle[aria-expanded='false'] svg.lucide {
+  rotate: -90deg;
+}
+.group-list {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 0.22s ease,
+    visibility 0.22s;
+}
+.group-list[data-closed] {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+.group-list > div {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-width: 0;
+  min-height: 0;
+  /* Clip while closing, with room for the focus ring. */
+  overflow: clip;
+  overflow-clip-margin: 6px;
+}
+nav > .group-list {
+  gap: inherit;
+}
 .dot,
 .active-key {
   display: inline-block;

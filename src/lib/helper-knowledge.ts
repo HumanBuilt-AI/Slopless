@@ -52,7 +52,7 @@ Focus and Borrow also help Slopless decide which references suit a task.`,
     id: 'project',
     title: 'Projects',
     also: 'folder create rename delete move organize job client unfiled',
-    text: `A project holds the references for one job. Create one with **New project** or the **+** beside **Projects** in the sidebar. References stay in their own project unless you choose them in a Direction used elsewhere.
+    text: `A project holds the references for one job. Create one with **New project** or the **+** beside **Projects** in the sidebar. Select **Projects** there to hide or show the list. References stay in their own project unless you choose them in a Direction used elsewhere.
 
 Open a project and use the pencil beside its name to rename or delete it. When you delete one, you choose whether to keep, move or delete its references.`,
   },
