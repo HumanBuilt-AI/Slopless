@@ -99,11 +99,18 @@ body::before {
   z-index: -1;
   right: calc(env(safe-area-inset-right) + clamp(18px, 3.1vw, 64px));
   bottom: calc(env(safe-area-inset-bottom) + clamp(18px, 3.1vw, 48px));
-  width: 88px;
-  height: 88px;
-  overflow: visible;
+  width: 81px;
+  height: 81px;
   pointer-events: none;
-  fill: var(--muted);
+  color: var(--muted);
+}
+.places svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+.places-turn {
+  fill: currentColor;
   animation: place-turn var(--turn) linear infinite;
 }
 .places text {
@@ -134,8 +141,8 @@ body:has(.shell.focused) .places {
 @media (max-width: 640px) {
   .places,
   body:has(.shell) .places {
-    width: 80px;
-    height: 80px;
+    width: 74px;
+    height: 74px;
   }
   body:has(.shell) .places {
     top: 70px;
@@ -173,7 +180,7 @@ body:has(.shell.focused) .places {
 }
 @media (prefers-reduced-motion: reduce) {
   .backdrop div,
-  .places,
+  .places-turn,
   .places text {
     animation: none;
   }
