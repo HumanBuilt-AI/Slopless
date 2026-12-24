@@ -16,6 +16,7 @@
     "mcp:check": "node scripts/check-mcp.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/big-shoulders": "5.3.1",
     "@fontsource-variable/figtree": "5.3.1",
     "@fontsource-variable/funnel-display": "5.3.1",
     "@fontsource-variable/gabarito": "5.3.1",
