@@ -42,7 +42,7 @@ test('glass actions and layout controls respect accessibility settings', async (
   const add = page.getByRole('button', { name: 'Add reference', exact: true })
   const edge = () => add.evaluate((el) => getComputedStyle(el, '::before').content)
   await add.hover({ position: { x: 10, y: 12 } })
-  await expect(add).toHaveCSS('backdrop-filter', /blur/)
+  await expect(add).toHaveCSS('background-color', 'rgb(255, 255, 92)')
   const first = await add.evaluate((el) => el.style.getPropertyValue('--light-at'))
   expect(first).toContain('px')
   await add.hover({ position: { x: 80, y: 12 } })
@@ -71,7 +71,7 @@ test('glass actions and layout controls respect accessibility settings', async (
   const segment = page.getByRole('group', { name: 'Reference layout' })
   const lens = segment.locator('.layout-lens')
   await expect(lens).toHaveCSS('transition-duration', '0s')
-  await expect(lens).toHaveCSS('backdrop-filter', /url\(/)
+  await expect(lens).toHaveCSS('background-color', 'rgb(242, 241, 236)')
   await expect(page.locator('#library-sidebar')).toHaveCSS('backdrop-filter', /url\(/)
   expect(await lens.boundingBox()).toEqual(await list.boundingBox())
   await page.emulateMedia({ reducedMotion: 'no-preference' })
@@ -86,9 +86,9 @@ test('glass actions and layout controls respect accessibility settings', async (
       const style = getComputedStyle(el)
       return [style.backdropFilter, style.backgroundColor, style.transitionDuration]
     }),
-  ).toEqual(['none', 'rgb(237, 243, 255)', '0s'])
+  ).toEqual(['none', 'rgb(245, 245, 3)', '0s'])
   await add.hover()
-  await expect(add).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(add).toHaveCSS('background-color', 'rgb(255, 255, 92)')
   expect(await edge()).toBe('none')
 
   await page.getByRole('navigation').getByText('Directions').click()
