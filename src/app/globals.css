@@ -59,7 +59,7 @@ body::before {
   background: center / cover no-repeat;
   filter: blur(14px) saturate(115%) brightness(0.5);
   opacity: 0;
-  animation: photo-cycle 80s linear infinite;
+  animation: photo-cycle 60s linear infinite;
 }
 .backdrop div:first-child {
   opacity: 1;
@@ -78,13 +78,13 @@ body::before {
     opacity: 0;
     transform: scale(1.04) translate(0, 0);
   }
-  2.5% {
+  3.333% {
     opacity: 1;
   }
-  12.5% {
+  16.667% {
     opacity: 1;
   }
-  15% {
+  20% {
     opacity: 0;
     transform: scale(1.12) translate(-1.5%, -1%);
   }
@@ -104,7 +104,7 @@ body::before {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
   opacity: 0;
-  animation: place-cycle 80s linear infinite;
+  animation: place-cycle 60s linear infinite;
 }
 /* Stay above the menu button on a phone. */
 @media (max-width: 760px) {
@@ -119,13 +119,13 @@ body::before {
     transform: translateY(-8px);
     animation-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
   }
-  2.5%,
-  12.5% {
+  3.333%,
+  16.667% {
     opacity: 1;
     transform: none;
     animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
   }
-  15%,
+  20%,
   100% {
     opacity: 0;
     transform: translateY(-8px);
