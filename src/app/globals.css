@@ -34,9 +34,6 @@ body {
   letter-spacing: -0.004em;
   -webkit-font-smoothing: antialiased;
 }
-/* Scott's photos, lightly blurred and darkened, crossfade behind the glass. Eight
-   frames share an 80-second loop: each fades in, pans slowly for ten seconds, then
-   fades out under the next. */
 body::before {
   content: '';
   position: fixed;
@@ -45,57 +42,24 @@ body::before {
   pointer-events: none;
   background: #050609;
 }
+/* A slow, grainy gradient drawn in backdrop.tsx. The CSS one is what shows before it is
+   drawn, and stays where the browser cannot draw it. */
 .backdrop {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  background: linear-gradient(118deg, #0a0c10, #0f1219 25%, #151b2a 50%, #1c2334 78%, #4a2614);
 }
-.backdrop div {
-  position: absolute;
-  inset: -6%;
-  background: center / cover no-repeat;
-  filter: blur(12.6px) saturate(115%) brightness(0.5);
+.backdrop canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
   opacity: 0;
-  animation: photo-cycle 90s linear infinite;
 }
-.backdrop div:first-child {
+.backdrop canvas[data-ready] {
   opacity: 1;
-}
-/* Darken the edges and lower half so text and cards stay readable. */
-.backdrop::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(120% 90% at 55% 30%, transparent 35%, #050609b3 78%, #050609e6),
-    linear-gradient(to bottom, transparent 45%, #05060999);
-}
-@keyframes photo-cycle {
-  0% {
-    opacity: 0;
-    transform: scale(1.04) translate(0, 0);
-  }
-  2.222% {
-    opacity: 1;
-  }
-  11.111% {
-    opacity: 1;
-  }
-  13.333% {
-    opacity: 0;
-    transform: scale(1.12) translate(-1.5%, -1%);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(1.12) translate(-1.5%, -1%);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .backdrop div {
-    animation: none;
-  }
 }
 button,
 input,
@@ -200,7 +164,7 @@ aside {
   scrollbar-width: thin;
   background: linear-gradient(135deg, #ffffff1f, transparent 32%), var(--pearl);
   /* No SVG refraction here: Chrome can paint its displacement map as a solid purple
-     block after the sidebar is hidden and shown, and a bend is invisible over blurred photos. */
+     block after the sidebar is hidden and shown, and a bend is invisible over a soft gradient. */
   backdrop-filter: blur(4px) saturate(130%);
   border-radius: 22px;
   box-shadow:

@@ -4,7 +4,7 @@ export function refractSurface(surface: HTMLElement, depth: number) {
   const opaque = matchMedia(
     '(prefers-reduced-transparency: reduce), (forced-colors: active), (prefers-contrast: more)',
   )
-  // Other glass sits over the blurred photos, where a bend would not show.
+  // Other glass sits over the soft backdrop, where a bend would not show.
   if (!surface.classList.contains('pick-bar')) return
   let stop: (() => void) | undefined
   function update() {
