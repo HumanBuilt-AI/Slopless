@@ -11,6 +11,28 @@ async function project(page: Page, name: string) {
   await button(page, 'Add reference').first().click()
 }
 
+// Later tests share this server's library and expect only its starter content.
+test.afterEach(async ({ request }) => {
+  const headers = { 'X-Slopless': '1' }
+  const { projects, references } = await (await request.get('/api/library', { headers })).json()
+  for (const project of ['Characters', 'Motion'].filter((name) => projects.includes(name))) {
+    const confirmedIds = references
+      .filter((r: { project: string }) => r.project === project)
+      .map((r: { id: string }) => r.id)
+    const mode = confirmedIds.length ? 'purge' : 'empty'
+    const res = await request.post('/api/library', {
+      headers,
+      data: {
+        action: 'delete-project',
+        project,
+        mode,
+        ...(confirmedIds.length && { confirmedIds }),
+      },
+    })
+    expect(res.ok()).toBe(true)
+  }
+})
+
 test('a repeated file name is skipped in its project and allowed in another', async ({
   page,
 }, info) => {
