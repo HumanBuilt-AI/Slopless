@@ -3,17 +3,15 @@
 // view behind the sign-in card is the calmest.
 // `at` is the latitude and longitude from the original photo. The WebP copies carry no
 // location, so a photo without `at` shows no label. This page is public: round to three
-// decimals (about 100 m) and leave out anything taken from a home.
+// decimals (about 100 m).
 type Photo = { name: string; at?: [latitude: number, longitude: number] }
 const photos: Photo[] = [
-  { name: 'night' },
-  { name: 'marina-city' },
-  { name: 'manhattan-bridge' },
-  { name: 'river-loews' },
-  { name: 'chicago-night' },
-  { name: 'harbor-mirror' },
-  { name: 'dumbo-night' },
-  { name: 'river-monroe' },
+  { name: 'mural', at: [40.743, -73.999] },
+  { name: 'river-monroe-day', at: [41.879, -87.638] },
+  { name: 'neon', at: [40.719, -74.005] },
+  { name: 'belmont-harbor' },
+  { name: 'fountain', at: [40.731, -73.997] },
+  { name: 'chicago-facade', at: [41.879, -87.634] },
 ]
 
 const degrees = (value: number, [positive, negative]: string) =>
