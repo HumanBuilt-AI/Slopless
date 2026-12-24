@@ -18,7 +18,8 @@
   --edge: inset 0 1px 0 rgb(255 255 255 / 15%), inset 0 0 0 1px rgb(255 255 255 / 10%);
   --frost: blur(38px) saturate(130%);
   --text: 'Figtree Variable', sans-serif;
-  --display: 'Gabarito Variable', sans-serif;
+  --display: 'Funnel Display Variable', sans-serif;
+  --wordmark: 'Gabarito Variable', sans-serif;
   --mono: 'IBM Plex Mono', monospace;
   --rail: clamp(235px, 18.5vw, 282px);
   --inset: clamp(12px, 1.25vw, 24px);
@@ -149,20 +150,25 @@ h3,
   line-height: 1.16;
   text-wrap: balance;
   overflow-wrap: anywhere;
+  letter-spacing: -0.03em;
+}
+/* The wordmark is a logo, so it keeps its own face when the headings change. */
+.brand {
+  font-family: var(--wordmark);
   letter-spacing: -0.018em;
 }
 h1 {
   min-width: 0;
-  font-weight: 660;
-  font-size: clamp(32px, 2.65vw, 44px);
+  font-weight: 560;
+  font-size: clamp(36px, 3vw, 50px);
 }
 h2 {
-  font-size: 23px;
-  font-weight: 640;
+  font-size: 24px;
+  font-weight: 560;
 }
 h3 {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 560;
 }
 p {
   line-height: 1.5;
