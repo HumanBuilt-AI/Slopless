@@ -564,7 +564,7 @@ function Workspace({ user }: { user: string }) {
           Drop an image or short video to add it
         </div>
       )}
-      <GlassSurface as="aside" depth={42} id="library-sidebar" data-setup={reminder || undefined}>
+      <aside className="glass-surface" id="library-sidebar" data-setup={reminder || undefined}>
         <div className="rail-top">
           <Brand home={() => begin(true)} />
           <button
@@ -580,7 +580,7 @@ function Workspace({ user }: { user: string }) {
           </button>
         </div>
         {navigation}
-      </GlassSurface>
+      </aside>
       <div className="mobile">
         <Brand home={() => begin(true)} />
         <button className="icon" aria-label="Open navigation" onClick={() => open('menu')}>

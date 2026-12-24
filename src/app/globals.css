@@ -92,100 +92,9 @@ body::before {
     transform: scale(1.12) translate(-1.5%, -1%);
   }
 }
-/* Each photo's coordinates arrive and leave with it, on a slowly turning ring. */
-.places {
-  --turn: 24s;
-  position: fixed;
-  z-index: -1;
-  right: calc(env(safe-area-inset-right) + clamp(18px, 3.1vw, 64px));
-  bottom: calc(env(safe-area-inset-bottom) + clamp(18px, 3.1vw, 48px));
-  width: 81px;
-  height: 81px;
-  pointer-events: none;
-  color: var(--muted);
-}
-.places svg {
-  position: absolute;
-  inset: 0;
-  overflow: visible;
-}
-.places-turn {
-  fill: currentColor;
-  animation: place-turn var(--turn) linear infinite;
-}
-.places text {
-  font-size: 13px;
-  font-weight: 560;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.09em;
-  text-anchor: middle;
-  opacity: 0;
-  animation: place-cycle 90s linear infinite;
-}
-/* In the library it sits in the space above the page title and scrolls away with it. */
-body:has(.shell) .places {
-  position: absolute;
-  top: 22px;
-  right: clamp(28px, 3.1vw, 64px);
-  bottom: auto;
-}
-body:has(.shell.focused) .places {
-  right: calc(max(0px, (100% - 1800px) / 2) + clamp(28px, 3.1vw, 64px));
-}
-@media (max-width: 850px) {
-  body:has(.shell) .places {
-    top: 80px;
-    right: 24px;
-  }
-}
-@media (max-width: 640px) {
-  .places,
-  body:has(.shell) .places {
-    width: 74px;
-    height: 74px;
-  }
-  body:has(.shell) .places {
-    top: 70px;
-    right: 18px;
-  }
-}
-/* The guide's text needs the full width of a smaller screen. */
-@media (max-width: 1240px) {
-  body:has(.sl-help) .places {
-    display: none;
-  }
-}
-@keyframes place-turn {
-  to {
-    transform: rotate(1turn);
-  }
-}
-@keyframes place-cycle {
-  0% {
-    opacity: 0;
-    transform: rotate(-24deg) scale(0.86);
-    animation-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
-  }
-  2.222%,
-  11.111% {
-    opacity: 1;
-    transform: none;
-    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
-  }
-  13.333%,
-  100% {
-    opacity: 0;
-    transform: rotate(24deg) scale(0.86);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .backdrop div,
-  .places-turn,
-  .places text {
+  .backdrop div {
     animation: none;
-  }
-  .places text[data-first] {
-    opacity: 1;
   }
 }
 button,
@@ -290,7 +199,9 @@ aside {
   overflow: auto;
   scrollbar-width: thin;
   background: linear-gradient(135deg, #ffffff1f, transparent 32%), var(--pearl);
-  backdrop-filter: blur(3px) var(--refraction, blur(2px)) saturate(130%);
+  /* No SVG refraction here: Chrome can paint its displacement map as a solid purple
+     block after the sidebar is hidden and shown, and a bend is invisible over blurred photos. */
+  backdrop-filter: blur(4px) saturate(130%);
   border-radius: 22px;
   box-shadow:
     var(--glass-edge),
@@ -485,8 +396,7 @@ nav button.account:hover {
 }
 main {
   margin-left: calc(var(--rail) + var(--inset));
-  /* The extra 80px on top gives the title room to breathe. */
-  padding: calc(80px + clamp(35px, 2.9vw, 58px)) clamp(28px, 3.1vw, 64px) 80px;
+  padding: clamp(35px, 2.9vw, 58px) clamp(28px, 3.1vw, 64px) 80px;
 }
 .heading,
 .line,
@@ -1615,7 +1525,7 @@ dialog header {
   }
   main {
     margin: 0;
-    padding: 110px 24px 65px;
+    padding: 30px 24px 65px;
   }
   .editor {
     display: block;
@@ -1648,7 +1558,7 @@ dialog header {
     padding-inline: 10px;
   }
   main {
-    padding: 104px 18px 54px;
+    padding: 24px 18px 54px;
   }
   .mobile {
     padding: 14px 18px 0;
