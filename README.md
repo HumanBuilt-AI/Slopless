@@ -76,7 +76,7 @@ npx @gltf-transform/cli meshopt owl-small.glb public/owl/owl.glb --level high
 
 ## Your library
 
-- Create a project with **+** beside **Projects**. Drop, paste, or choose a PNG or JPEG up to 4 MiB and 24 megapixels, or a GIF or MP4 up to 25 MiB. An MP4 can run up to 30 seconds. Source URLs are attribution only.
+- Create a project with **+** beside **Projects**. Drop, paste, or choose a PNG or JPEG up to 4 MiB and 24 megapixels, or a GIF or MP4 up to 25 MiB. An MP4 can run up to 2 minutes. Source URLs are attribution only.
 - A file is skipped when the project already holds one with the same name, ignoring capitals. **Add anyway** saves it when it is a different picture. References saved before file names were recorded are matched by title. Pasted screenshots that the browser names `image.png` are never skipped.
 - For a GIF or MP4, the browser saves a still frame as the reference image and keeps the original beside it. Briefs, color analysis and MCP clients use the still. Hosted clips upload directly to private Supabase storage, because Vercel limits request size.
 - Add a note about exactly what to borrow or avoid. Open an image to edit the note, tags, project or analysis. Click its preview to inspect it at full size.

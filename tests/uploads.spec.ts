@@ -93,7 +93,7 @@ test('MP4 and GIF files save with a still and play when opened', async ({ page }
   await picker.setInputFiles('tests/fixtures/long.mp4')
   await button(page, 'Save reference').click()
   await expect(page.locator('dialog').getByRole('alert')).toHaveText(
-    'Choose a video up to 30 seconds long.',
+    'This video is 130 seconds long. Choose one up to 2 minutes.',
   )
 
   await picker.setInputFiles('tests/fixtures/clip.mp4')
@@ -104,12 +104,28 @@ test('MP4 and GIF files save with a still and play when opened', async ({ page }
   const card = page.locator('.library-grid article').filter({ hasText: 'Video' })
   await expect(card.getByRole('img')).toHaveJSProperty('naturalWidth', 320)
 
+  await button(page, 'Add reference').first().click()
+  await picker.setInputFiles('tests/fixtures/minute.mp4')
+  await button(page, 'Save reference').click()
+  await expect(button(page, 'Open minute')).toBeVisible()
+  // Some browsers report an unknown length as Infinity.
+  await page.evaluate(() =>
+    Object.defineProperty(HTMLMediaElement.prototype, 'duration', {
+      configurable: true,
+      get: () => Infinity,
+    }),
+  )
+  await button(page, 'Add reference').first().click()
+  await picker.setInputFiles('tests/fixtures/long.mp4')
+  await button(page, 'Save reference').click()
+  await expect(button(page, 'Open long')).toBeVisible()
+
   // The same name with another extension is a different file.
   await button(page, 'Add reference').first().click()
   await picker.setInputFiles('tests/fixtures/clip.gif')
   await page.getByLabel('Title', { exact: true }).fill('Orange loop')
   await button(page, 'Save reference').click()
-  await expect(page.locator('.clip-tag')).toHaveText(['GIF', 'Video'])
+  await expect(page.locator('.clip-tag')).toHaveText(['GIF', 'Video', 'Video', 'Video'])
   await page.screenshot({ path: info.outputPath('library.png') })
 
   await button(page, 'Open clip').click()
@@ -121,12 +137,14 @@ test('MP4 and GIF files save with a still and play when opened', async ({ page }
   await button(page, 'Cancel').click()
 
   await button(page, 'Open Orange loop').click()
+  // The still's address can expire mid-check, when the GIF replaces it.
   const type = () =>
     page
       .locator('dialog .fullimage img')
       .evaluate(async (img: HTMLImageElement) => (await (await fetch(img.src)).blob()).type)
+      .catch(() => '')
   await expect.poll(type).toBe('image/gif')
   await button(page, 'Delete reference').click()
   await button(page, 'Delete').click()
-  await expect(page.locator('.clip-tag')).toHaveText(['Video'])
+  await expect(page.locator('.clip-tag')).toHaveText(['Video', 'Video', 'Video'])
 })

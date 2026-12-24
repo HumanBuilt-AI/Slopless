@@ -63,7 +63,7 @@ export const clips = ['gif', 'mp4'] as const
 export type Clip = (typeof clips)[number]
 export const clipTypes: Record<Clip, string> = { gif: 'image/gif', mp4: 'video/mp4' }
 export const clipLimit = 25 * 1024 * 1024
-export const clipSeconds = 30
+export const clipSeconds = 120
 // Browsers call every pasted screenshot image.png, so that name says nothing about the picture.
 export const uploadName = (name: string) =>
   /^image\.\w+$/i.test(name.trim()) ? '' : name.trim().slice(0, 200)

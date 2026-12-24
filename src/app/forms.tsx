@@ -38,7 +38,7 @@ export type Draft = Invite & {
   title?: string
   showSource?: boolean
 }
-const fileHelp = 'PNG or JPEG files up to 4 MB, or GIF or MP4 files up to 25 MB and 30 seconds'
+const fileHelp = 'PNG or JPEG files up to 4 MB, or GIF or MP4 files up to 25 MB and 2 minutes'
 
 function selection(files: File[]) {
   const valid = files.filter(
