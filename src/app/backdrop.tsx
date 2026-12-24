@@ -20,21 +20,35 @@ const photos: Photo[] = [
 const degrees = (value: number, [positive, negative]: string) =>
   `${Math.abs(value).toFixed(3)}° ${value < 0 ? negative : positive}`
 
+// The coordinates ride a turning ring, after React Bits' Circular Text (see
+// public/react-bits-license.txt). Latitude takes one half and longitude the other.
 export function Backdrop() {
   const delay = (i: number) => ({ animationDelay: `${i * 10 - 2}s` })
   return (
-    <div className="backdrop" aria-hidden="true">
-      {photos.map(({ name }, i) => (
-        <div key={name} style={{ backgroundImage: `url(/backdrop/${name}.webp)`, ...delay(i) }} />
-      ))}
-      {photos.map(
-        ({ name, at }, i) =>
-          at && (
-            <span key={name} data-first={i === 0 || undefined} style={delay(i)}>
-              {degrees(at[0], 'NS')}, {degrees(at[1], 'EW')}
-            </span>
-          ),
-      )}
-    </div>
+    <>
+      <div className="backdrop" aria-hidden="true">
+        {photos.map(({ name }, i) => (
+          <div key={name} style={{ backgroundImage: `url(/backdrop/${name}.webp)`, ...delay(i) }} />
+        ))}
+      </div>
+      <svg className="places" viewBox="-44 -44 88 88" aria-hidden="true">
+        <path id="place-ring" d="M-32 0a32 32 0 0 1 64 0a32 32 0 0 1-64 0" fill="none" />
+        <circle cx="-36" r="1.5" />
+        <circle cx="36" r="1.5" />
+        {photos.map(
+          ({ name, at }, i) =>
+            at && (
+              <text key={name} data-first={i === 0 || undefined} style={delay(i)}>
+                <textPath href="#place-ring" startOffset="25%">
+                  {degrees(at[0], 'NS')}
+                </textPath>
+                <textPath href="#place-ring" startOffset="75%">
+                  {degrees(at[1], 'EW')}
+                </textPath>
+              </text>
+            ),
+        )}
+      </svg>
+    </>
   )
 }

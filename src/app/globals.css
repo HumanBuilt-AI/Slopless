@@ -92,30 +92,71 @@ body::before {
     transform: scale(1.12) translate(-1.5%, -1%);
   }
 }
-/* Each photo's coordinates arrive and leave with it. */
-.backdrop span {
-  position: absolute;
-  z-index: 1;
-  top: calc(env(safe-area-inset-top) + 9px);
-  right: calc(env(safe-area-inset-right) + var(--inset) + 4px);
-  font-size: 12px;
-  line-height: 1;
+/* Each photo's coordinates arrive and leave with it, on a slowly turning ring. */
+.places {
+  --turn: 24s;
+  position: fixed;
+  z-index: -1;
+  right: calc(env(safe-area-inset-right) + clamp(18px, 3.1vw, 64px));
+  bottom: calc(env(safe-area-inset-bottom) + clamp(18px, 3.1vw, 48px));
+  width: 88px;
+  height: 88px;
+  overflow: visible;
+  pointer-events: none;
+  fill: var(--muted);
+  animation: place-turn var(--turn) linear infinite;
+}
+.places text {
+  font-size: 13px;
+  font-weight: 560;
   font-variant-numeric: tabular-nums;
-  color: var(--muted);
+  letter-spacing: 0.09em;
+  text-anchor: middle;
   opacity: 0;
   animation: place-cycle 90s linear infinite;
 }
-/* Stay above the menu button on a phone. */
-@media (max-width: 760px) {
-  .backdrop span {
-    top: calc(env(safe-area-inset-top) + 3px);
-    font-size: 11px;
+/* In the library it sits in the space above the page title and scrolls away with it. */
+body:has(.shell) .places {
+  position: absolute;
+  top: 22px;
+  right: clamp(28px, 3.1vw, 64px);
+  bottom: auto;
+}
+body:has(.shell.focused) .places {
+  right: calc(max(0px, (100% - 1800px) / 2) + clamp(28px, 3.1vw, 64px));
+}
+@media (max-width: 850px) {
+  body:has(.shell) .places {
+    top: 80px;
+    right: 24px;
+  }
+}
+@media (max-width: 640px) {
+  .places,
+  body:has(.shell) .places {
+    width: 80px;
+    height: 80px;
+  }
+  body:has(.shell) .places {
+    top: 70px;
+    right: 18px;
+  }
+}
+/* The guide's text needs the full width of a smaller screen. */
+@media (max-width: 1240px) {
+  body:has(.sl-help) .places {
+    display: none;
+  }
+}
+@keyframes place-turn {
+  to {
+    transform: rotate(1turn);
   }
 }
 @keyframes place-cycle {
   0% {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: rotate(-24deg) scale(0.86);
     animation-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
   }
   2.222%,
@@ -127,15 +168,16 @@ body::before {
   13.333%,
   100% {
     opacity: 0;
-    transform: translateY(-8px);
+    transform: rotate(24deg) scale(0.86);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .backdrop div,
-  .backdrop span {
+  .places,
+  .places text {
     animation: none;
   }
-  .backdrop span[data-first] {
+  .places text[data-first] {
     opacity: 1;
   }
 }
@@ -436,7 +478,8 @@ nav button.account:hover {
 }
 main {
   margin-left: calc(var(--rail) + var(--inset));
-  padding: clamp(35px, 2.9vw, 58px) clamp(28px, 3.1vw, 64px) 80px;
+  /* The extra 80px on top gives the title room to breathe. */
+  padding: calc(80px + clamp(35px, 2.9vw, 58px)) clamp(28px, 3.1vw, 64px) 80px;
 }
 .heading,
 .line,
@@ -1538,7 +1581,7 @@ dialog header {
   }
   main {
     margin: 0;
-    padding: 30px 24px 65px;
+    padding: 110px 24px 65px;
   }
   .editor {
     display: block;
@@ -1571,7 +1614,7 @@ dialog header {
     padding-inline: 10px;
   }
   main {
-    padding: 24px 18px 54px;
+    padding: 104px 18px 54px;
   }
   .mobile {
     padding: 14px 18px 0;
