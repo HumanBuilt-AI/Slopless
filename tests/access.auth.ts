@@ -530,3 +530,95 @@ test('MCP agent setup and revocation', async ({ page, context }, info) => {
   await expect(dialog).toContainText('No agents connected')
   expect(connected).toBe(false)
 })
+
+test('repeat sign-ins share one row and older ones can be removed', async ({ page }, info) => {
+  await setup(page)
+  let grants = [
+    { id: 'claude-1', name: 'Claude', at: '2026-12-20T10:00:00Z' },
+    { id: 'codex-1', name: 'Codex', at: '2026-12-21T10:00:00Z' },
+    { id: 'claude-3', name: 'Claude', at: '2026-12-23T10:00:00Z' },
+    { id: 'claude-2', name: 'Claude', at: '2026-12-22T10:00:00Z' },
+  ]
+  await page.route('**/user/oauth/grants**', (route) => {
+    if (route.request().method() === 'DELETE') {
+      const id = new URL(route.request().url()).searchParams.get('client_id')
+      grants = grants.filter((g) => g.id !== id)
+      return route.fulfill({ status: 204 })
+    }
+    return route.fulfill({
+      json: grants.map(({ id, name, at }) => ({
+        client: { id, name },
+        scopes: [],
+        granted_at: at,
+      })),
+    })
+  })
+  await page.getByText('Continue with Google').click()
+  await page.getByText('Skip to library').click()
+  await page.getByRole('button', { name: 'Connect MCP' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('switch')).toHaveCount(2)
+  await dialog.getByText('3 sign-ins').click()
+  await expect(dialog.locator('.agent-list li')).toHaveCount(3)
+  await expect(dialog.locator('.agent-list li').first()).toContainText('newest')
+  await page.screenshot({ path: info.outputPath('grouped.png') })
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy()
+  await page.screenshot({ path: info.outputPath('grouped-phone.png') })
+  page.once('dialog', (d) => d.accept())
+  await dialog.getByRole('button', { name: 'Keep only the newest' }).click()
+  await expect(dialog.getByText('3 sign-ins')).toBeHidden()
+  await expect(dialog.getByRole('switch')).toHaveCount(2)
+  expect(grants.map((g) => g.id)).toEqual(['codex-1', 'claude-3'])
+})
+
+for (const replace of [false, true])
+  test(`reconnecting ${replace ? 'replaces' : 'keeps'} earlier sign-ins`, async ({
+    page,
+  }, info) => {
+    await setup(page)
+    const id = 'd476c699-792f-474a-998f-707f0130afc1'
+    const steps: string[] = []
+    await page.route('**/oauth/authorizations/' + id, (route) =>
+      route.fulfill({
+        json: {
+          authorization_id: id,
+          client: { id: 'claude-2', name: 'Claude' },
+          user,
+          scope: 'openid',
+          redirect_uri: 'https://client.invalid/',
+        },
+      }),
+    )
+    await page.route('**/oauth/authorizations/' + id + '/consent', (route) => {
+      steps.push('approve')
+      return route.fulfill({ json: { redirect_url: 'https://client.invalid/?code=test' } })
+    })
+    await page.route('**/user/oauth/grants**', (route) => {
+      if (route.request().method() === 'DELETE') {
+        steps.push('revoke ' + new URL(route.request().url()).searchParams.get('client_id'))
+        return route.fulfill({ status: 204 })
+      }
+      return route.fulfill({
+        json: [
+          { client: { id: 'claude-1', name: 'Claude' } },
+          { client: { id: 'codex-1', name: 'Codex' } },
+        ],
+      })
+    })
+    await page.route('https://client.invalid/**', (route) => {
+      steps.push('redirect')
+      return route.fulfill({ contentType: 'text/html', body: 'Connected' })
+    })
+    await page.goto('/?authorization_id=' + id)
+    await page.getByText('Continue with Google').click()
+    const option = page.getByRole('checkbox', { name: /Replace my earlier Claude sign-in/ })
+    await expect(option).not.toBeChecked()
+    if (replace) await option.check()
+    await page.screenshot({ path: info.outputPath('consent.png') })
+    await page.getByRole('button', { name: 'Allow access' }).click()
+    await expect(page.getByText('Connected', { exact: true })).toBeVisible()
+    expect(steps).toEqual(
+      replace ? ['approve', 'revoke claude-1', 'redirect'] : ['approve', 'redirect'],
+    )
+  })

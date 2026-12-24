@@ -1989,10 +1989,13 @@ dialog:has(.brief-builder) {
   border-radius: 14px;
 }
 .agent-list > div {
+  padding: 10px 15px;
+}
+.agent-row,
+.agent-list li {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 15px;
 }
 .agent-list > div + div {
   border-top: 1px solid var(--line);
@@ -2001,11 +2004,11 @@ dialog:has(.brief-builder) {
   margin-right: auto;
   font-size: 16px;
 }
-.agent-list span {
+.agent-row span {
   color: #94efbf;
   font-size: 13px;
 }
-.agent-list button {
+.agent-row button {
   display: flex;
   align-items: center;
   position: relative;
@@ -2013,14 +2016,14 @@ dialog:has(.brief-builder) {
   height: 40px;
   flex: none;
 }
-.agent-list button::before {
+.agent-row button::before {
   content: '';
   background: #20b777;
   width: 44px;
   height: 26px;
   border-radius: 20px;
 }
-.agent-list button::after {
+.agent-row button::after {
   content: '';
   position: absolute;
   right: 3px;
@@ -2029,6 +2032,25 @@ dialog:has(.brief-builder) {
   border-radius: 50%;
   background: white;
   box-shadow: 0 1px 4px #1235;
+}
+.agent-list details {
+  font-size: 13px;
+}
+.agent-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.agent-list li {
+  justify-content: space-between;
+}
+.agent-list li button {
+  min-height: 40px;
+  text-decoration: underline;
+}
+.opt small {
+  display: block;
+  margin-top: 4px;
 }
 .agents ol {
   list-style: decimal;
