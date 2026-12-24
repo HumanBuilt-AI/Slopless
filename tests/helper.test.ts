@@ -58,7 +58,7 @@ test('requests are bounded and end with a question', () => {
   assert.ok(helperRequest.safeParse({ ...ask('Hi'), view: 'all' }).success)
   assert.ok(!helperRequest.safeParse(ask('x'.repeat(1001))).success)
   assert.ok(
-    !helperRequest.safeParse({ messages: [{ role: 'owl', text: 'Hi' }], answered: 1 }).success,
+    !helperRequest.safeParse({ messages: [{ role: 'helper', text: 'Hi' }], answered: 1 }).success,
   )
   assert.ok(
     !helperRequest.safeParse({ messages: [{ role: 'system', text: 'Hi' }], answered: 0 }).success,

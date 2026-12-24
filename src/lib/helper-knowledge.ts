@@ -1,4 +1,4 @@
-// What the owl knows. Each topic answers on its own, so it can be shown word for word when
+// What the helper knows. Each topic answers on its own, so it can be shown word for word when
 // no AI model is configured, and the whole set is given to the model when one is.
 // Update the matching topic whenever a feature, label or setup step changes.
 export type Topic = { id: string; title: string; also: string; text: string }

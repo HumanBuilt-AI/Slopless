@@ -21,11 +21,11 @@ export type Mood = 'Idle' | 'Greet' | 'Talk' | 'Think' | 'Celebrate'
 const once: Mood[] = ['Greet', 'Celebrate']
 
 /**
- * Draws the owl on a transparent canvas. Rejects when the device can't render it smoothly.
- * A peek shows only the head and chest, framed like public/owl/head.webp.
+ * Draws the paintbrush on a transparent canvas. Rejects when the device can't render it smoothly.
+ * A peek shows only the head, framed like public/paintbrush/head.webp.
  */
-export async function createOwl(canvas: HTMLCanvasElement, peek = false) {
-  const facing = peek ? -0.14 : -0.24
+export async function createCharacter(canvas: HTMLCanvasElement, peek = false) {
+  const facing = peek ? -0.1 : -0.2
   const renderer = new WebGLRenderer({
     canvas,
     alpha: true,
@@ -53,10 +53,11 @@ export async function createOwl(canvas: HTMLCanvasElement, peek = false) {
   const rim = new DirectionalLight('#b9c4ff', 1.8)
   rim.position.set(6, 9, -9)
   scene.add(sun, rim)
-  // Leaves room above the ears for the celebration hop.
-  const camera = new PerspectiveCamera(peek ? 19.3 : 22, 1, 1, 100)
-  camera.position.set(0, peek ? 8.75 : 8, 37)
-  camera.lookAt(peek ? 0 : 0.2, peek ? 8.75 : 6.35, 0)
+  // Leaves room above the bristles for the celebration hop.
+  const [x, y, angle] = peek ? [-0.45, 8.76, 11.6] : [-0.55, 6.38, 21.6]
+  const camera = new PerspectiveCamera(angle, 1, 1, 100)
+  camera.position.set(x, y + (peek ? 0 : 1), 37)
+  camera.lookAt(x, y, 0)
 
   let stopped = false
   let request = 0
@@ -78,19 +79,21 @@ export async function createOwl(canvas: HTMLCanvasElement, peek = false) {
 
   let model
   try {
-    model = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('/owl/owl.glb')
+    model = await new GLTFLoader()
+      .setMeshoptDecoder(MeshoptDecoder)
+      .loadAsync('/paintbrush/paintbrush.glb')
   } catch (e) {
     dispose()
     throw e
   }
-  const owl = model.scene
-  owl.rotation.y = facing
-  if (peek)
-    for (const part of ['Legs', 'Tail', 'ThumbWing', 'PhoneWing'])
-      owl.getObjectByName(part)!.visible = false
-  scene.add(owl)
+  const figure = model.scene
+  figure.rotation.y = facing
+  // Bending joints can carry a limb outside the box it was measured in.
+  figure.traverse((object) => (object.frustumCulled = false))
+  if (peek) figure.getObjectByName('Limbs')!.visible = false
+  scene.add(figure)
 
-  const mixer = new AnimationMixer(owl)
+  const mixer = new AnimationMixer(figure)
   const actions = new Map<Mood, AnimationAction>()
   for (const clip of model.animations) {
     const name = clip.name as Mood
@@ -134,11 +137,11 @@ export async function createOwl(canvas: HTMLCanvasElement, peek = false) {
     const seconds = Math.min((now - last) / 1000, 0.1)
     last = now
     mixer.update(seconds)
-    owl.rotation.y += (facing + look - owl.rotation.y) * Math.min(1, seconds * 4)
+    figure.rotation.y += (facing + look - figure.rotation.y) * Math.min(1, seconds * 4)
     draw()
   }
   return {
-    /** Greet and Celebrate play once, then the owl settles into its last lasting mood. */
+    /** Greet and Celebrate play once, then the figure settles into its last lasting mood. */
     play(mood: Mood) {
       if (!once.includes(mood)) resting = mood
       if (once.includes(current) && !once.includes(mood) && mood === 'Idle') return
@@ -159,4 +162,4 @@ export async function createOwl(canvas: HTMLCanvasElement, peek = false) {
     dispose,
   }
 }
-export type Owl = Awaited<ReturnType<typeof createOwl>>
+export type Character = Awaited<ReturnType<typeof createCharacter>>

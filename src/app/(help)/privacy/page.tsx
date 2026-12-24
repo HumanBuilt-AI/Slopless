@@ -58,11 +58,11 @@ export default function Privacy() {
         Slopless server.
       </p>
       <p>
-        <strong>The owl helper.</strong> When you ask the owl a question in a signed-in account, the
-        recent messages in that chat and the name of the section you have open go to OpenAI to write
-        the answer. Slopless requests that the response not be stored by the API. The helper cannot
-        read your library, and Slopless does not save the chat. It clears when you reload the page.
-        Avoid including confidential information in questions.
+        <strong>The paintbrush helper.</strong> When you ask the paintbrush a question in a
+        signed-in account, the recent messages in that chat and the name of the section you have
+        open go to OpenAI to write the answer. Slopless requests that the response not be stored by
+        the API. The helper cannot read your library, and Slopless does not save the chat. It clears
+        when you reload the page. Avoid including confidential information in questions.
       </p>
       <p>
         <strong>Discover.</strong> External image searches send the submitted query and any site

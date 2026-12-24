@@ -1,4 +1,4 @@
-"""Signed distance fields, meshes and stitching used to sculpt the owl."""
+"""Signed distance fields, meshes and stitching used to sculpt the characters."""
 import numpy as np
 from skimage.measure import marching_cubes
 
@@ -8,6 +8,14 @@ rng = np.random.default_rng(7)
 def unit(v):
     v = np.asarray(v, float)
     return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
+
+
+def hexed(s):
+    return np.array([int(s[i:i + 2], 16) for i in (0, 2, 4)]) / 255
+
+
+def mix(a, b, t):
+    return a + (b - a) * np.asarray(t)[..., None]
 
 
 def ramp(lo, hi, x):
@@ -72,6 +80,7 @@ class Mesh:
                 np.add.at(n, self.f[:, i], face)
             n = unit(n)
         self.n, self.uv = n, uv
+        self.w = None  # how much each joint moves each point, when the character bends
 
 
 def merge(meshes):
@@ -80,8 +89,11 @@ def merge(meshes):
         faces.append(m.f + offset)
         offset += len(m.v)
     uv = np.concatenate([m.uv for m in meshes]) if all(m.uv is not None for m in meshes) else None
-    return Mesh(np.concatenate([m.v for m in meshes]), np.concatenate(faces),
-                np.concatenate([m.c for m in meshes]), np.concatenate([m.n for m in meshes]), uv)
+    out = Mesh(np.concatenate([m.v for m in meshes]), np.concatenate(faces),
+               np.concatenate([m.c for m in meshes]), np.concatenate([m.n for m in meshes]), uv)
+    if all(m.w is not None for m in meshes):
+        out.w = np.concatenate([m.w for m in meshes])
+    return out
 
 
 def sculpt(field, lo, hi, step, color):
@@ -92,7 +104,9 @@ def sculpt(field, lo, hi, step, color):
     n = gradient(field, v)
     t = v[f]
     facing = np.einsum('ij,ij->i', np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), n[f].mean(1))
-    f[facing < 0] = f[facing < 0][:, ::-1]
+    # Slivers can point either way, so turn the whole surface or none of it.
+    if facing.sum() < 0:
+        f = f[:, ::-1]
     return Mesh(v, f, color(v, n) if callable(color) else color, n)
 
 
@@ -105,7 +119,9 @@ def box_uv(m, tile=3.2):
     index, side = used % len(m.v), used // len(m.v)
     v = m.v[index]
     uv = np.where((side == 0)[:, None], v[:, [1, 2]], np.where((side == 1)[:, None], v[:, [0, 2]], v[:, [0, 1]]))
-    return Mesh(v, f.reshape(-1, 3), m.c[index], m.n[index], uv / tile + side[:, None] * 0.37)
+    out = Mesh(v, f.reshape(-1, 3), m.c[index], m.n[index], uv / tile + side[:, None] * 0.37)
+    out.w = None if m.w is None else m.w[index]
+    return out
 
 
 def ball(c, r, color, nu=20, nv=12, frame=np.eye(3), shape=None):
@@ -119,6 +135,17 @@ def ball(c, r, color, nu=20, nv=12, frame=np.eye(3), shape=None):
     if np.linalg.det(frame) < 0:
         f = f[:, ::-1]
     return Mesh(p * np.array(r) @ np.array(frame) + np.array(c), f, color)
+
+
+def smooth(points, count=40):
+    """Catmull-Rom curve through the points."""
+    p = np.array(points, float)
+    p = np.r_[[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]]
+    t = np.linspace(0, len(p) - 3 - 1e-6, count)
+    i = t.astype(int)
+    u = (t - i)[:, None]
+    a, b, c, d = p[i], p[i + 1], p[i + 2], p[i + 3]
+    return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u ** 3)
 
 
 def tube(path, radius, color, sides=8, closed=False):
