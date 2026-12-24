@@ -466,14 +466,15 @@ test('Claude Desktop setup copies the hosted URL and offers a chat test without 
   await button('Claude Code').click()
   await expect(button('Copy command')).toBeVisible()
   await button('Connect MCP').click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Claude Code' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Claude Code', exact: true }).click()
   await page.getByText('Using Claude Desktop?').click()
   await expect(
     page.getByRole('dialog').getByRole('link', { name: /Claude Connectors/ }),
   ).toHaveAttribute('href', 'https://claude.ai/customize/connectors')
 })
 
-test('MCP agent setup and revocation', async ({ page }, info) => {
+test('MCP agent setup and revocation', async ({ page, context }, info) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await setup(page)
   let connected = true
   await page.route('**/user/oauth/grants**', (route) => {
@@ -490,7 +491,12 @@ test('MCP agent setup and revocation', async ({ page }, info) => {
   const dialog = page.getByRole('dialog')
   const toggle = dialog.getByRole('switch', { name: 'Disconnect Codex' })
   await expect(toggle).toBeChecked()
-  await expect(dialog).toContainText('codex mcp login slopless_cloud')
+  // The steps stay stacked for someone who already has an agent connected.
+  const stack = dialog.getByRole('button', { name: '3 agents' })
+  await expect(stack).toHaveAttribute('aria-expanded', 'false')
+  await expect(dialog.getByRole('button', { name: 'Copy command' })).toHaveCount(0)
+  await stack.click()
+  await expect(dialog.getByText('codex mcp login slopless_cloud')).toBeVisible()
   await page.screenshot({ path: info.outputPath('desktop.png') })
   await page.setViewportSize({ width: 375, height: 812 })
   for (const [name, command] of [
@@ -498,14 +504,10 @@ test('MCP agent setup and revocation', async ({ page }, info) => {
     ['Antigravity', 'agy mcp add --type http'],
   ]) {
     await dialog.getByRole('button', { name, exact: true }).click()
-    await expect(dialog).toContainText(command)
-    // White marks invert only where the moving light pill passes underneath.
-    const active = dialog.locator('.agent-options [aria-pressed="true"]')
-    await expect(active).toHaveAttribute('data-lit', '')
-    await expect(active).toHaveCSS('mix-blend-mode', 'difference')
-    const logos = dialog.locator('.agent-options svg')
-    await expect(logos).toHaveCount(3)
-    for (const logo of await logos.all()) await expect(logo).toHaveCSS('fill', 'rgb(255, 255, 255)')
+    await expect(dialog.getByText(command)).toBeVisible()
+    // The page you leave stays on screen while it slides away, so look in the current one.
+    await dialog.locator('.source-page:not([data-side])').getByText('Copy command').click()
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(command)
     expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy()
   }
   await expect(dialog.getByRole('button', { name: 'Antigravity', exact: true })).toHaveAttribute(
@@ -513,6 +515,13 @@ test('MCP agent setup and revocation', async ({ page }, info) => {
     'true',
   )
   await page.screenshot({ path: info.outputPath('phone.png') })
+  await dialog.getByRole('button', { name: 'Antigravity', exact: true }).press('ArrowRight')
+  await expect(dialog.getByRole('button', { name: 'Codex', exact: true })).toBeFocused()
+  await expect(dialog.getByText('codex mcp login slopless_cloud')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Previous' }).click()
+  await expect(dialog.getByText('agy mcp add --type http')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Collapse agents' }).click()
+  await expect(dialog.getByText('agy mcp add --type http')).toBeHidden()
   page.once('dialog', (d) => d.dismiss())
   await toggle.click()
   await expect(toggle).toBeChecked()

@@ -2059,30 +2059,6 @@ dialog:has(.brief-builder) {
   display: block;
   margin-top: 4px;
 }
-.agent-options {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  padding: 4px;
-  margin-bottom: 16px;
-}
-.agent-options button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  color: white;
-  transition: none;
-  min-height: 40px;
-  font-weight: 600;
-  font-size: clamp(12px, 3.3vw, 14px);
-}
-@media (max-width: 470px) {
-  .agent-options button {
-    flex-direction: column;
-    gap: 3px;
-    padding-block: 7px;
-  }
-}
 .agents ol {
   list-style: decimal;
   padding-left: 20px;

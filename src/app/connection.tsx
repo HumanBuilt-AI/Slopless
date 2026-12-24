@@ -1,4 +1,4 @@
-import { PillNav } from './PillNav'
+import { SourceStack } from './SourceStack'
 import { KeyReveal } from './KeyReveal'
 import { AgentMark } from './agent-mark'
 import { earlierGrants, groupGrants } from './agent-grants'
@@ -217,6 +217,7 @@ function AgentSetup({
   const [grants, list] = useState<OAuthGrant[]>()
   const [problem, setProblem] = useState('')
   const [agent, select] = useState(0)
+  const [open, setOpen] = useState<boolean>()
   const { pending, error, run } = useAction()
   const agents = [
     {
@@ -247,9 +248,14 @@ function AgentSetup({
         if (request === version) {
           list(data)
           setProblem('')
+          // The first check opens the steps for someone with no agent connected yet.
+          setOpen((previous) => previous ?? !data.length)
         }
       } catch (e) {
-        if (request === version) setProblem(message(e))
+        if (request === version) {
+          setProblem(message(e))
+          setOpen((previous) => previous ?? true)
+        }
       }
     }
     if (!pending) {
@@ -357,25 +363,30 @@ function AgentSetup({
       </section>
       <section>
         <h3>Set up an agent</h3>
-        <PillNav className="agent-options" label="Installation instructions" active={agent}>
-          {agents.map(({ name }, index) => (
-            <button key={name} aria-pressed={agent === index} onClick={() => select(index)}>
-              <AgentMark name={name} />
-              {name}
-            </button>
-          ))}
-        </PillNav>
-        <ol key={current.name}>
-          <li>
-            Run in Terminal with the {current.name} CLI installed.
-            <div className="agent-command">
-              <code>{current.command}</code>
-              <CopyButton value={current.command} label="Copy command" />
-            </div>
-          </li>
-          <li>{current.auth}</li>
-        </ol>
-        {current.name === 'Claude Code' && (
+        <SourceStack
+          label="agents"
+          active={agent}
+          onSelect={select}
+          open={Boolean(open)}
+          onOpenChange={setOpen}
+          sources={agents.map(({ name, command, auth }) => ({
+            name,
+            icon: <AgentMark name={name} />,
+            content: (
+              <ol>
+                <li>
+                  Run in Terminal with the {name} CLI installed.
+                  <div className="agent-command">
+                    <code>{command}</code>
+                    <CopyButton value={command} label="Copy command" />
+                  </div>
+                </li>
+                <li>{auth}</li>
+              </ol>
+            ),
+          }))}
+        />
+        {open && current.name === 'Claude Code' && (
           <details>
             <summary>Using Claude Desktop?</summary>
             <ClaudeDesktop endpoint={endpoint} />
