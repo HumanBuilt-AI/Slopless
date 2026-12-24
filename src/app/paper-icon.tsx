@@ -21,8 +21,8 @@ export function PaperIcon({ name }: { name: PaperIconName }) {
     <img
       className="paper-icon"
       src={`/paper/${name}.webp`}
-      width={32}
-      height={32}
+      width={30}
+      height={30}
       alt=""
       draggable={false}
     />
