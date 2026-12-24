@@ -1156,3 +1156,68 @@ test('the sidebar project list collapses, stays collapsed and opens for a new pr
   await page.getByRole('button', { name: 'Create project', exact: true }).click()
   await expect(nav.getByRole('button', { name: /Winter launch/ })).toBeVisible()
 })
+
+test('the sidebar sits against the left edge and resizes within its limits', async ({ page }) => {
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+  const sidebar = page.locator('#library-sidebar')
+  const handle = page.getByRole('separator', { name: 'Resize sidebar' })
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const width = () => sidebar.evaluate((el) => el.getBoundingClientRect().width)
+  const drag = async (by: number) => {
+    const x = (await width()) + 1
+    await page.mouse.move(x, 400)
+    await page.mouse.down()
+    await page.mouse.move(x + by / 2, 420)
+    await page.mouse.move(x + by, 420)
+    await page.mouse.up()
+  }
+  await expect(sidebar).toBeVisible()
+  const initial = await width()
+  expect(await sidebar.boundingBox()).toMatchObject({ x: 0, y: 0, height: 900 })
+  await drag(60)
+  expect(await width()).toBeCloseTo(initial + 60, 0)
+  await expect(handle).toHaveAttribute('aria-valuenow', String(Math.round(await width())))
+  expect(await page.locator('main').evaluate((el) => el.getBoundingClientRect().left)).toBe(
+    await width(),
+  )
+  await drag(900)
+  expect(await width()).toBe(420)
+  await page.reload()
+  await expect(sidebar).toHaveCSS('width', '420px')
+
+  // A saved width gives way in a smaller window and comes back in a larger one.
+  await page.setViewportSize({ width: 860, height: 900 })
+  expect(await width()).toBeCloseTo(860 * 0.33, 0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(860)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(handle).toBeHidden()
+  await page.setViewportSize({ width: 1440, height: 900 })
+  expect(await width()).toBe(420)
+
+  await button('Hide sidebar').click()
+  await expect(handle).toBeHidden()
+  await button('Show sidebar').click()
+  expect(await width()).toBe(420)
+
+  await drag(-900)
+  expect(await width()).toBe(220)
+  const tag = await page.locator('.rail-top .beta-tag').boundingBox()
+  const hide = await button('Hide sidebar').boundingBox()
+  expect(tag!.x + tag!.width).toBeLessThanOrEqual(hide!.x)
+  expect(await sidebar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
+
+  await handle.focus()
+  await page.keyboard.press('ArrowRight')
+  expect(await width()).toBe(236)
+  await page.keyboard.press('End')
+  expect(await width()).toBe(420)
+  await handle.dblclick()
+  expect(await width()).toBe(initial)
+  await page.reload()
+  await expect(sidebar).toBeVisible()
+  expect(await width()).toBe(initial)
+})

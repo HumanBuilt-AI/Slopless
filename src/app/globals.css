@@ -19,8 +19,6 @@
   --display: 'Funnel Display Variable', sans-serif;
   --wordmark: 'Gabarito Variable', sans-serif;
   --mono: 'IBM Plex Mono', monospace;
-  --rail: clamp(235px, 18.5vw, 282px);
-  --inset: clamp(12px, 1.25vw, 24px);
   --gap: clamp(16px, 1.55vw, 28px);
 }
 * {
@@ -189,9 +187,13 @@ option {
     inset 0 1px 0 rgb(255 255 255 / 62%), inset 1px 0 1px rgb(211 229 255 / 36%),
     inset -1px -1px 1px rgb(212 234 255 / 32%), inset 0 0 10px rgb(201 221 255 / 14%);
 }
+/* --rail-width is the size someone dragged to. sidebar-resize.tsx shares these limits. */
+.shell {
+  --rail: clamp(220px, var(--rail-width, clamp(235px, 18.5vw, 282px)), min(420px, 33vw));
+}
 aside {
   position: fixed;
-  inset: var(--inset) auto var(--inset) var(--inset);
+  inset: 0 auto 0 0;
   width: var(--rail);
   padding: 29px 14px 14px;
   display: flex;
@@ -202,10 +204,33 @@ aside {
   /* No SVG refraction here: Chrome can paint its displacement map as a solid purple
      block after the sidebar is hidden and shown, and a bend is invisible over blurred photos. */
   backdrop-filter: blur(4px) saturate(130%);
-  border-radius: 22px;
-  box-shadow:
-    var(--glass-edge),
-    0 12px 40px rgb(0 0 0 / 22%);
+  border-right: 1px solid rgb(212 234 255 / 22%);
+}
+.sidebar-resize {
+  position: fixed;
+  inset: 0 auto 0 calc(var(--rail) - 4px);
+  width: 11px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.sidebar-resize::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 2px;
+  width: 3px;
+  background: #fff;
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.sidebar-resize:hover::after {
+  opacity: 0.45;
+}
+.sidebar-resize:is(:active, :focus-visible)::after {
+  opacity: 0.85;
+}
+.sidebar-resize:focus-visible {
+  outline-offset: -3px;
 }
 .brand {
   display: flex;
@@ -252,7 +277,7 @@ aside {
   padding-inline: 0.6em;
   font-size: clamp(9px, 0.42em, 10px);
 }
-.focused aside {
+.focused :is(aside, .sidebar-resize) {
   display: none;
 }
 .focused main {
@@ -436,7 +461,7 @@ nav button.account:hover {
   display: none;
 }
 main {
-  margin-left: calc(var(--rail) + var(--inset));
+  margin-left: var(--rail);
   padding: clamp(35px, 2.9vw, 58px) clamp(28px, 3.1vw, 64px) 80px;
 }
 .heading,
@@ -1517,6 +1542,7 @@ dialog header {
 }
 @media (max-width: 850px) {
   .icon.show-sidebar,
+  .sidebar-resize,
   aside {
     display: none;
   }
