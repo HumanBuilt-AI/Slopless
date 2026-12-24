@@ -1,4 +1,4 @@
-import { PillNav } from './PillNav'
+import { GooeyNav } from './GooeyNav'
 import { track, useSearchTracking } from './analytics'
 import { preferences } from '@/lib/preferences'
 import { useEffect, useRef, useState } from 'react'
@@ -22,7 +22,7 @@ type Add = (file?: File, source?: string, title?: string) => void
 
 function SourceBar({ source, select }: { source: Source; select: (name: Source) => void }) {
   return (
-    <PillNav className="sources" label="Discover sources" active={source}>
+    <GooeyNav className="sources" label="Discover sources" active={source}>
       {sources.map((name) => (
         <button
           key={name}
@@ -40,7 +40,7 @@ function SourceBar({ source, select }: { source: Source; select: (name: Source) 
           )}
         </button>
       ))}
-    </PillNav>
+    </GooeyNav>
   )
 }
 

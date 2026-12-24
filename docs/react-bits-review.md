@@ -9,9 +9,9 @@ The reference images already carry most of the visual weight. Their colors and f
 | In Slopless | React Bits reference | Adaptation |
 | --- | --- | --- |
 | Primary actions such as Add reference and Save direction | [Specular Button](https://reactbits.dev/components/specular-button) | A two-pixel highlight follows the mouse on the rim of the frosted button. The label and button position stay fixed. The highlight fades during a press and is absent from destructive, disabled and touch controls. |
-| Grid and list switch | [Rubber Segment](https://reactbits.dev/micro/rubber-segment) | One indicator travels to the newly selected icon in 200 ms. Selection changes immediately. The short glide preserves the connection between the two views without adding a bounce to the gallery reflow. |
+| Grid and list switch, Discover sources and Settings tabs | [Gooey Nav](https://www.reactbits.dev/components/gooey-nav) | The selected pill breaks into drops that pour into the new choice. Selection changes immediately. Labels invert as drops pass behind them. The resting pill keeps its shape and color. |
 
-Both behaviors use local CSS and the existing React buttons. No third-party code, animation package or continuous JavaScript loop was added. With reduced motion, the backdrop stays still, the rim stays static and the layout switch changes immediately. With reduced transparency, solid surfaces replace the glass primary fill.
+Both behaviors use the existing React buttons and add no animation package. The drops are adapted from React Bits and drawn on a small WebGL canvas that runs only while the pill is moving. Without WebGL, the pill glides instead. With reduced motion, the backdrop stays still, the rim stays static and the pills change immediately. With reduced transparency, solid surfaces replace the glass primary fill.
 
 ## Other candidates
 

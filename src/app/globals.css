@@ -587,33 +587,13 @@ textarea::placeholder {
   width: 100%;
 }
 .toggle {
-  position: relative;
   backdrop-filter: none;
   box-shadow: var(--edge);
-  padding: 4px;
   gap: 1px;
 }
-.layout-lens {
-  pointer-events: none;
-  position: absolute;
-  inset: 4px auto 4px 4px;
-  width: calc((100% - 9px) / 2);
-  background: var(--selected);
-  border-radius: 9px;
-  transition: transform 200ms cubic-bezier(0.2, 0.75, 0.25, 1);
-}
-.toggle:has(:last-child.icon[aria-pressed='true']) .layout-lens {
-  transform: translateX(calc(100% + 1px));
-}
 .toggle .icon {
-  position: relative;
   height: 34px;
   width: 43px;
-  border-radius: 9px;
-}
-.toggle .icon[aria-pressed='true'] {
-  background: transparent;
-  color: var(--on-accent);
 }
 @media (forced-colors: active) {
   .toggle .icon[aria-pressed='true'] {
@@ -625,11 +605,7 @@ textarea::placeholder {
     backdrop-filter: none;
     box-shadow: none;
   }
-  .layout-lens {
-    background: #f7f8ff;
-  }
-  #library-sidebar,
-  .toggle {
+  #library-sidebar {
     background: #333437;
   }
 }
