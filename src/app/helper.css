@@ -1,4 +1,6 @@
-.helper {
+/* Not named .helper: that is the class of the small notes across the site, which would be pinned
+   to the corner too. */
+.helper-corner {
   --figure: 250px;
   --peek: 82px;
   position: fixed;
@@ -8,10 +10,12 @@
   display: grid;
   justify-items: end;
   gap: 6px;
+  color: var(--muted);
+  font-size: 13px;
   /* Only the paintbrush and the open chat take clicks, not the space around them. */
   pointer-events: none;
 }
-.helper > * {
+.helper-corner > * {
   pointer-events: auto;
 }
 .helper-launcher {
@@ -151,7 +155,7 @@
 .helper-chat [role='alert'] {
   color: #7d1529;
 }
-.helper:has(.tucked) .helper-chat {
+.helper-corner:has(.tucked) .helper-chat {
   max-height: min(560px, calc(100dvh - var(--peek) - 82px));
 }
 .helper-chat header {
@@ -325,14 +329,14 @@
   padding-bottom: 160px;
 }
 @media (max-width: 640px) {
-  .helper {
+  .helper-corner {
     --figure: 183px;
     --peek: 72px;
     right: 12px;
   }
 }
 @media (max-height: 560px) {
-  .helper {
+  .helper-corner {
     --figure: 135px;
     --peek: 67px;
   }
