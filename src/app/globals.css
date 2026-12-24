@@ -7,7 +7,7 @@
   --line: rgb(255 255 255 / 17%);
   --pearl: rgb(17 18 21 / 46%);
   /* One vivid colour, for the main action only. Selected controls use --selected. */
-  --accent: #f5f503;
+  --accent: #ff7f7a;
   --on-accent: #0b0b0c;
   --selected: #f2f1ec;
   --control: 12px;
@@ -489,10 +489,10 @@ footer,
   }
 }
 .btn.primary:not(.danger-bg):hover:not(:disabled) {
-  background-color: #ffff5c;
+  background-color: #ff9a95;
 }
 .btn.primary:not(.danger-bg):active:not(:disabled) {
-  background-color: #dede00;
+  background-color: #ec655f;
 }
 .btn.primary:not(.danger-bg):disabled {
   background: var(--tint);
