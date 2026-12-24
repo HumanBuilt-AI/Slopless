@@ -270,6 +270,11 @@ nav button:not(.icon) {
   font-weight: 480;
   letter-spacing: -0.012em;
 }
+.paper-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
 nav button > span:not(.avatar) {
   margin-left: auto;
   font-size: 13px;

@@ -3,13 +3,6 @@ import { track, useSearchTracking } from './analytics'
 import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
-  Heart,
-  LibraryBig,
-  BookOpenText,
-  Clapperboard,
-  Compass,
-  Layers,
-  CirclePlay,
   Play,
   Star,
   Plus,
@@ -19,7 +12,6 @@ import {
   LayoutGrid,
   Rows3,
   FileText,
-  Unplug,
   Menu,
   X,
   Check,
@@ -30,7 +22,6 @@ import {
   LoaderCircle,
   Settings2,
   PanelLeft,
-  BookOpen,
   Images,
   Monitor,
   SearchX,
@@ -41,6 +32,7 @@ import { PointOfView } from './point-of-view'
 import { FlipCard } from './FlipCard'
 import { ReferenceBack } from './reference-back'
 import { ProjectFolders } from './project-folders'
+import { PaperIcon } from './paper-icon'
 import { SidebarProjects, useProjectsOpen } from './sidebar-projects'
 import { SidebarResize, useSidebarWidth } from './sidebar-resize'
 import { GooeyNav } from './GooeyNav'
@@ -464,37 +456,37 @@ function Workspace({ user }: { user: string }) {
   const navigation = (
     <nav aria-label="Library">
       <button aria-current={view === 'all' ? 'page' : undefined} onClick={() => go('all')}>
-        <LibraryBig />
+        <PaperIcon name="library" />
         All references<span>{references.length}</span>
       </button>
       <button aria-current={view === 'starred' ? 'page' : undefined} onClick={() => go('starred')}>
-        <Star />
+        <PaperIcon name="star" />
         Starred<span>{references.filter((x) => x.starred).length}</span>
       </button>
       <button
         aria-current={view === 'discover' ? 'page' : undefined}
         onClick={() => go('discover')}
       >
-        <Compass />
+        <PaperIcon name="compass" />
         Discover
       </button>
       <button onClick={() => open('gut')}>
-        <Heart />
+        <PaperIcon name="heart" />
         Gut Check
       </button>
       <button onClick={() => go('pov')}>
-        <Clapperboard />
+        <PaperIcon name="clapper" />
         Point of View
       </button>
       <button
         aria-current={view === 'directions' ? 'page' : undefined}
         onClick={() => go('directions')}
       >
-        <Layers />
+        <PaperIcon name="layers" />
         Directions<span>{lib.settings.directions.length}</span>
       </button>
       <button aria-current={view === 'rules' ? 'page' : undefined} onClick={() => go('rules')}>
-        <BookOpen />
+        <PaperIcon name="rules" />
         Design rules
       </button>
       <SidebarProjects
@@ -515,7 +507,7 @@ function Workspace({ user }: { user: string }) {
                 {
                   id: '',
                   label: 'Create a project',
-                  icon: <FolderPlus />,
+                  icon: <PaperIcon name="folder" />,
                   select: () => open('project'),
                 },
               ]
@@ -526,7 +518,7 @@ function Workspace({ user }: { user: string }) {
         aria-current={view === 'guide' ? 'page' : undefined}
         onClick={() => go('guide')}
       >
-        <BookOpenText />
+        <PaperIcon name="guide" />
         Get started
       </button>
       {playing && <SidebarReplay replay={replay} />}
@@ -535,11 +527,11 @@ function Workspace({ user }: { user: string }) {
       )}
       <div className="lower">
         <button onClick={() => begin(true)}>
-          <CirclePlay />
+          <PaperIcon name="play" />
           Quick start
         </button>
         <button onClick={() => open('connect')}>
-          <Unplug />
+          <PaperIcon name="plug" />
           Connect MCP{lib.keyActive && <i className="active-key" />}
         </button>
       </div>
