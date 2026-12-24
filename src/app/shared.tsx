@@ -4,7 +4,7 @@ export { BrandMark } from './brand-mark'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, LoaderCircle, X, ImageOff } from 'lucide-react'
 import type { Reference } from '@/lib/model'
-import { request, message } from './client'
+import { request, referenceClip, message } from './client'
 
 function lightEdge(event: React.PointerEvent<HTMLButtonElement>) {
   if (event.pointerType !== 'mouse') return
@@ -131,6 +131,38 @@ export function Artwork({ item, onReady }: { item: Reference; onReady?: () => vo
     <img alt={item.title} src={direct || src} onLoad={onReady} onError={() => fail(true)} />
   ) : (
     <LoaderCircle className="spin" />
+  )
+}
+export function ClipPlayer({ item }: { item: Reference }) {
+  const [src, set] = useState('')
+  useEffect(() => {
+    let active = true,
+      url = ''
+    referenceClip(item)
+      .then((blob) => {
+        if (active) set((url = URL.createObjectURL(blob)))
+      })
+      // The still stays in place when the moving original cannot load.
+      .catch(() => {})
+    return () => {
+      active = false
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [item.id])
+  if (!src) return <Artwork item={item} />
+  return item.clip === 'gif' ? (
+    <img alt={item.title} src={src} onError={() => set('')} />
+  ) : (
+    <video
+      aria-label={item.title}
+      src={src}
+      controls
+      autoPlay={!matchMedia('(prefers-reduced-motion: reduce)').matches}
+      loop
+      muted
+      playsInline
+      onError={() => set('')}
+    />
   )
 }
 export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {

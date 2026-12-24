@@ -784,6 +784,30 @@ textarea::placeholder {
   height: 100%;
   object-fit: contain;
 }
+.clip-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 7px;
+  border-radius: 99px;
+  background: rgb(9 10 13 / 72%);
+  color: white;
+  font-size: 12px;
+  line-height: 18px;
+}
+.clip-tag svg {
+  width: 10px;
+  height: 10px;
+}
+.list .clip-tag {
+  left: 5px;
+  bottom: 5px;
+  padding: 4px;
+  font-size: 0;
+}
 .ref .thumb {
   transition: transform 0.25s ease;
 }
@@ -1263,8 +1287,8 @@ footer {
   cursor: zoom-in;
   overflow: auto;
 }
-.fullimage img,
-.drop img {
+.fullimage :is(img, video),
+.drop :is(img, video) {
   max-width: 100%;
   max-height: 55dvh;
   object-fit: contain;
@@ -1310,12 +1334,15 @@ footer {
   padding: 20px;
   cursor: pointer;
 }
-.drop:has(img) {
+.fullimage.film {
+  cursor: default;
+}
+.drop:has(img, video) {
   border-color: transparent;
   padding: 0;
 }
-.drop img,
-.fullimage:not(.zoom) img {
+.drop :is(img, video),
+.fullimage:not(.zoom) :is(img, video) {
   border-radius: 10px;
 }
 .drop svg.lucide {
@@ -1602,8 +1629,8 @@ dialog header {
     padding: 16px;
   }
   .fullimage,
-  .fullimage:not(.zoom) img,
-  .drop img {
+  .fullimage:not(.zoom) :is(img, video),
+  .drop :is(img, video) {
     max-height: 35dvh;
   }
 }

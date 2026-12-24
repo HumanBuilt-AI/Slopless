@@ -622,3 +622,75 @@ for (const replace of [false, true])
       replace ? ['approve', 'revoke claude-1', 'redirect'] : ['approve', 'redirect'],
     )
   })
+
+test('a hosted video goes to private storage before its still is saved, and a failed save removes it', async ({
+  page,
+}) => {
+  const steps: string[] = []
+  let fail = true
+  await setup(page)
+  await page.unroute('**/api/library')
+  await page.route('**/api/library', (route) => {
+    const req = route.request()
+    if (req.method() === 'GET')
+      return route.fulfill({
+        json: { projects: ['Characters'], references: [], settings: initialSettings() },
+      })
+    const body = req.postDataBuffer()!.toString('latin1')
+    const field = (name: string) =>
+      body.match(new RegExp(`name="${name}"\\r\\n\\r\\n(.*)\\r\\n`))?.[1]
+    expect(body).toContain('filename="still.jpg"')
+    expect(body).not.toContain('name="video"')
+    expect(field('clip')).toBe('mp4')
+    expect(field('file')).toBe('clip.mp4')
+    steps.push('save ' + field('id'))
+    if (fail) return route.fulfill({ status: 502, json: { error: 'Storage request failed.' } })
+    return route.fulfill({
+      json: {
+        id: field('id'),
+        project: 'Characters',
+        title: 'clip',
+        note: '',
+        source: '',
+        tags: [],
+        description: '',
+        starred: false,
+        created: new Date().toISOString(),
+        colors: ['#FFFFFF'],
+        width: 320,
+        height: 180,
+        method: 'local',
+        file: 'clip.mp4',
+        clip: 'mp4',
+      },
+    })
+  })
+  await page.route('**/api/library?image=*', (route) =>
+    route.fulfill({ path: 'public/examples/forma.jpg' }),
+  )
+  await page.route('https://slopless-test.invalid/storage/v1/object/**', (route) => {
+    const req = route.request()
+    expect(req.headers().authorization).toBe('Bearer access')
+    if (req.method() === 'DELETE') {
+      steps.push('remove ' + req.postDataJSON().prefixes[0])
+      return route.fulfill({ json: [] })
+    }
+    steps.push('upload ' + new URL(req.url()).pathname.split('/slopless/')[1])
+    return route.fulfill({ json: { Id: '1', Key: 'clip' } })
+  })
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByText('Skip to library').click()
+  await page.getByRole('button', { name: 'Add reference', exact: true }).first().click()
+  await page.getByLabel('Choose screenshot').setInputFiles('tests/fixtures/clip.mp4')
+  const save = page.getByRole('button', { name: 'Save reference' })
+  await save.click()
+  await expect(page.locator('dialog').getByRole('alert')).toContainText('Storage request failed.')
+  const id = steps[1].split(' ')[1]
+  expect(steps).toEqual([`upload user-1/${id}.mp4`, `save ${id}`, `remove user-1/${id}.mp4`])
+  fail = false
+  await save.click()
+  await expect(page.getByRole('button', { name: 'Open clip', exact: true })).toBeVisible()
+  expect(steps).toHaveLength(5)
+})

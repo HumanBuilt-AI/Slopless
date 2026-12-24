@@ -18,10 +18,12 @@ export interface Store {
     options?: { keep?: boolean; confirmedIds?: string[] },
   ): Promise<void>
   addProject(name: string): Promise<void>
-  create(ref: Reference, bytes: Buffer): Promise<void>
+  create(ref: Reference, bytes: Buffer, clip?: Buffer): Promise<void>
   update(ref: Reference): Promise<void>
   remove(ref: Reference): Promise<void>
   image(ref: Reference): Promise<Buffer>
+  // Local libraries only. Hosted clips go straight between the browser and private storage.
+  clip?(ref: Reference): Promise<Buffer>
   issue(hash: string, data: Ticket): Promise<void>
   lookup(hash: string, consume: boolean): Promise<Ticket | null>
   cleanImages?: () => Promise<boolean>
