@@ -36,6 +36,8 @@ import {
 } from 'lucide-react'
 import { purposeLines, type Reference } from '@/lib/model'
 import { DirectionFlow, Directions, ProjectDirection } from './directions'
+import { FlipCard } from './FlipCard'
+import { ReferenceBack } from './reference-back'
 import { ProjectFolders } from './project-folders'
 import { GlassSurface } from './GlassSurface'
 import { GutCheck } from './gut-check'
@@ -229,6 +231,10 @@ function Workspace({ user }: { user: string }) {
     search('')
     close()
     window.scrollTo(0, 0)
+  }
+  function openReference(r: Reference) {
+    select(r)
+    open('edit')
   }
   function add(files?: File[], source = '', title?: string) {
     prepare({ project: current, note: '', source, files, title, showSource: view === 'discover' })
@@ -808,24 +814,29 @@ function Workspace({ user }: { user: string }) {
               >
                 {visible.map((r) => (
                   <article key={r.id} style={list ? undefined : previewSize(r)}>
+                    <FlipCard
+                      label={r.title}
+                      flat={list}
+                      onFlatClick={() => openReference(r)}
+                      front={
+                        <>
+                          <Artwork item={r} />
+                          {r.clip && (
+                            <span className="clip-tag">
+                              <Play fill="currentColor" aria-hidden="true" />
+                              {r.clip === 'gif' ? 'GIF' : 'Video'}
+                            </span>
+                          )}
+                        </>
+                      }
+                      back={<ReferenceBack item={r} open={() => openReference(r)} />}
+                    />
                     <button
                       className="ref"
                       title={r.title}
                       aria-label={'Open ' + r.title}
-                      onClick={() => {
-                        select(r)
-                        open('edit')
-                      }}
+                      onClick={() => openReference(r)}
                     >
-                      <div className="thumb">
-                        <Artwork item={r} />
-                        {r.clip && (
-                          <span className="clip-tag">
-                            <Play fill="currentColor" aria-hidden="true" />
-                            {r.clip === 'gif' ? 'GIF' : 'Video'}
-                          </span>
-                        )}
-                      </div>
                       <div className="caption">
                         <h3>{r.title}</h3>
                         <div className="metadata">
