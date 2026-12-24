@@ -40,6 +40,7 @@ import { FlipCard } from './FlipCard'
 import { ReferenceBack } from './reference-back'
 import { ProjectFolders } from './project-folders'
 import { SidebarProjects, useProjectsOpen } from './sidebar-projects'
+import { SidebarResize, useSidebarWidth } from './sidebar-resize'
 import { GooeyNav } from './GooeyNav'
 import { GutCheck } from './gut-check'
 import { GetStarted, SetupReminder, SidebarReplay, useSetupReplay } from './get-started'
@@ -163,6 +164,8 @@ function Workspace({ user }: { user: string }) {
     })
   }
   const [projectsOpen, showProjects] = useProjectsOpen(user)
+  const [sidebarWidth, resizeSidebar] = useSidebarWidth()
+  const sidebar = useRef<HTMLElement>(null)
   const [hideSidebar, setHideSidebar] = useState(false)
   const railButton = useRef<HTMLButtonElement>(null)
   const expandButton = useRef<HTMLButtonElement>(null)
@@ -470,26 +473,30 @@ function Workspace({ user }: { user: string }) {
         <BookOpen />
         Design rules
       </button>
-      <SidebarProjects open={projectsOpen} toggle={showProjects} create={() => open('project')}>
-        {projects.map((p, i) => (
-          <button
-            key={p}
-            aria-current={project === p ? 'page' : undefined}
-            title={p}
-            onClick={() => go('project', p)}
-          >
-            <ProjectDot i={i} />
-            <b>{p}</b>
-            <span>{references.filter((x) => x.project === p).length}</span>
-          </button>
-        ))}
-        {!projects.length && (
-          <button onClick={() => open('project')}>
-            <FolderPlus />
-            Create a project
-          </button>
-        )}
-      </SidebarProjects>
+      <SidebarProjects
+        open={projectsOpen}
+        toggle={showProjects}
+        create={() => open('project')}
+        branches={
+          projects.length
+            ? projects.map((p, i) => ({
+                id: p,
+                label: p,
+                icon: <ProjectDot i={i} />,
+                count: references.filter((x) => x.project === p).length,
+                current: project === p,
+                select: () => go('project', p),
+              }))
+            : [
+                {
+                  id: '',
+                  label: 'Create a project',
+                  icon: <FolderPlus />,
+                  select: () => open('project'),
+                },
+              ]
+        }
+      />
       <button
         className="guide-link"
         aria-current={view === 'guide' ? 'page' : undefined}
@@ -540,6 +547,9 @@ function Workspace({ user }: { user: string }) {
   return (
     <div
       className={hideSidebar ? 'shell focused' : 'shell'}
+      style={
+        { '--rail-width': sidebarWidth ? sidebarWidth + 'px' : undefined } as React.CSSProperties
+      }
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
@@ -557,7 +567,12 @@ function Workspace({ user }: { user: string }) {
           Drop an image or short video to add it
         </div>
       )}
-      <aside className="glass-surface" id="library-sidebar" data-setup={reminder || undefined}>
+      <aside
+        className="glass-surface"
+        id="library-sidebar"
+        ref={sidebar}
+        data-setup={reminder || undefined}
+      >
         <div className="rail-top">
           <Brand home={() => begin(true)} />
           <button
@@ -574,6 +589,7 @@ function Workspace({ user }: { user: string }) {
         </div>
         {navigation}
       </aside>
+      <SidebarResize sidebar={sidebar} resize={resizeSidebar} />
       <div className="mobile">
         <Brand home={() => begin(true)} />
         <button className="icon" aria-label="Open navigation" onClick={() => open('menu')}>
