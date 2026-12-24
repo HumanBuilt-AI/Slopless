@@ -92,7 +92,7 @@ test('the route streams a private model answer, falls back to the guide and limi
   assert.equal((await send({ messages: [] })).status, 400)
   const written = await send(ask('What is Gut Check?'))
   assert.equal(written.headers.get('x-helper'), 'guide')
-  assert.match(await written.text(), /learns your taste/)
+  assert.match(await written.text(), /learns what you like/)
 
   process.env.OPENAI_API_KEY = 'test-key'
   t.after(() => delete process.env.OPENAI_API_KEY)
@@ -122,7 +122,7 @@ test('the route streams a private model answer, falls back to the guide and limi
   down = true
   const spare = await send(ask('What is Gut Check?'))
   assert.equal(spare.headers.get('x-helper'), 'guide')
-  assert.match(await spare.text(), /learns your taste/)
+  assert.match(await spare.text(), /learns what you like/)
   down = false
   let status = 200
   for (let i = 0; i < 20 && status === 200; i++) status = (await send(ask('Hello'))).status

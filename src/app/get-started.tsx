@@ -294,7 +294,7 @@ export function GetStarted({
             <p>
               {gutSaved
                 ? 'There are always new designs to rate. Your default direction keeps learning.'
-                : 'Rate designs for as long as you like. Your default direction learns your taste.'}
+                : 'Rate designs for as long as you like. Your default direction learns what you like.'}
             </p>
           </div>
           <button className="btn" onClick={gutCheck}>

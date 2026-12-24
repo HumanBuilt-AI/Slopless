@@ -71,7 +71,7 @@ export function GutCheck({
   const total = addGutChanges(settings.gutCheck, unsavedChanges(entry))
   const direction = settings.directions.find((d) => d.id === settings.defaultId)!.name
   const prefs = gutPreferences({ ...total, enabled: true })
-  const [taste, showTaste] = useState(false),
+  const [picks, showPicks] = useState(false),
     [inspect, zoom] = useState<{ pair: Pair; side: Side } | null>(null),
     [confirming, confirm] = useState(false),
     [unsaved, setUnsaved] = useState(false)
@@ -137,7 +137,7 @@ export function GutCheck({
   async function vote(k: number, speed = 0) {
     const el = front.current,
       under = back.current
-    if (busy.current || drag.current || inspect || taste) return
+    if (busy.current || drag.current || inspect || picks) return
     feel((m) => ({ mood: both && k !== 1 ? 'love' : moodOf(k), beat: m.beat + 1 }))
     if (both) return record(k)
     if (!el) return
@@ -173,7 +173,7 @@ export function GutCheck({
   }
   useEffect(() => {
     function handle(e: KeyboardEvent) {
-      if (inspect || taste || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      if (inspect || picks || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
       const k = ['ArrowLeft', 'ArrowUp', 'ArrowRight'].indexOf(e.key)
       if (k >= 0) {
         e.preventDefault()
@@ -270,7 +270,7 @@ export function GutCheck({
       )
       if (!result) {
         setSession(key, startSession())
-        showTaste(false)
+        showPicks(false)
         speak('Clean slate. Impress me.')
       }
       confirm(false)
@@ -281,13 +281,13 @@ export function GutCheck({
   const cardId = pairKey(pair) + side
   return (
     <div className="gut" ref={(node) => setDialog(node?.closest('dialog') ?? null)}>
-      {dialog && createPortal(<Lemon {...mood} say={taste ? verdict(total) : say} />, dialog)}
+      {dialog && createPortal(<Lemon {...mood} say={picks ? verdict(total) : say} />, dialog)}
       <div className="gut-top">
         <span aria-live="polite">
-          {taste ? 'Your taste so far' : total.count + ' rated · ' + name}
+          {picks ? 'Your picks so far' : total.count + ' rated · ' + name}
         </span>
         <div className="gut-links">
-          {!taste && (
+          {!picks && (
             <button
               className="text-link"
               disabled={!session.history.length || pending}
@@ -300,13 +300,13 @@ export function GutCheck({
             className="text-link"
             onClick={() => {
               if (busy.current) return
-              if (!taste) void sync()
+              if (!picks) void sync()
               confirm(false)
               clearError()
-              showTaste(!taste)
+              showPicks(!picks)
             }}
           >
-            {taste ? 'Back to rating' : 'Your taste'}
+            {picks ? 'Back to rating' : 'Your picks'}
           </button>
         </div>
       </div>
@@ -320,9 +320,9 @@ export function GutCheck({
           </div>
         </Modal>
       )}
-      {taste ? (
+      {picks ? (
         <div className="gut-results">
-          <section className="gut-summary" aria-label="Your taste">
+          <section className="gut-summary" aria-label="Your picks">
             <h3>{prefs ? 'What you lean toward' : 'No clear pattern yet'}</h3>
             {prefs ? (
               <>
@@ -363,13 +363,13 @@ export function GutCheck({
                   Cancel
                 </button>
                 <button className="btn" disabled={pending} onClick={() => update(null)}>
-                  Clear my taste
+                  Clear my picks
                 </button>
               </div>
             </>
           ) : (
             <div className="gut-actions">
-              <ActionButton type="button" onClick={() => showTaste(false)}>
+              <ActionButton type="button" onClick={() => showPicks(false)}>
                 Keep rating
               </ActionButton>
               {!preview && total.count > 0 && (

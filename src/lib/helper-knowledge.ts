@@ -84,9 +84,9 @@ Choose **Build brief** and describe the task. Slopless picks up to three referen
     id: 'gut',
     title: 'Gut Check',
     also: 'gut check quiz rate swipe vote preferences taste test pairs reactions',
-    text: `Gut Check learns your taste while you rate designs, and there's always another one. Swipe or use the arrow keys, and every few cards you'll choose between two versions. Stop whenever you like. It's a good way to spend a few minutes while you wait on something.
+    text: `Gut Check learns what you like while you rate designs, and there's always another one. Swipe or use the arrow keys, and every few cards you'll choose between two versions. Stop whenever you like. It's a good way to spend a few minutes while you wait on something.
 
-Your ratings save as you go. When a clear preference shows up, it's added to your default direction, which is **Master** unless you changed it. Open **Your taste** to see what it learned, pause it or start over. Your own instructions and references always come first.`,
+Your ratings save as you go. When a clear preference shows up, it's added to your default direction, which is **Master** unless you changed it. Open **Your picks** to see what it learned, pause it or start over. Your own instructions and references always come first.`,
   },
   {
     id: 'discover',

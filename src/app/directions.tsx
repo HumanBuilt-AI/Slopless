@@ -130,7 +130,7 @@ export function Directions({
                 <div className="learned">
                   {learned && <span>Learned from Gut Check · {learned}</span>}
                   <button className="text-link" onClick={gutCheck}>
-                    {s.gutCheck ? 'Keep rating' : 'Teach it your taste with Gut Check'}
+                    {s.gutCheck ? 'Keep rating' : 'Teach it what you like with Gut Check'}
                     <ArrowRight />
                   </button>
                 </div>
