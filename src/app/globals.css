@@ -204,7 +204,7 @@ aside {
   font-weight: 720;
   font-size: 26px;
 }
-.brand svg {
+.brand svg:first-child {
   width: 32px;
   height: 32px;
   flex: none;
@@ -233,12 +233,11 @@ aside {
   font-size: clamp(17px, calc(14cqi - 7.5px), 24px);
   gap: 0.29em;
 }
-.rail-top .brand svg {
+.rail-top .brand svg:first-child {
   width: 1.167em;
   height: 1.167em;
 }
 .rail-top .beta-tag {
-  padding-inline: 0.6em;
   font-size: clamp(9px, 0.42em, 10px);
 }
 .focused :is(aside, .sidebar-resize) {
@@ -1500,7 +1499,7 @@ dialog header {
   .mobile .brand {
     font-size: 23px;
   }
-  .mobile .brand svg {
+  .mobile .brand svg:first-child {
     width: 28px;
     height: 28px;
   }
@@ -1724,7 +1723,7 @@ dialog header {
   gap: 7px;
   margin-bottom: 6px;
 }
-.access .brand svg {
+.access .brand svg:first-child {
   width: 27px;
   height: 27px;
 }
@@ -2042,12 +2041,17 @@ dialog:has(.brief-builder) {
 .beta-tag {
   flex: none;
   align-self: center;
+  width: 4.2em;
+  height: 1.9em;
   margin-left: 2px;
-  padding: 2px 7px 3px;
-  border: 1px solid rgb(255 255 255 / 86%);
-  border-radius: 100px;
   color: #fff;
-  font: 600 10px/1.2 var(--text);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-size: 10px;
+}
+.beta-tag rect {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.86;
+}
+.beta-tag path {
+  fill: currentColor;
 }
