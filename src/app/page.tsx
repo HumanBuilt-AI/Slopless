@@ -41,7 +41,7 @@ import { PointOfView } from './point-of-view'
 import { FlipCard } from './FlipCard'
 import { ReferenceBack } from './reference-back'
 import { ProjectFolders } from './project-folders'
-import { GlassSurface } from './GlassSurface'
+import { GooeyNav } from './GooeyNav'
 import { GutCheck } from './gut-check'
 import { GetStarted, SetupReminder, SidebarReplay, useSetupReplay } from './get-started'
 import { setupProgress } from '@/lib/setup'
@@ -797,8 +797,7 @@ function Workspace({ user }: { user: string }) {
                   <option>Name A–Z</option>
                 </select>
               </label>
-              <div className="toggle" role="group" aria-label="Reference layout">
-                <GlassSurface className="layout-lens" depth={14} aria-hidden="true" />
+              <GooeyNav className="toggle" label="Reference layout" active={list ? 'list' : 'grid'}>
                 <button
                   className="icon"
                   title="Grid view"
@@ -817,7 +816,7 @@ function Workspace({ user }: { user: string }) {
                 >
                   <Rows3 />
                 </button>
-              </div>
+              </GooeyNav>
             </div>
             {folders ? (
               <ProjectFolders

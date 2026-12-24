@@ -1,23 +1,18 @@
 """Sculpts the Slopless owl and writes an animated GLB with a transparent background.
 
     pip install numpy pillow scikit-image bpy
-    python scripts/owl/build.py owl.glb
+    python scripts/characters/owl.py owl.glb
 """
 import os
 import sys
 import tempfile
-from multiprocessing import get_context
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
 
-from gltf import Glb, yup
-from shapes import (Mesh, Pad, ball, box_uv, cast, cone, curl, dash, ellipsoid, fuzz, gradient, join,
-                    lumps, merge, ramp, rng, rope, sculpt, settle, tube, unit)
-
-
-def hexed(s):
-    return np.array([int(s[i:i + 2], 16) for i in (0, 2, 4)]) / 255
+from gltf import Glb, quat, yup
+from shapes import (Mesh, Pad, ball, box_uv, cast, cone, curl, dash, ellipsoid, fuzz, gradient, hexed, join,
+                    lumps, merge, mix, ramp, rng, rope, sculpt, settle, smooth, tube, unit)
+from surface import felt_maps, occlusion
 
 
 TAUPE, SHADE, INDIGO, CREAM, OAT, LID = map(hexed, ('9a8372', '75614f', '574c86', 'ead9bd', 'c9b99f', 'bd907a'))
@@ -30,10 +25,6 @@ MOUTH = np.array([0, -2.45, 8.0])  # the beak and jaw shrink toward this point
 PINK, ORANGE, YELLOW, LIME, GREEN, TEAL, BLUE, VIOLET, PURPLE, MAGENTA, RED = map(hexed, (
     'f2467f', 'f5853a', 'f3cb35', 'a5d63f', '5fcb5c', '34c4a6', '2fa9dc', '6a5ae0', 'a24bcf', 'dd3fae', 'ec4a45'))
 RAINBOW = [PINK, ORANGE, YELLOW, LIME, TEAL, BLUE, VIOLET, MAGENTA]
-
-
-def mix(a, b, t):
-    return a + (b - a) * np.asarray(t)[..., None]
 
 
 # Forms, in units of about a twelfth of the owl's height
@@ -217,17 +208,6 @@ def build_head():
     x = np.linspace(-0.5, 0.5, 13)
     o.gold.append(tube(np.stack([x, -3.13 - 0.12 * (1 - (x / 0.5) ** 2), 8.85 + 0.17 * (1 - (x / 0.5) ** 2)], -1), 0.06, GOLD, 8))
     return o
-
-
-def smooth(points, count=40):
-    """Catmull-Rom curve through the points."""
-    p = np.array(points, float)
-    p = np.r_[[2 * p[0] - p[1]], p, [2 * p[-1] - p[-2]]]
-    t = np.linspace(0, len(p) - 3 - 1e-6, count)
-    i = t.astype(int)
-    u = (t - i)[:, None]
-    a, b, c, d = p[i], p[i + 1], p[i + 2], p[i + 3]
-    return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u ** 3)
 
 
 def eyelid(center, low, high, size, color, edge):
@@ -485,36 +465,14 @@ def build_wing(s, phone):
 
 # Shading
 
-def occlusion(job):
-    from mathutils import Vector
-    points, normals, rays = job
-    out = np.ones(len(points))
-    for i, (p, n) in enumerate(zip(points, normals)):
-        near = 0.0
-        for r in rays:
-            d = r if r @ n > 0 else -r
-            hit = TREE.ray_cast(Vector(p + n * 0.05), Vector(d), 1.6)[3]
-            if hit is not None:
-                near += (1 - hit / 1.6) * (d @ n)
-        out[i] = near
-    return out / (len(rays) * 0.5)
-
-
 def shade(parts):
     """Darken the creases once, in the rest pose, so the felt keeps its depth in any light."""
-    global TREE
-    import bpy  # noqa: F401  (provides mathutils)
-    from mathutils.bvhtree import BVHTree
     # The lids slide out from under the brow, so they keep their own even tone.
     lids = [parts.pop(name) for name in ('Eyes', 'UpperLids', 'LowerLids')]
     solid = merge([Mesh(m.v, m.f, m.c, m.n) for o in parts.values() for m in o.felt + o.smooth] + lids[0].eye)
-    TREE = BVHTree.FromPolygons(solid.v.tolist(), solid.f.tolist())
-    rays = unit(rng.normal(size=(20, 3)))
     meshes = [m for o in parts.values() for m in o.felt + o.smooth + o.fuzz + o.thread]
     v, n = np.concatenate([m.v for m in meshes]), np.concatenate([m.n for m in meshes])
-    chunks = np.array_split(np.arange(len(v)), 32)
-    with get_context('fork').Pool(4) as pool:
-        ao = np.concatenate(pool.map(occlusion, [(v[c], n[c], rays) for c in chunks]))
+    ao = occlusion(solid, v, n)
     i = 0
     for o in parts.values():
         for group, strength in ((o.felt, 1.0), (o.smooth, 0.7), (o.fuzz, 0.8), (o.thread, 0.4)):
@@ -525,43 +483,7 @@ def shade(parts):
     parts.update(zip(('Eyes', 'UpperLids', 'LowerLids'), lids))
 
 
-def felt_maps(folder, size=512):
-    """Tileable wool: curved fibres drawn over each other, plus the matching normals."""
-    big = size * 2
-    image = Image.new('L', (big, big), 128)
-    draw = ImageDraw.Draw(image)
-    for i in range(9000):
-        p, a, bend = rng.uniform(0, big, 2), rng.uniform(0, 2 * np.pi), rng.normal(0, 0.12)
-        path = []
-        for _ in range(12):
-            path.append(p.copy())
-            p += np.array([np.cos(a), np.sin(a)]) * rng.uniform(7, 12)
-            a += bend
-        tone = int(np.clip(rng.normal(128, 38), 30, 250))
-        for ox in (-big, 0, big):
-            for oy in (-big, 0, big):
-                q = [(x + ox, y + oy) for x, y in path]
-                if min(x for x, _ in q) < big and max(x for x, _ in q) > 0 and min(y for _, y in q) < big and max(y for _, y in q) > 0:
-                    draw.line(q, fill=tone, width=2 if i % 4 else 3)
-    image = image.filter(ImageFilter.GaussianBlur(0.7)).resize((size, size), Image.LANCZOS)
-    h = np.asarray(image, float) / 255
-    base = np.clip(0.9 + (h - h.mean()) * 1.15, 0, 1)
-    color = os.path.join(folder, 'felt.jpg')
-    Image.fromarray((base * 255).astype(np.uint8)).convert('RGB').save(color, quality=80)
-    dx, dy = np.roll(h, -1, 1) - np.roll(h, 1, 1), np.roll(h, -1, 0) - np.roll(h, 1, 0)
-    n = unit(np.stack([-dx * 2.4, dy * 2.4, np.ones_like(h)], -1))
-    normal = os.path.join(folder, 'normal.jpg')
-    Image.fromarray(((n * 0.5 + 0.5) * 255).astype(np.uint8)).save(normal, quality=80)
-    return color, normal
-
-
 # Animation. Angles are degrees around the glTF axes: x nods, y turns, z tilts.
-
-def quat(x, y, z):
-    x, y, z = np.radians([x, y, z]) / 2
-    cx, sx, cy, sy, cz, sz = np.cos(x), np.sin(x), np.cos(y), np.sin(y), np.cos(z), np.sin(z)
-    return [sx * cy * cz + cx * sy * sz, cx * sy * cz - sx * cy * sz, cx * cy * sz + sx * sy * cz, cx * cy * cz - sx * sy * sz]
-
 
 def clips():
     def wave(t, speed=1.0, phase=0.0):
@@ -604,7 +526,7 @@ def main(path):
                  ThumbWing=build_wing(-1, False), PhoneWing=build_wing(1, True))
     parts.update(zip(('Eyes', 'UpperLids', 'LowerLids'), build_eyes()))
     shade(parts)
-    glb = Glb()
+    glb = Glb('Owl')
     with tempfile.TemporaryDirectory() as folder:
         color, normal = [glb.texture(p) for p in felt_maps(folder)]
     rough = dict(metallicFactor=0)
