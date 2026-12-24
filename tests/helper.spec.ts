@@ -6,17 +6,17 @@ test.beforeEach(async ({ page }) => {
   const settings = initialSettings()
   settings.revision = 1
   await page.route('**/api/library', (route) =>
-    route.fulfill({ json: { ...examples(), settings, setupScope: 'owl', vision: false } }),
+    route.fulfill({ json: { ...examples(), settings, setupScope: 'helper', vision: false } }),
   )
 })
 
-test('the owl answers from the guide, keeps the chat open across pages and can be hidden', async ({
+test('the paintbrush answers from the guide, keeps the chat open across pages and can be hidden', async ({
   page,
 }) => {
   await page.goto('/')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
-  const chat = page.getByRole('dialog', { name: 'Ask the owl' })
-  await button('Ask the owl').click()
+  const chat = page.getByRole('dialog', { name: 'Ask the paintbrush' })
+  await button('Ask the paintbrush').click()
   await expect(chat.getByLabel('Your question')).toBeFocused()
   await expect(chat).toContainText('Answers come from the Slopless guide')
 
@@ -37,17 +37,19 @@ test('the owl answers from the guide, keeps the chat open across pages and can b
   await button('Start a new chat').click()
   await expect(button('What is a Direction?')).toBeVisible()
 
-  await button('Hide the owl').click()
+  await button('Hide the paintbrush').click()
   await page.keyboard.press('Escape')
   await expect(chat).toBeHidden()
-  await expect(button('Ask the owl')).toBeFocused()
+  await expect(button('Ask the paintbrush')).toBeFocused()
   await page.reload()
-  await expect(page.locator('.owl-launcher.tucked')).toBeVisible()
-  await expect(button('Ask the owl').locator('.owl-ask')).toHaveText('?')
+  await expect(page.locator('.helper-launcher.tucked')).toBeVisible()
+  await expect(button('Ask the paintbrush').locator('.helper-ask')).toHaveText('?')
   await expect
-    .poll(() => page.locator('.owl-peek img').evaluate((el: HTMLImageElement) => el.naturalWidth))
+    .poll(() =>
+      page.locator('.helper-peek img').evaluate((el: HTMLImageElement) => el.naturalWidth),
+    )
     .toBeGreaterThan(0)
-  await expect(page.locator('.owl-figure img')).toHaveAttribute('src', '/owl/head.webp')
+  await expect(page.locator('.helper-figure img')).toHaveAttribute('src', '/paintbrush/head.webp')
 })
 
 test('a failed answer keeps the question, and model text cannot add markup or unsafe links', async ({
@@ -66,16 +68,16 @@ test('a failed answer keeps the question, and model text cannot add markup or un
   })
   await page.setViewportSize({ width: 390, height: 700 })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Ask the owl' }).click()
-  const chat = page.getByRole('dialog', { name: 'Ask the owl' })
+  await page.getByRole('button', { name: 'Ask the paintbrush' }).click()
+  const chat = page.getByRole('dialog', { name: 'Ask the paintbrush' })
   const input = chat.getByLabel('Your question')
   await input.fill('What is MCP?')
   await chat.getByRole('button', { name: 'Send' }).click()
   await expect(chat.getByRole('alert')).toHaveText('Try again in a few minutes.')
   await expect(input).toHaveValue('What is MCP?')
   await chat.getByRole('button', { name: 'Send' }).click()
-  await expect(chat.locator('.owl-says ol li')).toHaveCount(2)
-  await expect(chat.locator('.owl-says img')).toHaveCount(0)
+  await expect(chat.locator('.helper-says ol li')).toHaveCount(2)
+  await expect(chat.locator('.helper-says img')).toHaveCount(0)
   await expect(chat.getByRole('link')).toHaveCount(1)
   const box = (await chat.boundingBox())!
   expect(box.x).toBeGreaterThanOrEqual(0)
