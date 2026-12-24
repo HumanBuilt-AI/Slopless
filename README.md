@@ -32,7 +32,7 @@ A **direction** is a reusable set of preferences, avoidances and up to 12 select
 
 ### Point of View
 
-**Point of View** plays a short film made from the library's own references, then lands on a poster. Scrolling on walks past the references in 3D to a wall of everything saved, followed by the written direction. Titles are short phrases taken from the direction's Prefer text, and the crossed-out list comes from Avoid. Chosen references lead, followed by starred ones, then one from each project in turn. Gut Check belongs to the default direction, and its suggestions change that direction’s poster’s corners, color, type and spacing. The page also points out where Gut Check and the written direction disagree.
+**Point of View** plays a short film made from the library's own references, then lands on a poster. Scrolling on walks past the references in 3D to a wall of everything saved, followed by the written direction. Titles are short phrases taken from the direction's Prefer text, and the crossed-out list comes from Avoid. Chosen references lead, followed by starred ones, then one from each project in turn. Gut Check belongs to the default direction, and its suggestions change the corners, color, type and spacing of that poster. The page also points out where Gut Check and the written direction disagree.
 
 [Desktop preview](docs/point-of-view/desktop.jpg) · [Phone preview](docs/point-of-view/phone.jpg)
 
