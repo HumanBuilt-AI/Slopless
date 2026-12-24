@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator } from '@playwright/test'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
@@ -62,10 +62,18 @@ test('glass actions and layout controls respect accessibility settings', async (
       .evaluate((el) => el.getAnimations().some((animation) => animation.id === 'reference-layout'))
   expect(await moving()).toBe(false)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await page.getByRole('button', { name: 'Grid view' }).click()
-  expect(await moving()).toBe(true)
-  await list.click()
-  expect(await moving()).toBe(true)
+  // The move lasts 310ms, so look in the same step as the click. A busy machine can take longer
+  // than that to answer a second question.
+  const clickMoves = (button: Locator) =>
+    button.evaluate((el: HTMLElement) => {
+      el.click()
+      return document
+        .querySelector('.collection .folder-stack')!
+        .getAnimations()
+        .some((animation) => animation.id === 'reference-layout')
+    })
+  expect(await clickMoves(page.getByRole('button', { name: 'Grid view' }))).toBe(true)
+  expect(await clickMoves(list)).toBe(true)
   await expect.poll(moving).toBe(false)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const segment = page.getByRole('group', { name: 'Reference layout' })
