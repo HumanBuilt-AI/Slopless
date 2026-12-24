@@ -30,6 +30,12 @@ A **direction** is a reusable set of preferences, avoidances and up to 12 select
 3. In **Build brief**, a named direction applies once. The brief shows which setting won, what was selected and why. The optional project expands the search beyond your chosen examples.
 4. In **Discover**, choose Google Images, Mobbin or Cosmos and submit a phrase. Open an image to preview it or use **+** to review the thumbnail with its source URL before saving. Only save images you have permission to use. For a higher-resolution copy, paste or drop a PNG or JPEG up to 4 MB.
 
+### Point of View
+
+**Point of View** plays a short film made from the library's own references, then lands on a poster. Scrolling on walks past the references in 3D to a wall of everything saved, followed by the written direction. Titles are short phrases taken from the direction's Prefer text, and the crossed-out list comes from Avoid. Chosen references lead, followed by starred ones, then one from each project in turn. Gut Check suggestions change the poster's corners, color, type and spacing. The page also points out where Gut Check and the written direction disagree.
+
+Everything is worked out in the browser from saved data in `src/lib/point-of-view.ts`. No model is called and nothing new is stored. The page needs three references. With reduced motion turned on, it opens on the poster.
+
 ### Gut Check
 
 Each new round draws from 120 designs across 12 tasks. Rate 24 examples with the arrow keys or swipe left, up or right. Matched versions appear 12 ratings apart. Then choose A, B or no preference for six fresh pairs. Follow-ups prioritize weak signals and ties. Inspect either design at full size.

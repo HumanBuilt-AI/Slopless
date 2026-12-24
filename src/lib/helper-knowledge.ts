@@ -65,6 +65,14 @@ Open a project and use the pencil beside its name to rename or delete it. When y
 You start with one called **Master**, which is the default. Open **Directions** to edit it, rename it or make another. To give a project its own, open the project and pick one under **Design direction**. Choose **Default** there to follow whatever your default becomes.`,
   },
   {
+    id: 'point-of-view',
+    title: 'Point of View',
+    also: 'film poster cinematic culmination finished design direction see my direction movie',
+    text: `**Point of View** in the sidebar shows your design direction as a short film and a poster. The film uses your references, with titles taken from what you wrote in your Direction. It ends on a poster. Scroll on to walk past your references to a wall of what you keep saving, then your written Direction.
+
+Gut Check changes how the poster is drawn, such as its corners, color and type. You need at least three references. With reduced motion turned on, the page opens on the poster and **Play film** starts the film.`,
+  },
+  {
     id: 'memory',
     title: 'Design memory',
     also: 'approved decisions remember rules permanent forget',
