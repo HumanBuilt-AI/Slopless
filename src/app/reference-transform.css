@@ -55,11 +55,9 @@
   width: 9cqw;
   aspect-ratio: 1;
   border-radius: 2.6cqw;
-  background: var(--glass-highlight), #f4f7ffdf;
-  color: #151532;
-  box-shadow:
-    var(--glass-rim),
-    0 0 4cqw #cbddff99;
+  background: var(--selected);
+  color: #151619;
+  box-shadow: 0 0 4cqw #cbddff99;
 }
 .transform-axis svg {
   width: 5.2cqw;
@@ -93,9 +91,8 @@
   font-size: 2.25cqw;
   font-weight: 580;
   letter-spacing: -0.025em;
-  color: #16182c;
+  color: #17181b;
   background: var(--accent-color);
-  box-shadow: var(--glass-rim);
   transform-origin: left center;
 }
 .transform-stage li:nth-child(2) {

@@ -387,7 +387,9 @@ export function DirectionFlow({
             ) : (
               <ReferenceTransform />
             )}
-            <h1>Less slop. More you.</h1>
+            <h1>
+              <span>Less slop.</span> <span>More you.</span>
+            </h1>
             <p>
               That folder full of screenshots? It’s finally got a job. Slopless turns your
               inspiration into creative direction for Claude, Codex, or Antigravity.

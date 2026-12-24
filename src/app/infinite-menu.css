@@ -26,12 +26,12 @@
   position: absolute;
   inset: auto 0 0;
   height: 130px;
-  background: linear-gradient(transparent, rgb(8 10 30 / 94%) 62%);
+  background: linear-gradient(transparent, rgb(9 10 13 / 94%) 62%);
   pointer-events: none;
 }
 .infinite-menu:focus-visible::after {
   height: 100%;
-  background: linear-gradient(transparent calc(100% - 130px), rgb(8 10 30 / 94%) calc(100% - 50px));
+  background: linear-gradient(transparent calc(100% - 130px), rgb(9 10 13 / 94%) calc(100% - 50px));
   box-shadow: inset 0 0 0 2px #fff;
 }
 .infinite-menu-info {
@@ -80,7 +80,7 @@
   height: 48px;
   border-radius: 50%;
   background: #fff;
-  color: #242646;
+  color: #26272a;
   font-size: 18px;
   font-weight: 650;
   pointer-events: auto;

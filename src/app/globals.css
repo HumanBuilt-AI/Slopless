@@ -3,22 +3,21 @@
 :root {
   color-scheme: dark;
   --ink: #fff;
-  --muted: #e6eaff;
+  --muted: #cfd0d3;
   --line: rgb(255 255 255 / 17%);
-  --pearl: rgb(18 20 57 / 34%);
-  --accent: rgb(237 243 255 / 63%);
-  --on-accent: #101532;
-  --glass-highlight: linear-gradient(155deg, #ffffff87, transparent 44%, #fafaff29 78%, #ffffff75);
-  --glass-rim:
-    inset 0 1px 1px #fffe, inset 0 -1px 1px #ffffffa6, inset 0 0 0 1px #ffffff59,
-    inset 0 0 9px #ffffff52, 0 2px 7px #090e321c;
-  --glass-filter: blur(18px) saturate(165%);
+  --pearl: rgb(17 18 21 / 46%);
+  /* One vivid colour, for the main action only. Selected controls use --selected. */
+  --accent: #f5f503;
+  --on-accent: #0b0b0c;
+  --selected: #f2f1ec;
+  --control: 12px;
   --tint: rgb(255 255 255 / 13%);
   --hover: rgb(255 255 255 / 21%);
   --edge: inset 0 1px 0 rgb(255 255 255 / 15%), inset 0 0 0 1px rgb(255 255 255 / 10%);
   --frost: blur(38px) saturate(130%);
   --text: 'Figtree Variable', sans-serif;
-  --display: 'Gabarito Variable', sans-serif;
+  --display: 'Funnel Display Variable', sans-serif;
+  --wordmark: 'Gabarito Variable', sans-serif;
   --mono: 'IBM Plex Mono', monospace;
   --rail: clamp(235px, 18.5vw, 282px);
   --inset: clamp(12px, 1.25vw, 24px);
@@ -57,9 +56,9 @@ body::before {
   position: absolute;
   inset: -6%;
   background: center / cover no-repeat;
-  filter: blur(14px) saturate(115%) brightness(0.5);
+  filter: blur(12.6px) saturate(115%) brightness(0.5);
   opacity: 0;
-  animation: photo-cycle 80s linear infinite;
+  animation: photo-cycle 90s linear infinite;
 }
 .backdrop div:first-child {
   opacity: 1;
@@ -78,13 +77,13 @@ body::before {
     opacity: 0;
     transform: scale(1.04) translate(0, 0);
   }
-  2.5% {
+  2.222% {
     opacity: 1;
   }
-  12.5% {
+  11.111% {
     opacity: 1;
   }
-  15% {
+  13.333% {
     opacity: 0;
     transform: scale(1.12) translate(-1.5%, -1%);
   }
@@ -93,9 +92,51 @@ body::before {
     transform: scale(1.12) translate(-1.5%, -1%);
   }
 }
+/* Each photo's coordinates arrive and leave with it. */
+.backdrop span {
+  position: absolute;
+  z-index: 1;
+  top: calc(env(safe-area-inset-top) + 9px);
+  right: calc(env(safe-area-inset-right) + var(--inset) + 4px);
+  font-size: 12px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  opacity: 0;
+  animation: place-cycle 90s linear infinite;
+}
+/* Stay above the menu button on a phone. */
+@media (max-width: 760px) {
+  .backdrop span {
+    top: calc(env(safe-area-inset-top) + 3px);
+    font-size: 11px;
+  }
+}
+@keyframes place-cycle {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px);
+    animation-timing-function: cubic-bezier(0.2, 0.75, 0.25, 1);
+  }
+  2.222%,
+  11.111% {
+    opacity: 1;
+    transform: none;
+    animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
+  }
+  13.333%,
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .backdrop div {
+  .backdrop div,
+  .backdrop span {
     animation: none;
+  }
+  .backdrop span[data-first] {
+    opacity: 1;
   }
 }
 button,
@@ -149,20 +190,27 @@ h3,
   line-height: 1.16;
   text-wrap: balance;
   overflow-wrap: anywhere;
+  letter-spacing: -0.03em;
+}
+/* The wordmark is a logo, so it keeps its own face when the headings change. */
+.brand {
+  font-family: var(--wordmark);
   letter-spacing: -0.018em;
 }
 h1 {
   min-width: 0;
-  font-weight: 660;
-  font-size: clamp(32px, 2.65vw, 44px);
+  font-weight: 560;
+  font-size: clamp(40px, 4.4vw, 76px);
+  line-height: 1;
+  letter-spacing: -0.045em;
 }
 h2 {
-  font-size: 23px;
-  font-weight: 640;
+  font-size: 24px;
+  font-weight: 560;
 }
 h3 {
-  font-size: 17px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 560;
 }
 p {
   line-height: 1.5;
@@ -175,7 +223,7 @@ textarea {
   max-width: 100%;
 }
 option {
-  background: #29294a;
+  background: #292a2d;
   color: white;
 }
 .glass-surface {
@@ -192,13 +240,12 @@ aside {
   flex-direction: column;
   overflow: auto;
   scrollbar-width: thin;
-  background:
-    linear-gradient(135deg, #deedff2e, transparent 32%, #11163c1c 73%, #cbdcff14), var(--pearl);
+  background: linear-gradient(135deg, #ffffff1f, transparent 32%), var(--pearl);
   backdrop-filter: blur(3px) var(--refraction, blur(2px)) saturate(130%);
-  border-radius: 30px;
+  border-radius: 22px;
   box-shadow:
     var(--glass-edge),
-    0 12px 40px rgb(7 11 45 / 18%);
+    0 12px 40px rgb(0 0 0 / 22%);
 }
 .brand {
   display: flex;
@@ -296,11 +343,9 @@ nav button:hover,
   color: var(--ink);
 }
 nav button[aria-current] {
-  background: var(--glass-highlight), var(--accent);
-  color: var(--on-accent);
-  backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-rim);
-  font-weight: 600;
+  background: var(--hover);
+  color: var(--ink);
+  font-weight: 650;
 }
 nav button[aria-current] > span {
   color: inherit;
@@ -440,7 +485,7 @@ footer,
 .btn {
   background: var(--tint);
   box-shadow: var(--edge);
-  border-radius: 100px;
+  border-radius: var(--control);
   gap: 8px;
   justify-content: center;
   font-weight: 560;
@@ -456,9 +501,9 @@ footer,
 .btn.primary:not(.danger-bg) {
   position: relative;
   color: var(--on-accent);
-  background: var(--glass-highlight), var(--accent);
-  backdrop-filter: var(--glass-filter);
-  box-shadow: var(--glass-rim);
+  background: var(--accent);
+  box-shadow: none;
+  font-weight: 650;
 }
 /* Confine the reflection to the edge. Text and icons stay at full contrast. */
 @supports (mask-composite: exclude) {
@@ -484,20 +529,24 @@ footer,
   }
 }
 .btn.primary:not(.danger-bg):hover:not(:disabled) {
-  background-color: rgb(248 251 255 / 81%);
+  background-color: #ffff5c;
 }
 .btn.primary:not(.danger-bg):active:not(:disabled) {
-  background-color: rgb(227 237 255 / 59%);
-  box-shadow:
-    inset 0 1px 3px #21245133,
-    inset 0 0 0 1px #ffffff8c;
+  background-color: #dede00;
+}
+.btn.primary:not(.danger-bg):disabled {
+  background: var(--tint);
+  color: var(--ink);
+}
+.btn.primary[aria-pressed='true'] {
+  background: var(--selected);
 }
 .heading .btn:not(.primary) {
-  background-color: rgb(26 28 76 / 34%);
+  background-color: var(--pearl);
   backdrop-filter: var(--frost);
 }
 .heading .btn:not(.primary):hover {
-  background-color: rgb(26 28 76 / 49%);
+  background-color: var(--hover);
 }
 .btn svg.lucide {
   width: 18px;
@@ -520,7 +569,7 @@ footer,
 .toggle {
   background: var(--pearl);
   backdrop-filter: var(--frost);
-  border-radius: 50px;
+  border-radius: var(--control);
   height: 42px;
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
 }
@@ -546,7 +595,7 @@ input[type='search']::-webkit-search-cancel-button {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #c4c8de;
+  color: #b9babd;
   font-weight: 400;
   opacity: 1;
 }
@@ -589,10 +638,8 @@ textarea::placeholder {
   position: absolute;
   inset: 4px auto 4px 4px;
   width: calc((100% - 9px) / 2);
-  background: var(--glass-highlight), var(--accent);
-  backdrop-filter: var(--refraction, blur(2px)) saturate(160%);
-  box-shadow: var(--glass-rim);
-  border-radius: inherit;
+  background: var(--selected);
+  border-radius: 9px;
   transition: transform 200ms cubic-bezier(0.2, 0.75, 0.25, 1);
 }
 .toggle:has(:last-child.icon[aria-pressed='true']) .layout-lens {
@@ -602,7 +649,7 @@ textarea::placeholder {
   position: relative;
   height: 34px;
   width: 43px;
-  border-radius: 50px;
+  border-radius: 9px;
 }
 .toggle .icon[aria-pressed='true'] {
   background: transparent;
@@ -623,7 +670,7 @@ textarea::placeholder {
   }
   #library-sidebar,
   .toggle {
-    background: #30335a;
+    background: #333437;
   }
 }
 .toggle svg.lucide {
@@ -881,7 +928,7 @@ textarea::placeholder {
 .folder-sheet {
   display: grid;
   place-items: center;
-  background: #242644;
+  background: #26272a;
   transform-origin: center bottom;
 }
 .folder-sheet.front {
@@ -964,7 +1011,7 @@ textarea::placeholder {
   font-size: 13px;
 }
 .overlay {
-  background: rgb(19 23 65 / 75%);
+  background: rgb(23 24 27 / 75%);
   backdrop-filter: var(--frost);
   color: white;
   position: fixed;
@@ -975,7 +1022,7 @@ textarea::placeholder {
   font-size: 21px;
 }
 .toast {
-  background: rgb(20 22 45 / 88%);
+  background: rgb(21 22 25 / 88%);
   backdrop-filter: var(--frost);
   box-shadow: var(--edge);
   border-radius: 30px;
@@ -1033,21 +1080,21 @@ body:has(dialog[open]) {
 dialog,
 .panel {
   width: min(510px, 94vw);
-  border-radius: 26px;
+  border-radius: 20px;
   border: 0;
   color: var(--ink);
-  background: rgb(36 38 70 / 82%);
+  background: rgb(27 28 31 / 88%);
   backdrop-filter: var(--frost);
   margin: auto;
   max-height: 92dvh;
   overscroll-behavior: contain;
   box-shadow:
     var(--edge),
-    0 24px 80px rgb(8 10 30 / 32%);
+    0 24px 80px rgb(0 0 0 / 40%);
   scrollbar-width: thin;
 }
 dialog::backdrop {
-  background: rgb(7 8 26 / 35%);
+  background: rgb(5 6 9 / 45%);
   backdrop-filter: blur(9px);
 }
 dialog.wide {
@@ -1150,7 +1197,7 @@ footer {
   grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
 }
 .viewer {
-  background: rgb(8 10 31 / 24%);
+  background: rgb(9 10 13 / 24%);
   padding: 24px;
   display: flex;
   align-items: center;
@@ -1395,7 +1442,7 @@ code {
 dialog header,
 .wide footer {
   position: sticky;
-  background: rgb(46 48 81 / 88%);
+  background: rgb(48 49 52 / 88%);
   backdrop-filter: var(--frost);
   z-index: 2;
 }
@@ -1656,29 +1703,23 @@ dialog header {
 }
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --accent: #edf3ff;
-    --glass-highlight: none;
-    --glass-filter: none;
-    --glass-rim: none;
+    --pearl: #1b1c1f;
   }
   .btn.primary,
   nav button[aria-current],
   .aspects button[aria-pressed='true'] {
     transition: none;
   }
-  .btn.primary:not(.danger-bg):is(:hover, :active):not(:disabled) {
-    background-color: white;
-  }
   body::before {
     animation: none;
-    background: #282a50;
+    background: #2a2b2e;
   }
   aside,
   dialog,
   .panel,
   .wide footer,
   dialog header {
-    background: #30335a;
+    background: #333437;
     backdrop-filter: none;
   }
 }
@@ -1710,7 +1751,7 @@ dialog header {
   height: 27px;
 }
 .access-heading h1 {
-  font-size: clamp(24px, 6vw, 29px);
+  font-size: clamp(29px, 8vw, 36px);
   outline: none;
 }
 .access-heading p {
@@ -1858,7 +1899,7 @@ dialog:has(.brief-builder) {
   align-self: start;
   position: sticky;
   top: 0;
-  background: rgb(8 10 30 / 28%);
+  background: rgb(9 10 13 / 28%);
   container-type: inline-size;
 }
 .gallery-caption {
@@ -1866,7 +1907,7 @@ dialog:has(.brief-builder) {
   align-items: center;
   justify-content: space-between;
   padding: 0 24px 18px;
-  background: rgb(8 10 30 / 94%);
+  background: rgb(9 10 13 / 94%);
   font-size: 13px;
   min-height: 50px;
 }

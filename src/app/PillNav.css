@@ -1,7 +1,7 @@
 .pill-nav {
   position: relative;
   isolation: isolate;
-  border-radius: 100px;
+  border-radius: var(--control);
   background: var(--pearl);
   padding: 4px;
 }
@@ -10,15 +10,14 @@
   pointer-events: none;
   position: absolute;
   inset: 4px calc(100% - var(--end)) 4px var(--left);
-  border-radius: 100px;
-  background: var(--glass-highlight), rgb(224 232 255 / 82%);
-  box-shadow: var(--glass-rim);
+  border-radius: 9px;
+  background: var(--selected);
 }
 .pill-nav button {
   position: relative;
   color: white;
   mix-blend-mode: difference;
-  border-radius: 100px;
+  border-radius: 9px;
   outline-offset: -3px;
 }
 .pill-nav button:focus-visible {
@@ -45,10 +44,10 @@
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .pill-nav[data-travel] {
-    background: #121631;
+    background: #17181b;
   }
   .pill-nav[data-travel]::before {
-    background: #eef3ff;
+    background: #f2f1ec;
     transition: none;
   }
   .pill-nav button {
