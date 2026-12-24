@@ -39,7 +39,7 @@ Write a **Designer note** that says exactly what to borrow, such as "the narrow 
     id: 'purpose',
     title: 'Reference purpose',
     also: 'borrow avoid focus aspects inspiration only typography layout color imagery spacing illustration guide',
-    text: `**Reference purpose** tells the agent how to use an image. Open a reference and expand it to set:
+    text: `**Reference purpose** tells the agent how to use an image. Select a reference’s title to open it, then expand this section to set:
 
 - **Focus:** Typography, Layout, Color, Imagery, Spacing or Illustration.
 - **Borrow:** the part worth taking.

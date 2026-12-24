@@ -72,7 +72,8 @@ test('glass actions and layout controls respect accessibility settings', async (
   const lens = segment.locator('.layout-lens')
   await expect(lens).toHaveCSS('transition-duration', '0s')
   await expect(lens).toHaveCSS('background-color', 'rgb(242, 241, 236)')
-  await expect(page.locator('#library-sidebar')).toHaveCSS('backdrop-filter', /url\(/)
+  // An SVG filter here can leave a purple block after the sidebar is hidden and shown.
+  await expect(page.locator('#library-sidebar')).toHaveCSS('backdrop-filter', /^blur\(\S+ saturate/)
   expect(await lens.boundingBox()).toEqual(await list.boundingBox())
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const session = await page.context().newCDPSession(page)

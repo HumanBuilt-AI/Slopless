@@ -27,9 +27,9 @@ function displacementMap(width: number, height: number, radius: number) {
   return 'data:image/svg+xml,' + encodeURIComponent(svg)
 }
 
-type Props = HTMLAttributes<HTMLElement> & { as?: 'aside' | 'div'; depth: number }
+type Props = HTMLAttributes<HTMLDivElement> & { depth: number }
 
-export function GlassSurface({ as: Tag = 'div', depth, className, children, ...props }: Props) {
+export function GlassSurface({ depth, className, children, ...props }: Props) {
   const id = useId()
   const image = useRef<SVGFEImageElement>(null)
   useEffect(() => {
@@ -62,7 +62,7 @@ export function GlassSurface({ as: Tag = 'div', depth, className, children, ...p
   }, [id, depth])
 
   return (
-    <Tag {...props} className={`glass-surface ${className ?? ''}`}>
+    <div {...props} className={`glass-surface ${className ?? ''}`}>
       <svg width="0" height="0" aria-hidden="true" style={{ position: 'absolute' }}>
         <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
           <feImage ref={image} width="100%" height="100%" preserveAspectRatio="none" result="map" />
@@ -76,6 +76,6 @@ export function GlassSurface({ as: Tag = 'div', depth, className, children, ...p
         </filter>
       </svg>
       {children}
-    </Tag>
+    </div>
   )
 }
