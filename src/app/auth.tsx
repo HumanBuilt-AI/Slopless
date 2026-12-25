@@ -3,6 +3,7 @@ import { GuestGate } from './guest'
 import { track } from './analytics'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { LoaderCircle } from 'lucide-react'
+import { copyright } from './brand-mark'
 import { authSettings, cloud } from './client'
 import { ActionButton, Brand, useAction } from './shared'
 
@@ -422,6 +423,7 @@ function AccessForm({
           <a href="/privacy">Privacy</a>
           <a href="/support">Support</a>
         </div>
+        <p className="text-center text-xs text-[var(--muted)]">{copyright}</p>
       </form>
     </div>
   )

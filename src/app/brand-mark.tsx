@@ -1,4 +1,5 @@
 import React from 'react'
+export const copyright = '© 2026 Scott Anthony Galetto. All rights reserved.'
 export function BrandMark() {
   return (
     <svg width="32" height="32" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">

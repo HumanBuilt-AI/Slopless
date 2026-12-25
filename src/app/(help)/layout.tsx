@@ -1,4 +1,4 @@
-import { Lockup } from '../brand-mark'
+import { copyright, Lockup } from '../brand-mark'
 import './help.css'
 
 export const metadata = { robots: { index: true, follow: true } }
@@ -18,7 +18,11 @@ export default function HelpLayout({ children }: { children: React.ReactNode }) 
       </header>
       <main>{children}</main>
       <footer>
-        <span>Slopless by HumanBuilt AI</span>
+        <span>
+          Slopless by HumanBuiltAI
+          <br />
+          {copyright}
+        </span>
         <a href="/">Open Slopless →</a>
       </footer>
     </div>

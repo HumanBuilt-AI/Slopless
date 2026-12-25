@@ -1,6 +1,6 @@
 import Address from './address'
 export const metadata = {
-  title: 'Use Slopless with Claude · HumanBuilt AI',
+  title: 'Use Slopless with Claude · HumanBuiltAI',
   description:
     'Connect your Slopless library to Claude, build a design brief and review a rendered design.',
 }
