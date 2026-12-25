@@ -1,7 +1,7 @@
 import { SourceStack } from './SourceStack'
 import { KeyReveal } from './KeyReveal'
 import { AgentMark } from './agent-mark'
-import { earlierGrants, groupGrants } from './agent-grants'
+import { earlierGrants, groupGrants, type AgentUse } from './agent-grants'
 import { ClaudeDesktop } from './claude-desktop'
 import { antigravityCommand, mcpEndpoint } from './mcp-setup'
 import { useEffect, useState } from 'react'
@@ -198,12 +198,19 @@ export function Connection({
   )
 }
 
-function signedIn({ granted_at }: OAuthGrant) {
-  const date = new Date(granted_at)
+function when(value: string) {
+  const date = new Date(value)
   return isNaN(date.getTime())
     ? 'an unknown date'
-    : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+    : date.toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      })
 }
+const signedIn = ({ granted_at }: OAuthGrant) => when(granted_at)
 
 function AgentSetup({
   endpoint,
@@ -215,6 +222,7 @@ function AgentSetup({
   prompt: string
 }) {
   const [grants, list] = useState<OAuthGrant[]>()
+  const [used, setUsed] = useState<AgentUse>({})
   const [problem, setProblem] = useState('')
   const [agent, select] = useState(0)
   const [open, setOpen] = useState<boolean>()
@@ -242,6 +250,14 @@ function AgentSetup({
     let version = 0
     async function refresh() {
       const request = ++version
+      // Separate, so connections still list without their last use if this lookup is slow or fails.
+      void cloud!
+        .from('slo_agent_use')
+        .select('client_id,last_used')
+        .then(({ data }) => {
+          if (data && request === version)
+            setUsed(Object.fromEntries(data.map((u) => [u.client_id, u.last_used])))
+        })
       try {
         const { data, error } = await cloud!.auth.oauth.listGrants()
         if (error) throw error
@@ -289,11 +305,15 @@ function AgentSetup({
           <p>No agents connected yet. Choose one below to get started.</p>
         ) : (
           <div className="agent-list">
-            {groupGrants(grants).map(({ name, grants: signIns }) => (
+            {groupGrants(grants, used).map(({ name, grants: signIns }) => (
               <div key={name}>
                 <div className="agent-row">
                   <strong>{name}</strong>
-                  <span>Authorized</span>
+                  <span className={used[signIns[0].client.id] ? 'used' : undefined}>
+                    {used[signIns[0].client.id]
+                      ? 'Last used ' + when(used[signIns[0].client.id])
+                      : 'No use recorded yet'}
+                  </span>
                   <button
                     type="button"
                     role="switch"
@@ -314,15 +334,18 @@ function AgentSetup({
                   <details>
                     <summary>{signIns.length} sign-ins</summary>
                     <p>
-                      {name} adds a sign-in each time it reconnects. Older ones may still be in use
-                      in another app or on another computer.
+                      {name} adds a sign-in each time it reconnects. One used recently may belong to
+                      another app or computer.
                     </p>
                     <ul>
                       {signIns.map((grant, index) => (
                         <li key={grant.client.id}>
                           <span>
-                            {signedIn(grant)}
-                            {index === 0 && ' (newest)'}
+                            {used[grant.client.id]
+                              ? 'Last used ' + when(used[grant.client.id])
+                              : 'No use recorded yet'}
+                            {index === 0 && ' (most recent)'}
+                            <small>Signed in {signedIn(grant)}</small>
                           </span>
                           <button
                             type="button"
@@ -347,11 +370,11 @@ function AgentSetup({
                       onClick={() =>
                         disconnect(
                           signIns.slice(1),
-                          'Keep only the newest ' + name + ' sign-in and disconnect the rest?',
+                          'Keep only the most recent ' + name + ' sign-in and disconnect the rest?',
                         )
                       }
                     >
-                      Keep only the newest
+                      Keep only the most recent
                     </button>
                   </details>
                 )}

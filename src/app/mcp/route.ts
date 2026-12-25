@@ -9,6 +9,7 @@ export const maxDuration = 60
 export async function POST(req: Request) {
   try {
     const store = await access(req, true)
+    if (store.markUsed) after(store.markUsed)
     const server = createSloplessServer(store, originFor(req))
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

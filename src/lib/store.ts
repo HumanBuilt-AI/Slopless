@@ -24,12 +24,17 @@ export interface Store {
   image(ref: Reference): Promise<Buffer>
   // Local libraries only. Hosted clips go straight between the browser and private storage.
   clip?(ref: Reference): Promise<Buffer>
+  // Hosted libraries only. Temporary addresses for the stored images, by reference ID.
+  links?(refs: Reference[]): Promise<Map<string, string>>
+  // Hosted agents only. Notes when this sign-in last made a request.
+  markUsed?(): Promise<void>
   issue(hash: string, data: Ticket): Promise<void>
   lookup(hash: string, consume: boolean): Promise<Ticket | null>
   cleanImages?: () => Promise<boolean>
   clearExamples?: () => void
   key?: (change: 'state' | 'create' | 'revoke') => string | boolean
 }
+export const linkMinutes = 60
 export const secret = () => randomBytes(32).toString('base64url')
 export const digest = (key: string) => createHash('sha256').update(key).digest('hex')
 export const demoImage = (key: string) =>

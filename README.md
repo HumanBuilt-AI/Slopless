@@ -84,6 +84,16 @@ npx @gltf-transform/cli simplify weld.glb small.glb --ratio 0.5 --error 0.0008
 npx @gltf-transform/cli meshopt small.glb public/paintbrush/paintbrush.glb --level high
 ```
 
+## The welcome animation
+
+On the welcome page the paintbrush marks details in four example references and paints a cut-paper note for each. The timeline, the marks and the wording are in [paintbrush-intro.ts](src/app/paintbrush-intro.ts). Keep each note about something visible in its picture. With reduced motion the first reference shows finished and still.
+
+The figure is a sheet of 40 pictures rendered from the 3D helper, with orange paint instead of yellow to match the strokes. After changing the helper model, render it again:
+
+```bash
+node --import tsx scripts/intro-frames.mts
+```
+
 ## Your library
 
 - Create a project with **+** beside **Projects**. Drop, paste, or choose a PNG or JPEG up to 4 MiB and 24 megapixels, or a GIF or MP4 up to 25 MiB. An MP4 can run up to 2 minutes. Source URLs are attribution only.
@@ -102,6 +112,10 @@ In Claude Desktop, open **Plugins → Your plugins → Add custom connector**. P
 ## Connect Claude Code and Codex
 
 For image briefs, Slopless sends Codex the complete brief as JSON in the first MCP text block, followed by the numbered JPEGs. This keeps the images visible in direct tool calls where Codex would otherwise read only `structuredContent`. The JSON includes `brief_text`, the optional `gut_check`, reference IDs and image indexes. Other clients and text-only calls keep the standard structured response. To verify delivery, check the actual image blocks alongside the brief. The server’s `image_count` alone cannot confirm what a client forwarded.
+
+Some clients, including the Gemini web app, may drop image blocks. Hosted briefs with images therefore end their reference list with an **Image files** section holding a signed link to each stored JPEG. Anyone with a link can open it for 60 minutes. Keep briefs that contain links out of public issues and pull requests.
+
+**Connect MCP** lists when each agent sign-in last made a request, once the `slo_agent_use` migration is applied. If the sign-in service is busy or unreachable, `/mcp` answers 503 so the agent retries. A 401 means the sign-in itself was rejected. Both are written to the server log with a status and code only.
 
 ### Hosted library
 
