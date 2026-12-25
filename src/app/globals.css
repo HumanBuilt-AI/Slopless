@@ -9,6 +9,11 @@
   /* One vivid colour, for the main action only. Selected controls use --selected. */
   --accent: #ff7a2b;
   --on-accent: #0b0b0c;
+  /* The main action button: off-white at rest, lime on hover and keyboard focus. */
+  --primary: #f2ede4;
+  --on-primary: #111;
+  --primary-hover: #d4f25c;
+  --primary-active: #c2e044;
   --selected: #f2f1ec;
   --control: 12px;
   --tint: rgb(255 255 255 / 13%);
@@ -484,10 +489,27 @@ footer,
 }
 .btn.primary:not(.danger-bg) {
   position: relative;
-  color: var(--on-accent);
-  background: var(--accent);
+  color: var(--on-primary);
+  background: var(--primary);
+  border-radius: 6px;
   box-shadow: none;
   font-weight: 650;
+  transition: background-color 160ms ease-out;
+}
+.btn.primary:not(.danger-bg) svg.lucide-arrow-right {
+  transition: transform 160ms ease-out;
+}
+.btn.primary:not(.danger-bg):hover:not(:disabled) svg.lucide-arrow-right {
+  transform: translateX(3px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn.primary:not(.danger-bg),
+  .btn.primary:not(.danger-bg) svg.lucide-arrow-right {
+    transition: none;
+  }
+  .btn.primary:not(.danger-bg):hover:not(:disabled) svg.lucide-arrow-right {
+    transform: none;
+  }
 }
 /* Confine the reflection to the edge. Text and icons stay at full contrast. */
 @supports (mask-composite: exclude) {
@@ -512,11 +534,11 @@ footer,
     }
   }
 }
-.btn.primary:not(.danger-bg):hover:not(:disabled) {
-  background-color: #ff9552;
+.btn.primary:not(.danger-bg):is(:hover, :focus-visible):not(:disabled) {
+  background-color: var(--primary-hover);
 }
 .btn.primary:not(.danger-bg):active:not(:disabled) {
-  background-color: #e86612;
+  background-color: var(--primary-active);
 }
 .btn.primary:not(.danger-bg):disabled {
   background: var(--tint);
