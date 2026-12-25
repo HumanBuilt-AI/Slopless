@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import sharp from 'sharp'
 import { currentSettings, resolveDirection } from '../lib/directions'
-import { digest, invite, demoImage, type Store } from '../lib/store'
+import { digest, invite, demoImage, linkMinutes, type Store } from '../lib/store'
 import { projectName, noteText, sourceUrl, same, type Reference } from '../lib/model'
 import { makeBrief } from '../lib/brief'
 import { previewLimit, selectionLimit } from '../lib/selection'
@@ -157,6 +157,31 @@ async function readImage(store: Store, r: Reference, size: number) {
   } catch {
     // A missing object must not change the IDs or captions of the remaining images.
     return null
+  }
+}
+
+// Some clients drop image blocks before the model sees them. A link lets those agents fetch the file.
+async function imageLinks(store: Store, rows: Reference[]) {
+  if (!store.links || !rows.length) return []
+  try {
+    const links = await store.links(rows)
+    const lines = rows.flatMap((r) => {
+      const url = links.get(r.id)
+      return url ? [JSON.stringify(r.title) + ' · ' + r.id + ' · ' + url] : []
+    })
+    if (!lines.length) return []
+    return [
+      '',
+      'Image files',
+      'If you cannot see the numbered images, or need an original file, download it here. Links expire after ' +
+        linkMinutes +
+        ' minutes and open without signing in, so keep them private and never publish them.',
+      ...lines,
+    ]
+  } catch (e) {
+    // The brief and its images are still useful without links.
+    console.warn('Slopless image links unavailable', e instanceof Error ? e.message : 'unknown')
+    return []
   }
 }
 
@@ -337,12 +362,14 @@ export function createSloplessServer(store: Store, origin: string) {
         include_images !== false,
         image_detail === 'full',
       )
+      const links = include_images !== false ? await imageLinks(store, loaded.rows) : []
       const plan = reviewPlan(args.task)
       // Some clients consume only structuredContent. Keep both representations identical.
       const briefText =
         overview +
         [
           brief.renderText(captions),
+          ...links,
           '',
           'Rendered review',
           reviewInstructions,

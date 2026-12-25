@@ -103,6 +103,10 @@ In Claude Desktop, open **Plugins → Your plugins → Add custom connector**. P
 
 For image briefs, Slopless sends Codex the complete brief as JSON in the first MCP text block, followed by the numbered JPEGs. This keeps the images visible in direct tool calls where Codex would otherwise read only `structuredContent`. The JSON includes `brief_text`, the optional `gut_check`, reference IDs and image indexes. Other clients and text-only calls keep the standard structured response. To verify delivery, check the actual image blocks alongside the brief. The server’s `image_count` alone cannot confirm what a client forwarded.
 
+Some clients, including the Gemini web app, may drop image blocks. Hosted briefs with images therefore end their reference list with an **Image files** section holding a signed link to each stored JPEG. Anyone with a link can open it for 60 minutes. Keep briefs that contain links out of public issues and pull requests.
+
+**Connect MCP** lists when each agent sign-in last made a request, once the `slo_agent_use` migration is applied. If the sign-in service is busy or unreachable, `/mcp` answers 503 so the agent retries. A 401 means the sign-in itself was rejected. Both are written to the server log with a status and code only.
+
 ### Hosted library
 
 If you saved your references in the web app, use **slopless_cloud**. The local **slopless** and **slopless_http** servers read a separate SQLite library, even when project names match. No copying or syncing is needed for hosted access.

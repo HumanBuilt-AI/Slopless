@@ -215,7 +215,9 @@ You don't need to memorize these. Say "use Slopless" with your task and the agen
     also: 'permission access revoke disconnect remove safe security see read private grant',
     text: `A connected agent can read notes, images, Directions and saved Gut Check reactions across all your projects. Naming a project narrows one request but doesn't limit the permission. Agents can't change your Directions or save an image without you confirming it.
 
-To remove access, open **Connect MCP** and switch the agent off.`,
+Briefs with images include private links to the originals for agents that can't show images. The links expire after an hour.
+
+**Connect MCP** shows when each agent was last used. To remove access, switch the agent off there.`,
   },
   {
     id: 'trouble',
