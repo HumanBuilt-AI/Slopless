@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   )
 })
 
-test('the background drifts, stirs under the mouse and holds still for reduced motion', async ({
+test('the background drifts, follows the mouse and holds still for reduced motion', async ({
   page,
 }) => {
   // Count what is drawn to the background canvas.
@@ -21,6 +21,12 @@ test('the background drifts, stirs under the mouse and holds still for reduced m
         gl.drawArrays = (...a: [number, number, number]) => {
           ;(window as any).draws = ((window as any).draws || 0) + 1
           draw(...a)
+        }
+        const vectors = gl.uniform4fv.bind(gl)
+        gl.uniform4fv = (at: WebGLUniformLocation, values: Float32Array) => {
+          // Four twirls of four numbers each. The mouse trail is longer.
+          if (values.length === 16) (window as any).turned = values.some((value) => value !== 0)
+          vectors(at, values)
         }
         const weights = gl.uniform1fv.bind(gl)
         gl.uniform1fv = (at: WebGLUniformLocation, values: Float32Array) => {
@@ -41,6 +47,10 @@ test('the background drifts, stirs under the mouse and holds still for reduced m
   await page.mouse.move(800, 500, { steps: 12 })
   await expect.poll(stirred).toBe(true)
   await expect.poll(stirred).toBe(false)
+  const turned = () => page.evaluate(() => (window as any).turned as boolean)
+  await page.mouse.click(800, 700)
+  await expect.poll(turned).toBe(true)
+  await expect.poll(turned).toBe(false)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()

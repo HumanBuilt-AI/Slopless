@@ -4,23 +4,26 @@ import { useEffect, useRef } from 'react'
 
 // Adapted from React Bits Grainient by David Haz (see public/react-bits-license.txt).
 // https://www.reactbits.dev/backgrounds/grainient
-// Kept: the drifting gradient, soft sheen, film grain and the way a passing mouse stirs it.
-// Left out: click swirls and the intro, because people click here to work.
+// The settings are those of its demo page, which Scott asked for. Only the colours and
+// brightness differ. Options that Slopless never uses are left out.
 
-// Charcoal and navy, ending in a low glow of the paintbrush's orange. Dark enough that the
-// muted text stays well above 4.5:1 wherever the glow drifts.
-const colors = ['#08090b', '#0f1219', '#151b2a', '#1c2334', '#4a2614']
-const angle = (118 * Math.PI) / 180
-const speed = 0.3
-// The drift does not need every frame, and each one repaints the glass above it. Stirring
-// does, or it would trail the mouse in steps.
+// Deep water into bright teal, then dimmed until the muted text keeps about 4.5:1 over the
+// lightest part. Raising the brightness or the last two colours costs that text its contrast.
+const colors = ['#0a0f18', '#0a2740', '#0f6d8f', '#38c6d9', '#d6f6f0']
+const brightness = 0.37
+const angle = (55 * Math.PI) / 180
+const speed = 0.16
+const introSeconds = 1.6
+// The drift does not need every frame, and each one repaints the glass above it. Following
+// the mouse does, or it would trail in steps.
 const driftMs = 1000 / 30
+const grainMs = 1000 / 24
 
 // The mouse leaves a trail of up to this many pushes, each fading over its life in seconds.
 const maxStirs = 24
 const stirLife = 1.3
 const stirStep = 0.06
-const stirPush = 0.13
+const stirPush = 0.05
 type Stir = {
   x: number
   y: number
@@ -30,6 +33,11 @@ type Stir = {
   grow: number
   done: boolean
 }
+
+// A click turns the colours around it, up to this many at once.
+const maxTwirls = 4
+const twirlLife = 2.6
+type Twirl = { x: number; y: number; age: number; direction: number }
 
 const vertex = `#version 300 es
 out vec2 vUv;
@@ -44,15 +52,17 @@ precision highp float;
 precision highp int;
 const int COUNT = ${colors.length};
 const int STIRS = ${maxStirs};
-const float FLOW = 1.1;
-const float SCALE = 1.1;
-const float SILK = 0.25;
+const int TWIRLS = ${maxTwirls};
+const float FLOW = 0.8;
+const float SILK = 0.35;
 uniform float uAspect;
 uniform float uTime;
 uniform vec3 uRamp[COUNT];
 uniform vec2 uDir;
 uniform vec4 uStir[STIRS];
 uniform float uStirWeight[STIRS];
+uniform vec4 uTwirl[TWIRLS];
+uniform float uIntro;
 in vec2 vUv;
 out vec4 outColor;
 
@@ -86,8 +96,8 @@ vec2 drift(vec2 p, float t) {
 }
 
 float coord(vec2 p) {
-  vec2 q = p / SCALE + vec2(-uDir.y, uDir.x) * uTime * 0.45;
-  vec2 w = p + drift(q, uTime) * FLOW * SCALE;
+  vec2 q = p + vec2(-uDir.y, uDir.x) * uTime * 0.45;
+  vec2 w = p + drift(q, uTime) * FLOW * smoothstep(0.0, 1.0, uIntro);
   float extent = uAspect * abs(uDir.x) + abs(uDir.y);
   return dot(w, uDir) / extent + 0.5;
 }
@@ -113,14 +123,18 @@ vec3 encode(vec3 c) {
 
 void main() {
   vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
-  float touched = 0.0;
   for (int i = 0; i < STIRS; i++) {
     float w = uStirWeight[i];
     if (w <= 0.0) continue;
     vec2 d = p - uStir[i].xy;
-    float near = w * exp(-dot(d, d) / 0.045);
-    p -= uStir[i].zw * near;
-    touched += near * length(uStir[i].zw);
+    p -= uStir[i].zw * w * exp(-dot(d, d) / 0.045);
+  }
+  for (int i = 0; i < TWIRLS; i++) {
+    float turn = uTwirl[i].z;
+    if (turn == 0.0) continue;
+    vec2 d = p - uTwirl[i].xy;
+    float a = turn * exp(-dot(d, d) / (uTwirl[i].w * uTwirl[i].w));
+    p = uTwirl[i].xy + mat2(cos(a), -sin(a), sin(a), cos(a)) * d;
   }
   float raw = coord(p);
   float along = clamp(raw, 0.0, 1.0);
@@ -134,9 +148,7 @@ void main() {
   float diffuse = dot(normal, light) - light.z;
   float sheen = (diffuse * 0.35 + max(diffuse, 0.0) * diffuse * 0.6) * SILK;
   lab = uRamp[0] + (lab - uRamp[0]) * (1.0 + sheen);
-  // Most of the page is one dark tone, where a stir alone would not show. Light it a little,
-  // up to a level that small text still reads over.
-  lab.x = mix(lab.x, max(lab.x, 0.36), 0.85 * (1.0 - exp(-touched * 9.0)));
+  lab = mix(uRamp[0], lab, smoothstep(0.0, 1.0, uIntro * 1.5 - length(vUv - 0.5) * 0.6));
   outColor = vec4(encode(labToRgb(lab)), 1.0);
 }`
 
@@ -144,6 +156,7 @@ const grain = `#version 300 es
 precision highp float;
 uniform sampler2D uField;
 uniform float uGrainSize;
+uniform float uFrame;
 in vec2 vUv;
 out vec4 outColor;
 
@@ -166,16 +179,16 @@ float clump(vec2 p) {
 
 void main() {
   vec3 color = texture(uField, vUv).rgb;
-  vec2 pixel = gl_FragCoord.xy;
+  vec2 pixel = gl_FragCoord.xy + uFrame * vec2(17.0, 59.0);
   float fine = hash(pixel) + hash(pixel + 7.13) - 1.0;
   float coarse = (clump(pixel / uGrainSize) - 0.5) * 2.0;
   float speck = mix(fine, coarse, clamp(uGrainSize - 1.0, 0.0, 1.0) * 0.8);
   float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-  color += speck * 0.07 * (0.45 + 2.2 * luma * (1.0 - luma));
-  outColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+  color += speck * 0.08 * (0.45 + 2.2 * luma * (1.0 - luma));
+  outColor = vec4(clamp(color, 0.0, 1.0) * ${brightness}, 1.0);
 }`
 
-/** Oklab, so navy blends into orange without a muddy band between them. */
+/** Oklab, so the blues blend into teal without a muddy band between them. */
 function toLab(hex: string) {
   const [r, g, b] = [1, 3, 5].map((i) => {
     const v = parseInt(hex.slice(i, i + 2), 16) / 255
@@ -236,18 +249,26 @@ function paint(canvas: HTMLCanvasElement) {
   const uTime = gl.getUniformLocation(fieldProgram, 'uTime')
   const uStir = gl.getUniformLocation(fieldProgram, 'uStir')
   const uStirWeight = gl.getUniformLocation(fieldProgram, 'uStirWeight')
+  const uTwirl = gl.getUniformLocation(fieldProgram, 'uTwirl')
+  const uIntro = gl.getUniformLocation(fieldProgram, 'uIntro')
+  const uFrame = gl.getUniformLocation(grainProgram, 'uFrame')
   const uGrainSize = gl.getUniformLocation(grainProgram, 'uGrainSize')
 
   const still = window.matchMedia('(prefers-reduced-motion: reduce)')
   let time = 0
+  let intro = 0
+  let grainFrame = 0
+  let grainAge = 0
   let last = 0
   let raf = 0
   let half = [1, 1]
   const stirs = new Float32Array(maxStirs * 4)
   const weights = new Float32Array(maxStirs)
   const trail: Stir[] = []
+  const turns = new Float32Array(maxTwirls * 4)
+  const twirls: Twirl[] = []
   // From the middle of the page, with y up and the page one unit tall, as the shader sees it.
-  const mouse = { x: 0, y: 0, easedX: 0, easedY: 0, inside: false }
+  const mouse = { x: 0, y: 0, easedX: 0, easedY: 0, vx: 0, inside: false }
 
   /** Follow the mouse a little behind and turn its path into fading pushes. */
   const stir = (seconds: number) => {
@@ -258,6 +279,7 @@ function paint(canvas: HTMLCanvasElement) {
     mouse.easedY += dy
     const vx = dx / seconds
     const vy = dy / seconds
+    mouse.vx = vx
     for (const push of trail) if (push.done) push.age += seconds
     if (mouse.inside && Math.hypot(vx, vy) > 0.02) {
       if (!trail[0] || trail[0].done) {
@@ -276,6 +298,16 @@ function paint(canvas: HTMLCanvasElement) {
     })
   }
 
+  const twirl = (seconds: number) => {
+    for (const each of twirls) each.age += seconds
+    while (twirls.length && twirls[twirls.length - 1].age > twirlLife) twirls.pop()
+    turns.fill(0)
+    twirls.forEach(({ x, y, age, direction }, i) => {
+      const strength = Math.min(1, age / 0.18) * (1 - age / twirlLife) ** 2
+      turns.set([x, y, direction * 2.4 * strength, 0.16 + 0.1 * Math.min(1, age / 0.5)], i * 4)
+    })
+  }
+
   const draw = () => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, buffer)
     gl.viewport(0, 0, half[0], half[1])
@@ -283,21 +315,32 @@ function paint(canvas: HTMLCanvasElement) {
     gl.uniform1f(uTime, time)
     gl.uniform4fv(uStir, stirs)
     gl.uniform1fv(uStirWeight, weights)
+    gl.uniform4fv(uTwirl, turns)
+    gl.uniform1f(uIntro, still.matches ? 1 : intro)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.useProgram(grainProgram)
+    gl.uniform1f(uFrame, grainFrame)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame)
     const passed = now - last
     const settled = Math.hypot(mouse.x - mouse.easedX, mouse.y - mouse.easedY) < 0.001
-    if (last && !trail.length && settled && passed < driftMs - 2) return
+    const busy = trail.length || twirls.length || intro < 1 || !settled
+    if (last && !busy && passed < driftMs - 2) return
     if (last) {
       const seconds = Math.min(passed, 100) / 1000
       time += seconds * speed
+      intro = Math.min(1, intro + seconds / introSeconds)
+      grainAge += passed
+      if (grainAge > grainMs) {
+        grainAge = 0
+        grainFrame = (grainFrame + 1) % 97
+      }
       stir(seconds)
+      twirl(seconds)
     }
     last = now
     draw()
@@ -315,6 +358,12 @@ function paint(canvas: HTMLCanvasElement) {
     mouse.y = (top + height / 2 - event.clientY) / height
     // Coming back in from elsewhere is not a stroke across the page.
     if (!mouse.inside) Object.assign(mouse, { easedX: mouse.x, easedY: mouse.y, inside: true })
+  }
+  const press = (event: PointerEvent) => {
+    if (event.pointerType === 'touch' || still.matches) return
+    move(event)
+    twirls.unshift({ x: mouse.x, y: mouse.y, age: 0, direction: mouse.vx < 0 ? 1 : -1 })
+    if (twirls.length > maxTwirls) twirls.pop()
   }
   const leave = () => {
     mouse.inside = false
@@ -342,6 +391,7 @@ function paint(canvas: HTMLCanvasElement) {
   still.addEventListener('change', run)
   document.addEventListener('visibilitychange', run)
   window.addEventListener('pointermove', move, { passive: true })
+  window.addEventListener('pointerdown', press, { passive: true })
   document.documentElement.addEventListener('pointerleave', leave)
   resize()
   run()
@@ -353,6 +403,7 @@ function paint(canvas: HTMLCanvasElement) {
     still.removeEventListener('change', run)
     document.removeEventListener('visibilitychange', run)
     window.removeEventListener('pointermove', move)
+    window.removeEventListener('pointerdown', press)
     document.documentElement.removeEventListener('pointerleave', leave)
     gl.deleteTexture(texture)
     gl.deleteFramebuffer(buffer)

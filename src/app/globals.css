@@ -55,7 +55,7 @@ body::before {
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(118deg, #0a0c10, #0f1219 25%, #151b2a 50%, #1c2334 78%, #4a2614);
+  background: linear-gradient(55deg, #040609, #040e18, #062835, #154950, #4f5b59);
 }
 .backdrop canvas {
   display: block;
