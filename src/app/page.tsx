@@ -33,6 +33,7 @@ import { FlipCard } from './FlipCard'
 import { ReferenceBack } from './reference-back'
 import { ProjectFolders } from './project-folders'
 import { AppIcon, type AppIconName } from './app-icon'
+import { SidebarMenu } from './sidebar-menu'
 import { SidebarProjects, useProjectsOpen } from './sidebar-projects'
 import { SidebarResize, useSidebarWidth } from './sidebar-resize'
 import { GooeyNav } from './GooeyNav'
@@ -465,86 +466,91 @@ function Workspace({ user }: { user: string }) {
   )
   const navigation = (
     <nav aria-label="Library">
-      <button aria-current={view === 'all' ? 'page' : undefined} onClick={() => go('all')}>
-        <AppIcon name="library" />
-        All references<span>{references.length}</span>
-      </button>
-      <button aria-current={view === 'starred' ? 'page' : undefined} onClick={() => go('starred')}>
-        <AppIcon name="star" />
-        Starred<span>{references.filter((x) => x.starred).length}</span>
-      </button>
-      <button
-        aria-current={view === 'discover' ? 'page' : undefined}
-        onClick={() => go('discover')}
-      >
-        <AppIcon name="compass" />
-        Discover
-      </button>
-      <button onClick={() => open('gut')}>
-        <AppIcon name="lemon" />
-        Gut Check
-      </button>
-      <button onClick={() => go('pov')}>
-        <AppIcon name="clapper" />
-        Point of View
-      </button>
-      <button
-        aria-current={view === 'directions' ? 'page' : undefined}
-        onClick={() => go('directions')}
-      >
-        <AppIcon name="signpost" />
-        Directions<span>{lib.settings.directions.length}</span>
-      </button>
-      <button aria-current={view === 'rules' ? 'page' : undefined} onClick={() => go('rules')}>
-        <AppIcon name="rules" />
-        Design rules
-      </button>
-      <SidebarProjects
-        open={projectsOpen}
-        toggle={showProjects}
-        create={() => open('project')}
-        branches={
-          projects.length
-            ? projects.map((p, i) => ({
-                id: p,
-                label: p,
-                icon: <ProjectDot i={i} />,
-                count: references.filter((x) => x.project === p).length,
-                current: project === p,
-                select: () => go('project', p),
-              }))
-            : [
-                {
-                  id: '',
-                  label: 'Create a project',
-                  icon: <AppIcon name="folder" />,
-                  select: () => open('project'),
-                },
-              ]
-        }
-      />
-      <button
-        className="guide-link"
-        aria-current={view === 'guide' ? 'page' : undefined}
-        onClick={() => go('guide')}
-      >
-        <AppIcon name="rocket" />
-        Get started
-      </button>
-      {playing && <SidebarReplay replay={replay} />}
-      {!setup.dismissed && view !== 'guide' && (
-        <SetupReminder progress={progress} actions={setupActions} />
-      )}
-      <div className="lower">
-        <button onClick={() => begin(true)}>
-          <AppIcon name="play" />
-          Quick start
+      <SidebarMenu>
+        <button aria-current={view === 'all' ? 'page' : undefined} onClick={() => go('all')}>
+          <AppIcon name="library" />
+          All references<span>{references.length}</span>
         </button>
-        <button onClick={() => open('connect')}>
-          <AppIcon name="plug" />
-          Connect MCP{lib.keyActive && <i className="active-key" />}
+        <button
+          aria-current={view === 'starred' ? 'page' : undefined}
+          onClick={() => go('starred')}
+        >
+          <AppIcon name="star" />
+          Starred<span>{references.filter((x) => x.starred).length}</span>
         </button>
-      </div>
+        <button
+          aria-current={view === 'discover' ? 'page' : undefined}
+          onClick={() => go('discover')}
+        >
+          <AppIcon name="compass" />
+          Discover
+        </button>
+        <button onClick={() => open('gut')}>
+          <AppIcon name="lemon" />
+          Gut Check
+        </button>
+        <button onClick={() => go('pov')}>
+          <AppIcon name="clapper" />
+          Point of View
+        </button>
+        <button
+          aria-current={view === 'directions' ? 'page' : undefined}
+          onClick={() => go('directions')}
+        >
+          <AppIcon name="signpost" />
+          Directions<span>{lib.settings.directions.length}</span>
+        </button>
+        <button aria-current={view === 'rules' ? 'page' : undefined} onClick={() => go('rules')}>
+          <AppIcon name="rules" />
+          Design rules
+        </button>
+        <SidebarProjects
+          open={projectsOpen}
+          toggle={showProjects}
+          create={() => open('project')}
+          branches={
+            projects.length
+              ? projects.map((p, i) => ({
+                  id: p,
+                  label: p,
+                  icon: <ProjectDot i={i} />,
+                  count: references.filter((x) => x.project === p).length,
+                  current: project === p,
+                  select: () => go('project', p),
+                }))
+              : [
+                  {
+                    id: '',
+                    label: 'Create a project',
+                    icon: <AppIcon name="folder" />,
+                    select: () => open('project'),
+                  },
+                ]
+          }
+        />
+        <button
+          className="guide-link"
+          aria-current={view === 'guide' ? 'page' : undefined}
+          onClick={() => go('guide')}
+        >
+          <AppIcon name="rocket" />
+          Get started
+        </button>
+        {playing && <SidebarReplay replay={replay} />}
+        {!setup.dismissed && view !== 'guide' && (
+          <SetupReminder progress={progress} actions={setupActions} />
+        )}
+        <div className="lower">
+          <button onClick={() => begin(true)}>
+            <AppIcon name="play" />
+            Quick start
+          </button>
+          <button onClick={() => open('connect')}>
+            <AppIcon name="plug" />
+            Connect MCP{lib.keyActive && <i className="active-key" />}
+          </button>
+        </div>
+      </SidebarMenu>
       <button
         aria-label={cloud ? 'Account settings' : 'Workspace'}
         title={cloud ? 'Account settings' : 'Workspace settings'}
@@ -593,12 +599,7 @@ function Workspace({ user }: { user: string }) {
           Drop an image or short video to add it
         </div>
       )}
-      <aside
-        className="glass-surface"
-        id="library-sidebar"
-        ref={sidebar}
-        data-setup={reminder || undefined}
-      >
+      <aside id="library-sidebar" ref={sidebar} data-setup={reminder || undefined}>
         <div className="rail-top">
           <Brand home={() => begin(true)} />
           <button
