@@ -8,6 +8,7 @@ import './globals.css'
 import './directions.css'
 import { Splash, splashDecision } from './splash'
 import { Backdrop } from './backdrop'
+import { showGradient } from './background'
 import './splash.css'
 export const metadata = {
   title: 'Slopless — Reference library',
@@ -35,7 +36,7 @@ export default function Root({ children }: { children: React.ReactNode }) {
       </head>
       <body>
         <Splash />
-        <Backdrop />
+        {showGradient && <Backdrop />}
         {children}
       </body>
     </html>

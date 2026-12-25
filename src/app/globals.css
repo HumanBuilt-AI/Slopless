@@ -33,7 +33,7 @@
 }
 body {
   margin: 0;
-  background-color: #050609;
+  background-color: #000;
   color: var(--ink);
   font: 15px/1.45 var(--text);
   letter-spacing: -0.004em;
@@ -45,10 +45,10 @@ body::before {
   inset: 0;
   z-index: -2;
   pointer-events: none;
-  background: #050609;
+  background: #000;
 }
-/* A slow, grainy gradient drawn in backdrop.tsx. The CSS one is what shows before it is
-   drawn, and stays where the browser cannot draw it. */
+/* Off for now, see background.ts. A slow, grainy gradient drawn in backdrop.tsx. The CSS one
+   is what shows before it is drawn, and stays where the browser cannot draw it. */
 .backdrop {
   position: fixed;
   inset: 0;
