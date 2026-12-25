@@ -18,7 +18,7 @@ dialog:has(.gut) > section {
   overflow: auto;
   overscroll-behavior: contain;
   border-radius: 20px;
-  background: rgb(27 28 31 / 94%);
+  background: rgb(32 27 24 / 94%);
   box-shadow:
     var(--edge),
     0 24px 80px rgb(0 0 0 / 40%);
@@ -71,7 +71,7 @@ dialog:has(.gut) > section {
   max-height: 100%;
   max-width: 100%;
   border-radius: 14px;
-  box-shadow: 0 6px 20px #04072140;
+  box-shadow: 0 6px 20px #0a090840;
   user-select: none;
   will-change: transform;
 }
@@ -188,7 +188,7 @@ dialog:has(.gut) > section {
   width: 100%;
   object-fit: contain;
   height: clamp(180px, var(--gut-height) - 350px, 480px);
-  filter: drop-shadow(0 3px 6px #04072120);
+  filter: drop-shadow(0 3px 6px #0a090820);
 }
 .gut-option:hover span {
   text-decoration: underline;

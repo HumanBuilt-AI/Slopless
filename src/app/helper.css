@@ -31,7 +31,7 @@
   height: var(--figure);
   /* The dark shadow lifts the figure off images. The faint light behind it keeps the dark arms
      and legs readable on the near-black page, where a dark shadow disappears. */
-  filter: drop-shadow(0 6px 9px rgb(3 4 14 / 75%)) drop-shadow(0 0 18px rgb(218 210 255 / 36%));
+  filter: drop-shadow(0 6px 9px rgb(5 5 4 / 75%)) drop-shadow(0 0 18px rgb(255 214 170 / 16%));
 }
 .helper-figure > * {
   position: absolute;
@@ -60,7 +60,7 @@
   margin: 40px 5px 10px 27px;
   border-radius: 50%;
   background: #efe3cc;
-  filter: drop-shadow(0 6px 9px rgb(3 4 14 / 75%)) drop-shadow(0 0 16px rgb(218 210 255 / 30%));
+  filter: drop-shadow(0 6px 9px rgb(5 5 4 / 75%)) drop-shadow(0 0 16px rgb(255 214 170 / 14%));
 }
 .helper-launcher.tucked::before {
   content: '';
@@ -114,10 +114,10 @@
 /* Frosted glass with a fine grain. Colors inside are brighter than the page's, because
    any design in the library can be behind it. */
 .helper-chat {
-  --muted: #e6e7ea;
-  --paint: #d4f25c;
-  --tint: rgb(255 255 255 / 9%);
-  --hover: rgb(255 255 255 / 15%);
+  --muted: #ebe2d5;
+  --paint: var(--focus);
+  --tint: rgb(242 226 205 / 9%);
+  --hover: rgb(242 226 205 / 15%);
   display: flex;
   flex-direction: column;
   width: min(384px, calc(100vw - 24px));
@@ -130,7 +130,7 @@
   backdrop-filter: var(--speech-frost);
   box-shadow:
     var(--speech-edge),
-    0 24px 80px rgb(8 10 30 / 45%);
+    0 24px 80px rgb(13 11 10 / 45%);
   overflow: hidden;
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
@@ -275,7 +275,7 @@
   margin: 0 12px;
   padding: 6px 6px 6px 16px;
   border-radius: 22px;
-  background: rgb(10 11 14 / 30%);
+  background: rgb(13 11 9 / 30%);
   box-shadow: var(--edge);
 }
 .helper-chat form:focus-within {

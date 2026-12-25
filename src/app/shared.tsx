@@ -91,7 +91,8 @@ export function Modal({
     </dialog>
   )
 }
-const projectColors = ['#ff9b69', '#62e0ff', '#a6ee93', '#ffcd53', '#cfb2ff', '#ff9fbc']
+// Cut paper: tomato, dusty blue, olive, mustard, plum and clay.
+const projectColors = ['#dc4d33', '#6d9cb8', '#929b45', '#e0a83c', '#97608a', '#d99b86']
 export function projectColor(i: number) {
   return projectColors[i % projectColors.length]
 }

@@ -58,7 +58,7 @@ nav .setup-reminder button svg.setup-meter {
   height: 24px;
 }
 .setup-meter [data-done='true'] {
-  stroke: #a6eecc;
+  stroke: var(--good);
 }
 .setup-meter path {
   stroke: var(--ink, currentColor);
@@ -121,7 +121,7 @@ nav .setup-reminder button > .setup-mark:not(.avatar) {
 }
 .setup-mark:has(svg),
 nav .setup-reminder button > .setup-mark:has(svg) {
-  background: #a6eecc;
+  background: var(--good);
   color: var(--on-accent);
   border-color: transparent;
 }

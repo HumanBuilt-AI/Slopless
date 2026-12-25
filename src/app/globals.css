@@ -2,31 +2,37 @@
 
 :root {
   color-scheme: dark;
-  --ink: #fff;
-  --muted: #cfd0d3;
-  --line: rgb(255 255 255 / 17%);
-  --pearl: rgb(17 18 21 / 46%);
-  /* One vivid colour (lime) for small accents. Selected controls use --selected. */
-  --accent: #d4f25c;
-  --on-accent: #0b0b0c;
-  /* The main action button: off-white at rest, lime on hover and keyboard focus. */
+  --page: #14110f;
+  --ink: #f2ede4;
+  --muted: #c2b8aa;
+  --line: rgb(242 226 205 / 17%);
+  --pearl: #1e1a17;
+  /* One vivid colour, the orange of the paintbrush, for small accents. Selected controls use
+     --selected. */
+  --accent: #ff7a2b;
+  --on-accent: #1a100a;
+  /* The keyboard focus ring, lighter than --accent so it shows around an orange button. */
+  --focus: #ffc08f;
+  /* Finished, connected and saved. */
+  --good: #b9c56b;
+  /* The main action button: cream at rest, orange on hover and keyboard focus. */
   --primary: #f2ede4;
-  --on-primary: #111;
-  --primary-hover: #d4f25c;
-  --primary-active: #c2e044;
-  --selected: #f2f1ec;
+  --on-primary: #1a1512;
+  --primary-hover: #ff7a2b;
+  --primary-active: #e96717;
+  --selected: #f2ede4;
   --control: 12px;
-  --tint: rgb(255 255 255 / 13%);
-  --hover: rgb(255 255 255 / 21%);
-  --edge: inset 0 1px 0 rgb(255 255 255 / 15%), inset 0 0 0 1px rgb(255 255 255 / 10%);
+  --tint: rgb(242 226 205 / 11%);
+  --hover: rgb(242 226 205 / 18%);
+  --edge: inset 0 0 0 1px rgb(242 226 205 / 15%);
   --frost: blur(38px) saturate(130%);
   /* Frosted glass for the characters' speech cards: cloudier than the sidebar. The brightness
      cut keeps white text readable when a white design is behind the glass. */
   --speech-glass:
-    linear-gradient(155deg, rgb(255 255 255 / 11%), rgb(255 255 255 / 2%) 45%), rgb(76 80 91 / 50%);
+    linear-gradient(155deg, rgb(242 226 205 / 11%), rgb(242 226 205 / 2%) 45%), rgb(90 78 68 / 50%);
   --speech-frost: blur(26px) saturate(150%) brightness(0.4);
-  --speech-solid: #3a3c43;
-  --speech-edge: inset 0 1px 0 rgb(255 255 255 / 34%), inset 0 0 0 1px rgb(255 255 255 / 17%);
+  --speech-solid: #40372f;
+  --speech-edge: inset 0 1px 0 rgb(242 226 205 / 34%), inset 0 0 0 1px rgb(242 226 205 / 17%);
   --text: 'Figtree Variable', sans-serif;
   --display: 'Funnel Display Variable', sans-serif;
   --wordmark: 'Gabarito Variable', sans-serif;
@@ -38,7 +44,7 @@
 }
 body {
   margin: 0;
-  background-color: #000;
+  background-color: var(--page);
   color: var(--ink);
   font: 15px/1.45 var(--text);
   letter-spacing: -0.004em;
@@ -50,7 +56,7 @@ body::before {
   inset: 0;
   z-index: -2;
   pointer-events: none;
-  background: #000;
+  background: var(--page);
 }
 /* Off for now, see background.ts. A slow, grainy gradient drawn in backdrop.tsx. The CSS one
    is what shows before it is drawn, and stays where the browser cannot draw it. */
@@ -105,13 +111,13 @@ svg.lucide {
   flex: none;
 }
 ::selection {
-  color: white;
-  background: #125db4;
+  color: var(--on-accent);
+  background: var(--accent);
 }
 :focus-visible,
 .search:focus-within,
 .sort:focus-within {
-  outline: 3px solid #9edaff;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 h1,
@@ -155,13 +161,13 @@ textarea {
   max-width: 100%;
 }
 option {
-  background: #292a2d;
-  color: white;
+  background: #302924;
+  color: var(--ink);
 }
 .glass-surface {
   --glass-edge:
-    inset 0 1px 0 rgb(255 255 255 / 62%), inset 1px 0 1px rgb(211 229 255 / 36%),
-    inset -1px -1px 1px rgb(212 234 255 / 32%), inset 0 0 10px rgb(201 221 255 / 14%);
+    inset 0 1px 0 rgb(242 226 205 / 62%), inset 1px 0 1px rgb(242 226 205 / 36%),
+    inset -1px -1px 1px rgb(242 226 205 / 32%), inset 0 0 10px rgb(242 226 205 / 14%);
 }
 /* --rail-width is the size someone dragged to. sidebar-resize.tsx shares these limits. */
 .shell {
@@ -176,11 +182,11 @@ aside {
   flex-direction: column;
   overflow: auto;
   scrollbar-width: thin;
-  background: linear-gradient(135deg, #ffffff1f, transparent 32%), var(--pearl);
+  background: rgb(242 226 205 / 4%);
   /* No SVG refraction here: Chrome can paint its displacement map as a solid purple
      block after the sidebar is hidden and shown, and a bend is invisible over a soft gradient. */
   backdrop-filter: blur(4px) saturate(130%);
-  border-right: 1px solid rgb(212 234 255 / 22%);
+  border-right: 1px solid rgb(242 226 205 / 12%);
 }
 .sidebar-resize {
   position: fixed;
@@ -195,7 +201,7 @@ aside {
   position: absolute;
   inset: 0 auto 0 2px;
   width: 3px;
-  background: #fff;
+  background: var(--ink);
   opacity: 0;
   transition: opacity 0.16s;
 }
@@ -315,7 +321,7 @@ nav button:hover,
   color: var(--ink);
 }
 nav button[aria-current] {
-  background: var(--hover);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
   color: var(--ink);
   font-weight: 600;
 }
@@ -351,7 +357,7 @@ nav .group-title .group-toggle {
 .dot,
 .active-key {
   display: inline-block;
-  background: #65ed9a;
+  background: var(--good);
   border-radius: 50%;
   height: 8px;
   width: 8px;
@@ -577,7 +583,7 @@ footer,
   backdrop-filter: var(--frost);
   border-radius: var(--control);
   height: 42px;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
+  box-shadow: inset 0 0 0 1px rgb(242 226 205 / 10%);
 }
 .search {
   margin-right: auto;
@@ -601,7 +607,7 @@ input[type='search']::-webkit-search-cancel-button {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #b9babd;
+  color: #b3a89a;
   font-weight: 400;
   opacity: 1;
 }
@@ -652,7 +658,7 @@ textarea::placeholder {
     box-shadow: none;
   }
   #library-sidebar {
-    background: #333437;
+    background: #3b332d;
   }
 }
 .toggle svg.lucide {
@@ -706,7 +712,7 @@ textarea::placeholder {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  border: 1px solid rgb(255 255 255 / 15%);
+  border: 1px solid rgb(242 226 205 / 15%);
 }
 .thumb img,
 .sample img {
@@ -725,8 +731,8 @@ textarea::placeholder {
   gap: 5px;
   padding: 3px 9px 3px 7px;
   border-radius: 99px;
-  background: rgb(9 10 13 / 72%);
-  color: white;
+  background: rgb(11 10 9 / 72%);
+  color: var(--ink);
   font-size: 12px;
   line-height: 18px;
 }
@@ -786,7 +792,7 @@ textarea::placeholder {
 }
 .icon.favorite[aria-pressed='true'],
 .favorite:hover {
-  color: #ffda58;
+  color: #f0bd4e;
 }
 .list article {
   border-bottom: 1px solid var(--line);
@@ -856,7 +862,7 @@ textarea::placeholder {
   height: 17px;
   flex: none;
   margin-top: 2px;
-  accent-color: white;
+  accent-color: var(--accent);
   padding: 0;
 }
 .delete-options small {
@@ -918,7 +924,7 @@ textarea::placeholder {
 .folder-paper {
   position: absolute;
   inset: 10% 4% 50%;
-  background: #eef0f8;
+  background: #eadfcd;
   border-radius: 6% 6% 0 0 / 18% 18% 0 0;
   box-shadow: 0 -1px 5px #10153221;
 }
@@ -937,7 +943,7 @@ textarea::placeholder {
 .folder-sheet {
   display: grid;
   place-items: center;
-  background: #26272a;
+  background: #2c2622;
   transform-origin: center bottom;
 }
 .folder-sheet.front {
@@ -1020,18 +1026,18 @@ textarea::placeholder {
   font-size: 13px;
 }
 .overlay {
-  background: rgb(23 24 27 / 75%);
+  background: rgb(27 24 21 / 75%);
   backdrop-filter: var(--frost);
-  color: white;
+  color: var(--ink);
   position: fixed;
   inset: 12px;
   z-index: 30;
-  border: 2px dashed #b8d8ff;
+  border: 2px dashed var(--accent);
   border-radius: 26px;
   font-size: 21px;
 }
 .toast {
-  background: rgb(21 22 25 / 88%);
+  background: rgb(25 22 19 / 88%);
   backdrop-filter: var(--frost);
   box-shadow: var(--edge);
   border-radius: 30px;
@@ -1046,7 +1052,7 @@ textarea::placeholder {
   white-space: nowrap;
 }
 .toast svg {
-  color: #83f0ae;
+  color: var(--good);
 }
 .rules {
   max-width: 760px;
@@ -1092,7 +1098,7 @@ dialog,
   border-radius: 20px;
   border: 0;
   color: var(--ink);
-  background: rgb(27 28 31 / 88%);
+  background: rgb(32 27 24 / 88%);
   backdrop-filter: var(--frost);
   margin: auto;
   max-height: 92dvh;
@@ -1103,7 +1109,7 @@ dialog,
   scrollbar-width: thin;
 }
 dialog::backdrop {
-  background: rgb(5 6 9 / 45%);
+  background: rgb(7 6 5 / 45%);
   backdrop-filter: blur(9px);
 }
 dialog.wide {
@@ -1182,7 +1188,7 @@ dialog nav .group-title {
   width: 19px;
   height: 19px;
   flex: none;
-  accent-color: #096de2;
+  accent-color: var(--accent);
 }
 .stack :is(input:not([type='checkbox']), textarea, select) {
   width: 100%;
@@ -1219,7 +1225,7 @@ footer {
   grid-template-columns: minmax(0, 1.42fr) minmax(0, 1fr);
 }
 .viewer {
-  background: rgb(9 10 13 / 24%);
+  background: rgb(11 10 9 / 24%);
   padding: 24px;
   display: flex;
   align-items: center;
@@ -1268,7 +1274,7 @@ footer {
   margin-left: 3px;
 }
 .drop {
-  border: 1.5px dashed #ffffff61;
+  border: 1.5px dashed #f2e2cd61;
   border-radius: 18px;
   width: 100%;
   flex: 1;
@@ -1318,12 +1324,12 @@ footer {
 }
 .danger,
 [role='alert'] {
-  color: #ffb4bb;
+  color: #ffb09c;
 }
 .btn.primary.danger-bg,
 .btn.primary.danger-bg:hover:not(:disabled) {
   color: white;
-  background: #bf263f;
+  background: #b93a24;
 }
 .center {
   min-height: 100dvh;
@@ -1378,7 +1384,7 @@ code {
   color: var(--muted);
 }
 .pick-row button:last-child[aria-pressed='true'] {
-  color: #ffd7c6;
+  color: #ffc9ab;
   text-decoration: underline;
 }
 .pick-row[data-excluded='true'] button:first-child {
@@ -1563,7 +1569,7 @@ code {
 dialog header,
 .wide footer {
   position: sticky;
-  background: rgb(48 49 52 / 88%);
+  background: rgb(56 48 42 / 88%);
   backdrop-filter: var(--frost);
   z-index: 2;
 }
@@ -1829,23 +1835,23 @@ dialog header {
 }
 @media (prefers-reduced-transparency: reduce) {
   :root {
-    --pearl: #1b1c1f;
+    --pearl: #201b18;
   }
-  .btn.primary,
+  .btn.primary:not(.danger-bg),
   nav button[aria-current],
   .aspects button[aria-pressed='true'] {
     transition: none;
   }
   body::before {
     animation: none;
-    background: #2a2b2e;
+    background: #312a25;
   }
   aside,
   dialog,
   .panel,
   .wide footer,
   dialog header {
-    background: #333437;
+    background: #3b332d;
     backdrop-filter: none;
   }
 }
@@ -1906,12 +1912,12 @@ dialog header {
   font-size: 15px;
 }
 .providers .btn {
-  background: #191a22;
-  box-shadow: inset 0 0 0 1px #ffffff61;
+  background: #1e1a17;
+  box-shadow: inset 0 0 0 1px #f2e2cd61;
   position: relative;
 }
 .providers .btn:not(:disabled):hover {
-  background: #292b38;
+  background: #322b26;
 }
 .providers img {
   position: absolute;
@@ -2025,7 +2031,7 @@ dialog:has(.brief-builder) {
   align-self: start;
   position: sticky;
   top: 0;
-  background: rgb(9 10 13 / 28%);
+  background: rgb(11 10 9 / 28%);
   container-type: inline-size;
 }
 .gallery-caption {
@@ -2033,7 +2039,7 @@ dialog:has(.brief-builder) {
   align-items: center;
   justify-content: space-between;
   padding: 0 24px 18px;
-  background: rgb(9 10 13 / 94%);
+  background: rgb(11 10 9 / 94%);
   font-size: 13px;
   min-height: 50px;
 }
@@ -2095,7 +2101,7 @@ dialog:has(.brief-builder) {
   text-align: right;
 }
 .agent-row .used {
-  color: #94efbf;
+  color: var(--good);
 }
 .agent-row button {
   display: flex;
@@ -2107,7 +2113,7 @@ dialog:has(.brief-builder) {
 }
 .agent-row button::before {
   content: '';
-  background: #20b777;
+  background: #7f8a38;
   width: 44px;
   height: 26px;
   border-radius: 20px;
@@ -2207,7 +2213,7 @@ dialog:has(.brief-builder) {
   align-self: center;
   width: 4.2em;
   height: 1.9em;
-  color: #fff;
+  color: var(--ink);
   font-size: clamp(9px, 0.4em, 11px);
 }
 .beta-tag rect {
