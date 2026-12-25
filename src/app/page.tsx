@@ -32,7 +32,7 @@ import { PointOfView } from './point-of-view'
 import { FlipCard } from './FlipCard'
 import { ReferenceBack } from './reference-back'
 import { ProjectFolders } from './project-folders'
-import { PaperIcon, type PaperIconName } from './paper-icon'
+import { AppIcon, type AppIconName } from './app-icon'
 import { SidebarProjects, useProjectsOpen } from './sidebar-projects'
 import { SidebarResize, useSidebarWidth } from './sidebar-resize'
 import { GooeyNav } from './GooeyNav'
@@ -65,7 +65,7 @@ const titles = {
   settings: cloud ? 'Settings' : 'Workspace',
   menu: 'Navigation',
 }
-const icons: Partial<Record<Panel, PaperIconName>> = {
+const icons: Partial<Record<Panel, AppIconName>> = {
   gut: 'lemon',
   upload: 'add',
   edit: 'library',
@@ -465,37 +465,37 @@ function Workspace({ user }: { user: string }) {
   const navigation = (
     <nav aria-label="Library">
       <button aria-current={view === 'all' ? 'page' : undefined} onClick={() => go('all')}>
-        <PaperIcon name="library" />
+        <AppIcon name="library" />
         All references<span>{references.length}</span>
       </button>
       <button aria-current={view === 'starred' ? 'page' : undefined} onClick={() => go('starred')}>
-        <PaperIcon name="star" />
+        <AppIcon name="star" />
         Starred<span>{references.filter((x) => x.starred).length}</span>
       </button>
       <button
         aria-current={view === 'discover' ? 'page' : undefined}
         onClick={() => go('discover')}
       >
-        <PaperIcon name="compass" />
+        <AppIcon name="compass" />
         Discover
       </button>
       <button onClick={() => open('gut')}>
-        <PaperIcon name="lemon" />
+        <AppIcon name="lemon" />
         Gut Check
       </button>
       <button onClick={() => go('pov')}>
-        <PaperIcon name="clapper" />
+        <AppIcon name="clapper" />
         Point of View
       </button>
       <button
         aria-current={view === 'directions' ? 'page' : undefined}
         onClick={() => go('directions')}
       >
-        <PaperIcon name="signpost" />
+        <AppIcon name="signpost" />
         Directions<span>{lib.settings.directions.length}</span>
       </button>
       <button aria-current={view === 'rules' ? 'page' : undefined} onClick={() => go('rules')}>
-        <PaperIcon name="rules" />
+        <AppIcon name="rules" />
         Design rules
       </button>
       <SidebarProjects
@@ -516,7 +516,7 @@ function Workspace({ user }: { user: string }) {
                 {
                   id: '',
                   label: 'Create a project',
-                  icon: <PaperIcon name="folder" />,
+                  icon: <AppIcon name="folder" />,
                   select: () => open('project'),
                 },
               ]
@@ -527,7 +527,7 @@ function Workspace({ user }: { user: string }) {
         aria-current={view === 'guide' ? 'page' : undefined}
         onClick={() => go('guide')}
       >
-        <PaperIcon name="rocket" />
+        <AppIcon name="rocket" />
         Get started
       </button>
       {playing && <SidebarReplay replay={replay} />}
@@ -536,11 +536,11 @@ function Workspace({ user }: { user: string }) {
       )}
       <div className="lower">
         <button onClick={() => begin(true)}>
-          <PaperIcon name="play" />
+          <AppIcon name="play" />
           Quick start
         </button>
         <button onClick={() => open('connect')}>
-          <PaperIcon name="plug" />
+          <AppIcon name="plug" />
           Connect MCP{lib.keyActive && <i className="active-key" />}
         </button>
       </div>

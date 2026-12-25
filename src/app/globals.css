@@ -284,6 +284,13 @@ nav button:not(.icon) {
   max-width: none;
   margin: -2px;
 }
+/* The margin fills the same 26px space, so the labels line up with either icon set. */
+.line-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 2px;
+}
 nav button > span:not(.avatar) {
   margin-left: auto;
   font-size: 13px;
@@ -1091,6 +1098,11 @@ dialog header .paper-icon {
   width: 40px;
   height: 40px;
   margin: -4px -4px -4px -6px;
+}
+dialog header .line-icon {
+  width: 26px;
+  height: 26px;
+  margin: 0;
 }
 dialog header h2 {
   margin-right: auto;
