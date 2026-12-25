@@ -5,10 +5,10 @@ import type { Library, Reference } from './model'
 import { traits } from './preferences'
 
 // Everything on the page comes from what a person saved, wrote or picked. No model is called,
-// so the same library always gives the same film and poster.
+// so the same library always gives the same poster and walk.
 
 const near = 7,
-  shotLimit = 7
+  roomLimit = 5
 
 // "I love unexpected compositions, confident use of negative space" → two short titles.
 const leadIn =
@@ -78,12 +78,6 @@ export function colorsOf(r: Reference): string[] {
   const own = r.colors.length ? r.colors : (palettes[r.example as keyof typeof palettes] ?? [])
   return own.filter((c) => /^#[\da-f]{6}$/i.test(c))
 }
-const meanLight = (r: Reference) => {
-  const c = colorsOf(r)
-  return c.length ? luminance(c[0]) : 0.5
-}
-const loudness = (r: Reference) => Math.max(0, ...colorsOf(r).map(chroma))
-
 // The loudest color that keeps coming back, then a second one that stands apart from it.
 export function palette(refs: Reference[]) {
   const loud = refs.flatMap((r) => [...new Set(colorsOf(r))].filter((c) => chroma(c) > 110))
@@ -108,40 +102,6 @@ export function cast(library: Library, direction: Direction, limit = 10) {
   return [...chosen].slice(0, limit)
 }
 
-// Put a phrase on the picture that shows it best. The rest go in order.
-function pair(titles: string[], refs: Reference[]) {
-  const left = [...refs]
-  const best = (score: (r: Reference) => number) =>
-    left.reduce((a, b) => (score(b) > score(a) ? b : a), left[0])
-  return titles.slice(0, Math.min(shotLimit, refs.length)).map((title) => {
-    const t = title.toLowerCase()
-    const words = t.split(/\s+/).filter((w) => w.length > 4)
-    const said = (r: Reference) => {
-      const text = [r.title, r.note, r.description, ...r.tags].join(' ').toLowerCase()
-      return words.filter((w) => text.includes(w.slice(0, 7))).length
-    }
-    const ref = /colou?r|palette|vivid|bright/.test(t)
-      ? best(loudness)
-      : /space|minimal|airy|restrain|quiet|simple/.test(t)
-        ? best((r) => meanLight(r) - loudness(r) / 255)
-        : /cinema|dark|moody|dramatic/.test(t)
-          ? best((r) => -meanLight(r))
-          : best(said)
-    left.splice(left.indexOf(ref), 1)
-    return { title, ref }
-  })
-}
-
-export function twoLines(text: string) {
-  const words = text.split(/\s+/)
-  let cut = 0,
-    best = text.length
-  for (let i = 1; i < words.length; i++) {
-    const longest = Math.max(words.slice(0, i).join(' ').length, words.slice(i).join(' ').length)
-    if (longest < best) [cut, best] = [i, longest]
-  }
-  return cut ? [words.slice(0, cut).join(' '), words.slice(cut).join(' ')] : [text]
-}
 // The poster gives each line the full width, so short words come out huge.
 export function posterLines(text: string) {
   const words = text.split(/\s+/)
@@ -198,7 +158,7 @@ export function disagreements(direction: Direction, favor: string[]) {
   return clashes.flatMap(([trait, side, test, about]) => {
     const picked = favor.find((f) => f.toLowerCase() === trait)
     return picked && test.test(direction[side].toLowerCase())
-      ? [{ picked: picked.toLowerCase(), wrote: side, about, test }]
+      ? [{ picked: picked.toLowerCase(), wrote: side, about }]
       : []
   })
 }
@@ -210,7 +170,7 @@ export type Room = { title: string; color: string; refs: Reference[] }
 export function walk(refs: Reference[], titles: string[]): Room[] {
   const rooms: Room[] = []
   let before = black
-  for (let i = 0; i < refs.length && rooms.length < 5; i += 2) {
+  for (let i = 0; i < refs.length && rooms.length < roomLimit; i += 2) {
     const pair = refs.slice(i, i + 2)
     const colors = pair.flatMap((r) => colorsOf(r).slice(0, 3))
     const color = colors.reduce(
@@ -230,17 +190,13 @@ export function pointOfView(library: Library, settings: Settings, direction: Dir
   const refs = cast(library, direction)
   const written = phrases(direction.prefer)
   // Spread the titles across the whole text instead of taking the first few.
-  const count = Math.min(shotLimit, refs.length)
+  const count = Math.min(roomLimit, Math.ceil(refs.length / 2))
   const spread =
     written.length > count
       ? Array.from({ length: count }, (_, i) => written[Math.floor((i * written.length) / count)])
       : written
   // Without written preferences the pictures play on their own.
-  const titles = spread.length ? spread : refs.map((_, i) => gut?.favor[i] ?? '')
-  const shots = pair(titles, refs)
-  // Lines the film left out come first in the walk, so it adds something new.
-  const unused = written.filter((p) => !shots.some((s) => s.title === p))
-  const clashing = disagreements(direction, gut?.favor ?? [])
+  const titles = spread.length ? spread : (gut?.favor ?? [])
   const total = library.references.length
   const tally = new Map<string, Reference[]>()
   for (const r of library.references)
@@ -253,18 +209,12 @@ export function pointOfView(library: Library, settings: Settings, direction: Dir
   return {
     headline: headline(direction),
     refs,
-    shots,
-    rooms: walk(refs, [...unused, ...shots.map((s) => s.title)]),
-    never: phrases(direction.avoid, 24)
-      .filter((p) => !headline(direction).toLowerCase().includes(p.toLowerCase()))
-      // The poster follows Gut Check, so the film shouldn't cross out what it just picked.
-      .filter((p) => !clashing.some((c) => c.wrote === 'avoid' && c.test.test(p.toLowerCase())))
-      .slice(0, 4),
+    rooms: walk(refs, titles),
     palette: palette(refs),
     look: look(gut?.favor ?? []),
     gut,
     learns,
-    clashes: clashing,
+    clashes: disagreements(direction, gut?.favor ?? []),
     saves,
     total,
     ready: refs.length >= 3,

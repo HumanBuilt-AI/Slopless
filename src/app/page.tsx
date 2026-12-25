@@ -342,7 +342,6 @@ function Workspace({ user }: { user: string }) {
         <PointOfView
           library={lib}
           author={account.profile?.display_name}
-          paused={!!panel}
           exit={() => go('all')}
           gutCheck={() => open('gut')}
           edit={(d) => begin(false, d)}

@@ -67,10 +67,10 @@ You start with one called **Master**, which is the default. Open **Directions** 
   {
     id: 'point-of-view',
     title: 'Point of View',
-    also: 'film poster cinematic culmination finished design direction see my direction movie',
-    text: `**Point of View** in the sidebar shows your design direction as a short film and a poster. The film uses your references, with titles taken from what you wrote in your Direction. It ends on a poster. Scroll on to walk past your references to a wall of what you keep saving, then your written Direction.
+    also: 'poster walk scroll cinematic culmination finished design direction see my direction film movie',
+    text: `**Point of View** in the sidebar shows your design direction as one scrolling page. It opens on a poster made from your references. Scroll to walk past those references, with titles taken from what you wrote in your Direction, to a wall of what you keep saving. Your written Direction comes last.
 
-Gut Check changes how the poster for your default Direction is drawn, such as its corners, color and type. You need at least three references. With reduced motion turned on, the page opens on the poster and **Play film** starts the film.`,
+Gut Check changes how the poster for your default Direction is drawn, such as its corners, color and type. You need at least three references. With reduced motion turned on, the page skips the walk and shows the wall right after the poster.`,
   },
   {
     id: 'memory',
