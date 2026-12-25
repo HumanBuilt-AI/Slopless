@@ -19,7 +19,7 @@ export default function HelpLayout({ children }: { children: React.ReactNode }) 
       <main>{children}</main>
       <footer>
         <span>
-          Slopless by HumanBuilt AI
+          Slopless by HumanBuiltAI
           <br />
           {copyright}
         </span>

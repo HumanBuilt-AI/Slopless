@@ -12,7 +12,7 @@ for (const width of [320, 390, 1440]) {
       const response = await page.goto('/' + path)
       expect(response?.status()).toBe(200)
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
-      await expect(page.locator('footer')).toContainText('HumanBuilt AI')
+      await expect(page.locator('footer')).toContainText('HumanBuiltAI')
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         width,
       )

@@ -1,5 +1,5 @@
 export const metadata = {
-  title: 'Slopless privacy policy · HumanBuilt AI',
+  title: 'Slopless privacy policy · HumanBuiltAI',
   description:
     'How the hosted Slopless library and its Claude connector handle your account, references, requests and uploads.',
 }
@@ -9,7 +9,7 @@ export default function Privacy() {
       <h1>Privacy policy</h1>
       <p>Last updated December 25, 2026</p>
       <p>
-        HumanBuilt AI operates the hosted Slopless library and its connector. This policy covers{' '}
+        HumanBuiltAI operates the hosted Slopless library and its connector. This policy covers{' '}
         <a href="/">slopless.humanbuiltai.work</a> and requests to its MCP server. A separate local
         installation keeps its own library.
       </p>
@@ -96,7 +96,7 @@ export default function Privacy() {
         providers’ retention schedules. Copies already shared with Claude, downloaded or posted
         publicly must be managed separately.
       </p>
-      <h2>Contact HumanBuilt AI</h2>
+      <h2>Contact HumanBuiltAI</h2>
       <p>
         For questions about your data or to request access, correction or deletion, email{' '}
         <a href="mailto:slopless@humanbuiltai.work">slopless@humanbuiltai.work</a> or use{' '}

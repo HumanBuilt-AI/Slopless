@@ -21,7 +21,7 @@ test('MCP identifies Slopless and exposes directory titles for all five tools', 
   assert.equal(info.title, 'Slopless')
   assert.equal(info.websiteUrl, site)
   assert.equal(info.icons?.[0].src, site + '/icon.svg')
-  assert.match(info.description ?? '', /HumanBuilt AI.*design references.*design brief/)
+  assert.match(info.description ?? '', /HumanBuiltAI.*design references.*design brief/)
 
   const { tools } = await client.listTools()
   assert.equal(tools.length, 5)

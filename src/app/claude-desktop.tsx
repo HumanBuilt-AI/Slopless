@@ -5,7 +5,7 @@ export function ClaudeDesktop({ endpoint }: { endpoint: string }) {
     <section className="stack">
       <h3>Claude Desktop</h3>
       <p>
-        <strong>Slopless by HumanBuilt AI</strong> gives Claude your saved design references, notes
+        <strong>Slopless by HumanBuiltAI</strong> gives Claude your saved design references, notes
         and style preferences so it can build a brief for your project.
       </p>
       <p>

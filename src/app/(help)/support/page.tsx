@@ -1,5 +1,5 @@
 export const metadata = {
-  title: 'Slopless support · HumanBuilt AI',
+  title: 'Slopless support · HumanBuiltAI',
   description: 'Get help with sign-in, connector permissions, design briefs and account data.',
 }
 export default function Support() {
@@ -13,7 +13,7 @@ export default function Support() {
       </p>
       <p>
         If you’re signed in, you can also send a message through{' '}
-        <strong>Account settings → Feedback</strong>. Your message goes to HumanBuilt AI with your
+        <strong>Account settings → Feedback</strong>. Your message goes to HumanBuiltAI with your
         account ID.
       </p>
       <p>

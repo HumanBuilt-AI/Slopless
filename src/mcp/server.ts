@@ -263,7 +263,7 @@ export function createSloplessServer(store: Store, origin: string) {
       websiteUrl: 'https://slopless.humanbuiltai.work',
       icons: [{ src: 'https://slopless.humanbuiltai.work/icon.svg', mimeType: 'image/svg+xml' }],
       description:
-        'Slopless by HumanBuilt AI turns your saved design references and preferences into a design brief and helps you review the result against your creative direction.',
+        'Slopless by HumanBuiltAI turns your saved design references and preferences into a design brief and helps you review the result against your creative direction.',
     },
     {
       instructions:
