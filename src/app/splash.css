@@ -7,7 +7,7 @@ html[data-splash] #sl-splash {
   z-index: 1000;
   display: grid;
   place-items: center;
-  background: #050609;
+  background: #000;
   touch-action: none;
   animation: sl-splash-out 260ms 2.05s ease-out forwards;
 }
