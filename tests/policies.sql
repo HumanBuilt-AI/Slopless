@@ -18,6 +18,7 @@ grant select,insert,delete on storage.objects to authenticated;
 \ir ../supabase/migrations/20261217140500_project_changes.sql
 \ir ../supabase/migrations/20261218221151_account_settings.sql
 \ir ../supabase/migrations/20261224120000_reference_clips.sql
+\ir ../supabase/migrations/20261225120000_agent_use.sql
 insert into auth.users values ('10000000-0000-0000-0000-000000000001'),('20000000-0000-0000-0000-000000000002');
 set role authenticated;
 set test.uid='10000000-0000-0000-0000-000000000001';
@@ -144,11 +145,34 @@ set test.uid='20000000-0000-0000-0000-000000000002';
 insert into public.slo_projects(name) values('Private');
 insert into public.slo_refs(id,project,meta) values(gen_random_uuid(),'Private','{}');
 insert into public.slo_tickets(digest,expires,project,note,source) values(repeat('b',64),189,'Private','','');
+-- An agent can only stamp its own sign-in, and only the designer can read the times.
+set test.claims='{"client_id":"tool"}';
+select public.slo_agent_used();
+select public.slo_agent_used();
+do $$begin
+ assert not exists(select 1 from public.slo_agent_use);
+ begin
+   insert into public.slo_agent_use(owner,client_id) values(auth.uid(),'other');
+   raise exception 'direct write accepted';
+ exception when insufficient_privilege then null;
+ end;
+end$$;
+set test.claims='{}';
+select public.slo_agent_used();
+do $$begin
+ assert (select array_agg(client_id) from public.slo_agent_use)=array['tool'];
+end$$;
+set test.uid='10000000-0000-0000-0000-000000000001';
+do $$begin
+ assert not exists(select 1 from public.slo_agent_use);
+end$$;
+set test.uid='20000000-0000-0000-0000-000000000002';
 reset role;
 delete from auth.users where id=auth.uid();
 do $$begin
  assert not exists(select 1 from public.slo_profiles);
  assert not exists(select 1 from public.slo_feedback);
+ assert not exists(select 1 from public.slo_agent_use);
  assert not exists(select 1 from public.slo_refs where owner=auth.uid());
  assert not exists(select 1 from public.slo_tickets where owner=auth.uid());
  assert exists(select 1 from auth.users);

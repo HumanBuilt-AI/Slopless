@@ -7,7 +7,7 @@ export default function Privacy() {
   return (
     <>
       <h1>Privacy policy</h1>
-      <p>Last updated December 22, 2026</p>
+      <p>Last updated December 25, 2026</p>
       <p>
         HumanBuilt AI operates the hosted Slopless library and its connector. This policy covers{' '}
         <a href="/">slopless.humanbuiltai.work</a> and requests to its MCP server. A separate local
@@ -36,6 +36,12 @@ export default function Privacy() {
         preferences, analysis and selected images across your hosted library. A project choice
         narrows a request but does not limit the account permission. Claude receives tool results
         and handles them under its own policies.
+      </p>
+      <p>
+        A brief with images also includes a private link to each original image. A link works
+        without signing in and expires after 60 minutes, so avoid sharing a chat that contains one.
+        We record when each connected agent last made a request and show it under{' '}
+        <strong>Connect MCP</strong>.
       </p>
       <p>
         Slopless processes the arguments Claude sends, such as a task, reference choices, review

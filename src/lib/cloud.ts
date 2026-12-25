@@ -1,8 +1,8 @@
 import { conflict } from './directions'
-import { createClient } from '@supabase/supabase-js'
+import { createClient, isAuthApiError, isAuthSessionMissingError } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { Problem, clips, fields, type Clip } from './model'
-import type { Store } from './store'
+import { linkMinutes, type Store } from './store'
 
 const metadata = fields.omit({ project: true }).extend({
   width: z.number(),
@@ -17,16 +17,40 @@ function check(error: { message: string; code?: string } | null) {
   if (error)
     throw new Problem(502, 'Storage request failed. Check the Supabase configuration or try again.')
 }
+// Agents treat a 401 as a lost sign-in and register again. Only answer with one when the Auth server
+// rejected the token, not when it was busy or unreachable.
+function rejected(error: unknown) {
+  return (
+    isAuthSessionMissingError(error) ||
+    (isAuthApiError(error) && error.status < 500 && ![408, 429].includes(error.status))
+  )
+}
+export const retryDelay = 300
 export async function verifiedSession(url: string, key: string, token: string, mcp: boolean) {
   const db = createClient(url, key, {
     global: { headers: { Authorization: 'Bearer ' + token } },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   })
+  let result = await db.auth.getUser(token)
+  if (result.error && !rejected(result.error)) {
+    await new Promise((resolve) => setTimeout(resolve, retryDelay))
+    result = await db.auth.getUser(token)
+  }
   const {
     data: { user },
     error,
-  } = await db.auth.getUser(token)
-  if (error || !user || (user.is_anonymous && mcp)) throw new Problem(401, 'Sign in to Slopless.')
+  } = result
+  if (error) {
+    const signedOut = rejected(error)
+    // The status and code explain a dropped agent. Never log the token or the account.
+    console.warn(
+      signedOut ? 'Slopless sign-in rejected' : 'Slopless sign-in check unavailable',
+      JSON.stringify({ agent: mcp, status: error.status, code: error.code }),
+    )
+    if (!signedOut)
+      throw new Problem(503, 'Slopless could not check your sign-in. Try again in a moment.')
+  }
+  if (!user || (user.is_anonymous && mcp)) throw new Problem(401, 'Sign in to Slopless.')
   // Only inspect claims after verification by this project's Auth server.
   const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString())
   if (
@@ -165,6 +189,22 @@ export async function cloudStore(
       const { data, error } = await bucket.download(path(id))
       check(error)
       return Buffer.from(await data!.arrayBuffer())
+    },
+    async links(refs) {
+      const own = refs.filter((r) => !r.example)
+      const links = new Map<string, string>()
+      if (!own.length) return links
+      const { data, error } = await bucket.createSignedUrls(
+        own.map((r) => path(r.id)),
+        linkMinutes * 60,
+      )
+      check(error)
+      data!.forEach(({ signedUrl }, i) => signedUrl && links.set(own[i].id, signedUrl))
+      return links
+    },
+    async markUsed() {
+      const { error } = await db.rpc('slo_agent_used')
+      if (error) console.warn('Slopless agent use not recorded', error.code)
     },
     async issue(digest, data) {
       check((await db.from('slo_tickets').delete().lt('expires', Date.now())).error)

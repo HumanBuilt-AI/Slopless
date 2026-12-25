@@ -543,6 +543,9 @@ test('repeat sign-ins share one row and older ones can be removed', async ({ pag
     { id: 'claude-3', name: 'Claude', at: '2026-12-23T10:00:00Z' },
     { id: 'claude-2', name: 'Claude', at: '2026-12-22T10:00:00Z' },
   ]
+  await page.route('**/rest/v1/slo_agent_use**', (route) =>
+    route.fulfill({ json: [{ client_id: 'claude-1', last_used: '2026-12-24T10:00:00Z' }] }),
+  )
   await page.route('**/user/oauth/grants**', (route) => {
     if (route.request().method() === 'DELETE') {
       const id = new URL(route.request().url()).searchParams.get('client_id')
@@ -564,16 +567,17 @@ test('repeat sign-ins share one row and older ones can be removed', async ({ pag
   await expect(dialog.getByRole('switch')).toHaveCount(2)
   await dialog.getByText('3 sign-ins').click()
   await expect(dialog.locator('.agent-list li')).toHaveCount(3)
-  await expect(dialog.locator('.agent-list li').first()).toContainText('newest')
+  await expect(dialog.locator('.agent-list li').first()).toContainText('most recent')
   await page.screenshot({ path: info.outputPath('grouped.png') })
   await page.setViewportSize({ width: 375, height: 812 })
   expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy()
   await page.screenshot({ path: info.outputPath('grouped-phone.png') })
   page.once('dialog', (d) => d.accept())
-  await dialog.getByRole('button', { name: 'Keep only the newest' }).click()
+  await dialog.getByRole('button', { name: 'Keep only the most recent' }).click()
   await expect(dialog.getByText('3 sign-ins')).toBeHidden()
   await expect(dialog.getByRole('switch')).toHaveCount(2)
-  expect(grants.map((g) => g.id)).toEqual(['codex-1', 'claude-3'])
+  // An older sign-in that is still in use outlasts a newer one that never was.
+  expect(grants.map((g) => g.id)).toEqual(['claude-1', 'codex-1'])
 })
 
 for (const replace of [false, true])

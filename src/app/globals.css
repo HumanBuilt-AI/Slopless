@@ -2045,9 +2045,15 @@ dialog:has(.brief-builder) {
   margin-right: auto;
   font-size: 16px;
 }
+.agent-row strong {
+  overflow-wrap: normal;
+}
 .agent-row span {
-  color: #94efbf;
   font-size: 13px;
+  text-align: right;
+}
+.agent-row .used {
+  color: #94efbf;
 }
 .agent-row button {
   display: flex;
@@ -2085,10 +2091,15 @@ dialog:has(.brief-builder) {
 .agent-list li {
   justify-content: space-between;
 }
+.agent-list li + li {
+  margin-top: 8px;
+}
 .agent-list li button {
+  flex: none;
   min-height: 40px;
   text-decoration: underline;
 }
+.agent-list li small,
 .opt small {
   display: block;
   margin-top: 4px;
