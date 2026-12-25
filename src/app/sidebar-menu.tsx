@@ -7,9 +7,11 @@ export function SidebarMenu({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const el = menu.current!
+    // A few pixels are only the menu's own padding, not a hidden row.
+    const slack = 8
     const update = () => {
-      el.toggleAttribute('data-above', el.scrollTop > 2)
-      el.toggleAttribute('data-below', el.scrollHeight - el.clientHeight - el.scrollTop > 2)
+      el.toggleAttribute('data-above', el.scrollTop > slack)
+      el.toggleAttribute('data-below', el.scrollHeight - el.clientHeight - el.scrollTop > slack)
     }
     // Rows change the height of the content without resizing the menu itself.
     const observer = new ResizeObserver(update)
