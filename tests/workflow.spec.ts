@@ -55,7 +55,7 @@ test('glass actions and layout controls respect accessibility settings', async (
   const add = page.getByRole('button', { name: 'Add reference', exact: true })
   const edge = () => add.evaluate((el) => getComputedStyle(el, '::before').content)
   await add.hover({ position: { x: 10, y: 12 } })
-  await expect(add).toHaveCSS('background-color', 'rgb(212, 242, 92)')
+  await expect(add).toHaveCSS('background-color', 'rgb(255, 122, 43)')
   await expect(add).toHaveCSS('border-radius', '6px')
   const first = await add.evaluate((el) => el.style.getPropertyValue('--light-at'))
   expect(first).toContain('px')
@@ -97,7 +97,7 @@ test('glass actions and layout controls respect accessibility settings', async (
       return [style.left, style.width, style.backgroundColor, style.transitionDuration]
     })
   const listLeft = await list.evaluate((el) => (el as HTMLElement).offsetLeft + 'px')
-  expect(await pill()).toEqual([listLeft, '43px', 'rgb(242, 241, 236)', '0s'])
+  expect(await pill()).toEqual([listLeft, '43px', 'rgb(242, 237, 228)', '0s'])
   await expect(segment).not.toHaveAttribute('data-gooey')
   // An SVG filter here can leave a purple block after the sidebar is hidden and shown.
   await expect(page.locator('#library-sidebar')).toHaveCSS('backdrop-filter', /^blur\(\S+ saturate/)
@@ -106,7 +106,7 @@ test('glass actions and layout controls respect accessibility settings', async (
   await session.send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
   })
-  await expect(segment).toHaveCSS('background-color', 'rgb(23, 24, 27)')
+  await expect(segment).toHaveCSS('background-color', 'rgb(27, 24, 21)')
   await expect(page.locator('#library-sidebar')).toHaveCSS('backdrop-filter', 'none')
   expect(
     await add.evaluate((el) => {
@@ -115,7 +115,7 @@ test('glass actions and layout controls respect accessibility settings', async (
     }),
   ).toEqual(['none', 'rgb(242, 237, 228)', '0s'])
   await add.hover()
-  await expect(add).toHaveCSS('background-color', 'rgb(212, 242, 92)')
+  await expect(add).toHaveCSS('background-color', 'rgb(255, 122, 43)')
   expect(await edge()).toBe('none')
 
   await page.getByRole('navigation').getByText('Directions').click()
