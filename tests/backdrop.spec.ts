@@ -8,7 +8,9 @@ test.beforeEach(async ({ page }) => {
   )
 })
 
-test('the background drifts, and holds still for reduced motion', async ({ page }) => {
+test('the background drifts, stirs under the mouse and holds still for reduced motion', async ({
+  page,
+}) => {
   // Count what is drawn to the background canvas.
   await page.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext
@@ -20,6 +22,11 @@ test('the background drifts, and holds still for reduced motion', async ({ page 
           ;(window as any).draws = ((window as any).draws || 0) + 1
           draw(...a)
         }
+        const weights = gl.uniform1fv.bind(gl)
+        gl.uniform1fv = (at: WebGLUniformLocation, values: Float32Array) => {
+          ;(window as any).stirred = values.some((value) => value > 0)
+          weights(at, values)
+        }
       }
       return gl
     } as any
@@ -29,12 +36,18 @@ test('the background drifts, and holds still for reduced motion', async ({ page 
   await expect(page.locator('.backdrop canvas')).toHaveCSS('opacity', '1')
   const before = await draws()
   await expect.poll(draws).toBeGreaterThan(before + 4)
+  const stirred = () => page.evaluate(() => (window as any).stirred as boolean)
+  await page.mouse.move(400, 300)
+  await page.mouse.move(800, 500, { steps: 12 })
+  await expect.poll(stirred).toBe(true)
+  await expect.poll(stirred).toBe(false)
 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.reload()
   await expect(page.locator('.backdrop canvas')).toHaveCSS('opacity', '1')
   await page.waitForTimeout(300)
   const still = await draws()
+  await page.mouse.move(400, 300, { steps: 6 })
   await page.waitForTimeout(500)
   expect(await draws()).toBe(still)
 })

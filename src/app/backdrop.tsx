@@ -4,16 +4,32 @@ import { useEffect, useRef } from 'react'
 
 // Adapted from React Bits Grainient by David Haz (see public/react-bits-license.txt).
 // https://www.reactbits.dev/backgrounds/grainient
-// Kept: the drifting gradient, soft sheen and film grain. Left out: the pointer stirring,
-// click swirls and intro, so nothing behind the references moves in answer to the mouse.
+// Kept: the drifting gradient, soft sheen, film grain and the way a passing mouse stirs it.
+// Left out: click swirls and the intro, because people click here to work.
 
 // Charcoal and navy, ending in a low glow of the paintbrush's orange. Dark enough that the
 // muted text stays well above 4.5:1 wherever the glow drifts.
 const colors = ['#08090b', '#0f1219', '#151b2a', '#1c2334', '#4a2614']
 const angle = (118 * Math.PI) / 180
-const speed = 0.072
-// The drift is too slow to need every frame, and each one repaints the glass above it.
-const frameMs = 1000 / 24
+const speed = 0.3
+// The drift does not need every frame, and each one repaints the glass above it. Stirring
+// does, or it would trail the mouse in steps.
+const driftMs = 1000 / 30
+
+// The mouse leaves a trail of up to this many pushes, each fading over its life in seconds.
+const maxStirs = 24
+const stirLife = 1.3
+const stirStep = 0.06
+const stirPush = 0.13
+type Stir = {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  age: number
+  grow: number
+  done: boolean
+}
 
 const vertex = `#version 300 es
 out vec2 vUv;
@@ -27,6 +43,7 @@ const field = `#version 300 es
 precision highp float;
 precision highp int;
 const int COUNT = ${colors.length};
+const int STIRS = ${maxStirs};
 const float FLOW = 1.1;
 const float SCALE = 1.1;
 const float SILK = 0.25;
@@ -34,6 +51,8 @@ uniform float uAspect;
 uniform float uTime;
 uniform vec3 uRamp[COUNT];
 uniform vec2 uDir;
+uniform vec4 uStir[STIRS];
+uniform float uStirWeight[STIRS];
 in vec2 vUv;
 out vec4 outColor;
 
@@ -94,6 +113,15 @@ vec3 encode(vec3 c) {
 
 void main() {
   vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
+  float touched = 0.0;
+  for (int i = 0; i < STIRS; i++) {
+    float w = uStirWeight[i];
+    if (w <= 0.0) continue;
+    vec2 d = p - uStir[i].xy;
+    float near = w * exp(-dot(d, d) / 0.045);
+    p -= uStir[i].zw * near;
+    touched += near * length(uStir[i].zw);
+  }
   float raw = coord(p);
   float along = clamp(raw, 0.0, 1.0);
   float scaled = along * float(COUNT - 1);
@@ -106,6 +134,9 @@ void main() {
   float diffuse = dot(normal, light) - light.z;
   float sheen = (diffuse * 0.35 + max(diffuse, 0.0) * diffuse * 0.6) * SILK;
   lab = uRamp[0] + (lab - uRamp[0]) * (1.0 + sheen);
+  // Most of the page is one dark tone, where a stir alone would not show. Light it a little,
+  // up to a level that small text still reads over.
+  lab.x = mix(lab.x, max(lab.x, 0.36), 0.85 * (1.0 - exp(-touched * 9.0)));
   outColor = vec4(encode(labToRgb(lab)), 1.0);
 }`
 
@@ -203,6 +234,8 @@ function paint(canvas: HTMLCanvasElement) {
   gl.uniform2f(gl.getUniformLocation(fieldProgram, 'uDir'), Math.sin(angle), Math.cos(angle))
   const uAspect = gl.getUniformLocation(fieldProgram, 'uAspect')
   const uTime = gl.getUniformLocation(fieldProgram, 'uTime')
+  const uStir = gl.getUniformLocation(fieldProgram, 'uStir')
+  const uStirWeight = gl.getUniformLocation(fieldProgram, 'uStirWeight')
   const uGrainSize = gl.getUniformLocation(grainProgram, 'uGrainSize')
 
   const still = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -210,12 +243,46 @@ function paint(canvas: HTMLCanvasElement) {
   let last = 0
   let raf = 0
   let half = [1, 1]
+  const stirs = new Float32Array(maxStirs * 4)
+  const weights = new Float32Array(maxStirs)
+  const trail: Stir[] = []
+  // From the middle of the page, with y up and the page one unit tall, as the shader sees it.
+  const mouse = { x: 0, y: 0, easedX: 0, easedY: 0, inside: false }
+
+  /** Follow the mouse a little behind and turn its path into fading pushes. */
+  const stir = (seconds: number) => {
+    const follow = 1 - Math.exp(-seconds / 0.06)
+    const dx = (mouse.x - mouse.easedX) * follow
+    const dy = (mouse.y - mouse.easedY) * follow
+    mouse.easedX += dx
+    mouse.easedY += dy
+    const vx = dx / seconds
+    const vy = dy / seconds
+    for (const push of trail) if (push.done) push.age += seconds
+    if (mouse.inside && Math.hypot(vx, vy) > 0.02) {
+      if (!trail[0] || trail[0].done) {
+        trail.unshift({ x: 0, y: 0, vx: 0, vy: 0, age: 0, grow: 0, done: false })
+        if (trail.length > maxStirs) trail.pop()
+      }
+      const grow = Math.min(1, trail[0].grow + seconds / stirStep)
+      Object.assign(trail[0], { x: mouse.easedX, y: mouse.easedY, vx, vy, grow, done: grow === 1 })
+    } else if (trail[0]) trail[0].done = true
+    while (trail.length && trail[trail.length - 1].age > stirLife) trail.pop()
+    weights.fill(0)
+    trail.forEach((push, i) => {
+      const cap = Math.min(1, 2.2 / Math.max(Math.hypot(push.vx, push.vy), 0.001))
+      stirs.set([push.x, push.y, push.vx * cap, push.vy * cap], i * 4)
+      weights[i] = (1 - push.age / stirLife) ** 2 * push.grow * stirPush
+    })
+  }
 
   const draw = () => {
     gl.bindFramebuffer(gl.FRAMEBUFFER, buffer)
     gl.viewport(0, 0, half[0], half[1])
     gl.useProgram(fieldProgram)
     gl.uniform1f(uTime, time)
+    gl.uniform4fv(uStir, stirs)
+    gl.uniform1fv(uStirWeight, weights)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
     gl.viewport(0, 0, canvas.width, canvas.height)
@@ -225,8 +292,13 @@ function paint(canvas: HTMLCanvasElement) {
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame)
     const passed = now - last
-    if (last && passed < frameMs - 2) return
-    if (last) time += (Math.min(passed, 100) / 1000) * speed
+    const settled = Math.hypot(mouse.x - mouse.easedX, mouse.y - mouse.easedY) < 0.001
+    if (last && !trail.length && settled && passed < driftMs - 2) return
+    if (last) {
+      const seconds = Math.min(passed, 100) / 1000
+      time += seconds * speed
+      stir(seconds)
+    }
     last = now
     draw()
   }
@@ -234,6 +306,18 @@ function paint(canvas: HTMLCanvasElement) {
     cancelAnimationFrame(raf)
     last = 0
     if (!still.matches && !document.hidden) raf = requestAnimationFrame(frame)
+  }
+  // Touch is left out: a finger on the page is scrolling it.
+  const move = (event: PointerEvent) => {
+    if (event.pointerType === 'touch') return
+    const { left, top, width, height } = canvas.getBoundingClientRect()
+    mouse.x = (event.clientX - left - width / 2) / height
+    mouse.y = (top + height / 2 - event.clientY) / height
+    // Coming back in from elsewhere is not a stroke across the page.
+    if (!mouse.inside) Object.assign(mouse, { easedX: mouse.x, easedY: mouse.y, inside: true })
+  }
+  const leave = () => {
+    mouse.inside = false
   }
   const resize = () => {
     const ratio = Math.min(window.devicePixelRatio || 1, 2)
@@ -257,6 +341,8 @@ function paint(canvas: HTMLCanvasElement) {
   observer.observe(canvas)
   still.addEventListener('change', run)
   document.addEventListener('visibilitychange', run)
+  window.addEventListener('pointermove', move, { passive: true })
+  document.documentElement.addEventListener('pointerleave', leave)
   resize()
   run()
   canvas.dataset.ready = ''
@@ -266,6 +352,8 @@ function paint(canvas: HTMLCanvasElement) {
     observer.disconnect()
     still.removeEventListener('change', run)
     document.removeEventListener('visibilitychange', run)
+    window.removeEventListener('pointermove', move)
+    document.documentElement.removeEventListener('pointerleave', leave)
     gl.deleteTexture(texture)
     gl.deleteFramebuffer(buffer)
     gl.deleteVertexArray(vao)

@@ -9,7 +9,7 @@ The reference images already carry most of the visual weight. Their colors and f
 | In Slopless | React Bits reference | Adaptation |
 | --- | --- | --- |
 | Primary actions such as Add reference and Save direction | [Specular Button](https://reactbits.dev/components/specular-button) | A two-pixel highlight follows the mouse on the rim of the frosted button. The label and button position stay fixed. The highlight fades during a press and is absent from destructive, disabled and touch controls. |
-| Page background | [Grainient](https://www.reactbits.dev/backgrounds/grainient) | A dark charcoal and navy gradient with a low orange glow drifts slowly under a fine grain. It ignores the pointer. |
+| Page background | [Grainient](https://www.reactbits.dev/backgrounds/grainient) | A dark charcoal and navy gradient with a low orange glow drifts steadily under a fine grain, and a passing mouse stirs it. Clicks and touch do not. |
 | Grid and list switch, Discover sources and Settings tabs | [Gooey Nav](https://www.reactbits.dev/components/gooey-nav) | The selected pill breaks into drops that pour into the new choice. Selection changes immediately. Labels invert as drops pass behind them. The resting pill keeps its shape and color. |
 | Projects list in the sidebar and phone menu | [Branched Menu](https://www.reactbits.dev/micro/branched-menu) | Projects branch from a trunk under their heading, and an orange line traces to the open one. Project colors and counts stay. Phone rows are taller for touch. With reduced motion, the list folds and the line moves immediately. |
 
