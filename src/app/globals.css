@@ -1831,7 +1831,7 @@ dialog header {
   :root {
     --pearl: #1b1c1f;
   }
-  .btn.primary,
+  .btn.primary:not(.danger-bg),
   nav button[aria-current],
   .aspects button[aria-pressed='true'] {
     transition: none;
