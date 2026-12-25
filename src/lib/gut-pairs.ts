@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { axes, tasks } from './gut-deck'
+import { layouts } from './gut-layouts'
 
 export type Axis = (typeof axes)[number][0]
 export type Side = 0 | 1
@@ -24,7 +25,7 @@ export const pairSchema = z.strictObject({
     .max(tasks.length - 1),
   axis: axisSchema,
   variant: z.number().int().min(0).max(4),
-  palette: z.number().int().min(0).max(11),
+  palette: z.number().int().min(0).max(23),
   dark: z.boolean(),
   serif: z.boolean(),
   round: z.boolean(),
@@ -37,19 +38,32 @@ export const pairKey = (pair: Pair) => JSON.stringify(Object.values(pair))
 // These traits show clearly in every layout. The others need room or buttons to compare.
 const everywhere: Axis[] = ['type', 'color', 'tone', 'backdrop', 'scale', 'typography']
 export function familyAxes(family: number): Axis[] {
+  const layout = layouts[family - 12]
+  if (layout)
+    return axisKeys.filter(
+      (axis) =>
+        layout.axes.includes(axis) || (everywhere.includes(axis) && !layout.hides?.includes(axis)),
+    )
   const first = Math.floor(family / 2) + (family % 2) * 5
   const own = Array.from({ length: 5 }, (_, i) => axisKeys[(first + i) % axisKeys.length])
   return axisKeys.filter((axis) => own.includes(axis) || everywhere.includes(axis))
 }
 const pick = <T>(items: readonly T[]) => items[Math.floor(Math.random() * items.length)]
-export function randomPair(axis: Axis, recentTasks: number[]): Pair {
+// Deals tasks like a shuffled deck: one returns only after most of the others have been seen.
+export function nextFamily(axis: Axis, recent: number[]) {
   const families = tasks.map((_, i) => i).filter((f) => familyAxes(f).includes(axis))
-  const fresh = families.filter((f) => !recentTasks.includes(f))
+  const fresh = families.filter((f) => !recent.includes(f))
+  if (fresh.length) return pick(fresh)
+  return families.sort((a, b) => recent.lastIndexOf(a) - recent.lastIndexOf(b))[0]
+}
+export function randomPair(axis: Axis, recent: number[], last?: Pair): Pair {
+  // Avoid the last palette, so neighbors never share their colors.
+  const palettes = Array.from({ length: 24 }, (_, i) => i).filter((i) => i !== last?.palette)
   const pair = {
-    family: pick(fresh.length ? fresh : families),
+    family: nextFamily(axis, recent),
     axis,
     variant: Math.floor(Math.random() * 5),
-    palette: Math.floor(Math.random() * 12),
+    palette: pick(palettes),
     dark: Math.random() < 0.4,
     serif: Math.random() < 0.5,
     round: Math.random() < 0.5,

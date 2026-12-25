@@ -100,10 +100,14 @@ test('swipes, undo, inspection and progress work on desktop and phone', async ({
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.keyboard.press('ArrowRight')
   await expect(gut).toContainText('1 rated')
-  const second = await card.locator('img').getAttribute('src')
+  // Every other card is a side-by-side choice.
+  const pair = page.locator('.gut-pair img').first()
+  const second = await pair.getAttribute('src')
   await page.reload()
   await button(page, 'Try Gut Check').click()
-  await expect(card.locator('img')).toHaveAttribute('src', second!)
+  await expect(pair).toHaveAttribute('src', second!)
+  await page.keyboard.press('ArrowUp')
+  await expect(card).toBeVisible()
 
   await page.setViewportSize({ width: 375, height: 812 })
   const lemon = (await page.locator('.lemon').boundingBox())!
