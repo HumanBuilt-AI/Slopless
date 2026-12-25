@@ -204,10 +204,7 @@ nav .setup-reminder button > .setup-mark:has(svg) {
   }
 }
 
-@media (min-width: 851px) and (max-height: 900px) {
-  aside[data-setup] {
-    padding-block: 16px 10px;
-  }
+@media (min-width: 851px) and (max-height: 1010px) {
   aside[data-setup] .rail-top {
     margin-bottom: 14px;
   }

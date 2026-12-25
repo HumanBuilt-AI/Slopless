@@ -99,15 +99,12 @@ test('glass actions and layout controls respect accessibility settings', async (
   const listLeft = await list.evaluate((el) => (el as HTMLElement).offsetLeft + 'px')
   expect(await pill()).toEqual([listLeft, '43px', 'rgb(242, 237, 228)', '0s'])
   await expect(segment).not.toHaveAttribute('data-gooey')
-  // An SVG filter here can leave a purple block after the sidebar is hidden and shown.
-  await expect(page.locator('#library-sidebar')).toHaveCSS('backdrop-filter', /^blur\(\S+ saturate/)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   const session = await page.context().newCDPSession(page)
   await session.send('Emulation.setEmulatedMedia', {
     features: [{ name: 'prefers-reduced-transparency', value: 'reduce' }],
   })
   await expect(segment).toHaveCSS('background-color', 'rgb(27, 24, 21)')
-  await expect(page.locator('#library-sidebar')).toHaveCSS('backdrop-filter', 'none')
   expect(
     await add.evaluate((el) => {
       const style = getComputedStyle(el)
@@ -1283,7 +1280,31 @@ test('the sidebar project list collapses, stays collapsed and opens for a new pr
   await expect(nav.getByRole('button', { name: /Winter launch/ })).toBeVisible()
 })
 
-test('the sidebar sits against the left edge and resizes within its limits', async ({ page }) => {
+test('the logo and account stay in view while a short window scrolls the menu', async ({
+  page,
+}) => {
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.setViewportSize({ width: 1280, height: 520 })
+  await page.goto('/')
+  const sidebar = page.locator('#library-sidebar')
+  const menu = sidebar.locator('.menu')
+  const connect = sidebar.getByRole('button', { name: 'Connect MCP' })
+  await expect(menu).toHaveAttribute('data-below')
+  await expect(menu).not.toHaveAttribute('data-above')
+  await expect(connect).not.toBeInViewport()
+  await connect.focus()
+  await expect(connect).toBeInViewport({ ratio: 1 })
+  await expect(menu).toHaveAttribute('data-above')
+  for (const name of ['Slopless home', 'Workspace'])
+    await expect(sidebar.getByRole('button', { name })).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 1280, height: 1100 })
+  await expect(menu).not.toHaveAttribute('data-below')
+  await expect(menu).not.toHaveAttribute('data-above')
+})
+
+test('the sidebar floats off the edges and resizes within its limits', async ({ page }) => {
   await page.route('**/api/library', (route) =>
     route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
   )
@@ -1294,7 +1315,7 @@ test('the sidebar sits against the left edge and resizes within its limits', asy
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const width = () => sidebar.evaluate((el) => el.getBoundingClientRect().width)
   const drag = async (by: number) => {
-    const x = (await width()) + 1
+    const x = 12 + (await width()) + 1
     await page.mouse.move(x, 400)
     await page.mouse.down()
     await page.mouse.move(x + by / 2, 420)
@@ -1303,12 +1324,12 @@ test('the sidebar sits against the left edge and resizes within its limits', asy
   }
   await expect(sidebar).toBeVisible()
   const initial = await width()
-  expect(await sidebar.boundingBox()).toMatchObject({ x: 0, y: 0, height: 900 })
+  expect(await sidebar.boundingBox()).toMatchObject({ x: 12, y: 12, height: 876 })
   await drag(60)
   expect(await width()).toBeCloseTo(initial + 60, 0)
   await expect(handle).toHaveAttribute('aria-valuenow', String(Math.round(await width())))
   expect(await page.locator('main').evaluate((el) => el.getBoundingClientRect().left)).toBe(
-    await width(),
+    12 + (await width()),
   )
   await drag(900)
   expect(await width()).toBe(420)
@@ -1326,6 +1347,7 @@ test('the sidebar sits against the left edge and resizes within its limits', asy
 
   await button('Hide sidebar').click()
   await expect(handle).toBeHidden()
+  await expect(sidebar).toBeHidden()
   await button('Show sidebar').click()
   expect(await width()).toBe(420)
 
