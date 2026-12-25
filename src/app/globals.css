@@ -1392,10 +1392,6 @@ code {
   font-size: 13px;
   margin-top: 16px;
 }
-.brief .line:first-child {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 17px;
-}
 .brief h3 {
   font-size: 18px;
   margin-top: 3px;
@@ -1412,6 +1408,95 @@ code {
 }
 .brief .line > :first-child {
   min-width: 0;
+}
+.brief-text pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.brief-text pre:not([data-open='true']) {
+  max-height: 310px;
+  overflow: hidden;
+  mask-image: linear-gradient(black 60%, transparent);
+}
+.brief-text strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+.brief-text .brief-task {
+  font-size: 18px;
+  line-height: 1.45;
+}
+.brief-text .text-link {
+  margin-top: 8px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.brief-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.brief-copy > .helper {
+  flex-basis: 100%;
+}
+.brief-more {
+  border-top: 1px solid var(--line);
+}
+.brief-more > details {
+  border-bottom: 1px solid var(--line);
+}
+.brief-more > details > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  list-style: none;
+  font-weight: 600;
+}
+.brief-more > details > summary::-webkit-details-marker {
+  display: none;
+}
+.brief-more > details > summary > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.brief-more > details > summary small {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.brief-more > details > summary > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.brief-more > details[open] > summary > svg {
+  rotate: 180deg;
+}
+.brief-more > details > .stack {
+  padding: 4px 0 22px;
+}
+.brief-thumbs {
+  display: flex;
+  gap: 5px;
+}
+/* Unavailable images show a message, which doesn't fit at this size. */
+.brief-thumbs > :not(img) {
+  display: none;
+}
+.brief-thumbs img {
+  width: 38px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 6px;
 }
 .recommendation {
   display: grid;
