@@ -3,7 +3,7 @@ import { BetaTag, BrandMark } from './brand-mark'
 export { BrandMark } from './brand-mark'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, LoaderCircle, X, ImageOff } from 'lucide-react'
-import { PaperIcon, type PaperIconName } from './paper-icon'
+import { AppIcon, type AppIconName } from './app-icon'
 import type { Reference } from '@/lib/model'
 import { request, referenceClip, message } from './client'
 
@@ -58,7 +58,7 @@ export function Modal({
   wide = false,
 }: {
   title: string
-  icon?: PaperIconName
+  icon?: AppIconName
   close: () => void
   children: React.ReactNode
   wide?: boolean
@@ -85,7 +85,7 @@ export function Modal({
     >
       <section>
         <header>
-          {icon && <PaperIcon name={icon} />}
+          {icon && <AppIcon name={icon} />}
           <h2>{title}</h2>
           <button className="icon" aria-label="Close" onClick={close}>
             <X />

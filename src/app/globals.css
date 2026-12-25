@@ -273,7 +273,7 @@ nav button:not(.icon) {
   padding: 9px 14px;
   border-radius: 14px;
   text-align: left;
-  font-weight: 480;
+  font-weight: 400;
   letter-spacing: -0.012em;
 }
 /* The negative margin keeps the 44px rows and the label position of a 26px icon. */
@@ -283,6 +283,13 @@ nav button:not(.icon) {
   height: 30px;
   max-width: none;
   margin: -2px;
+}
+/* The margin fills the same 26px space, so the labels line up with either icon set. */
+.line-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 2px;
 }
 nav button > span:not(.avatar) {
   margin-left: auto;
@@ -308,7 +315,7 @@ nav button:hover,
 nav button[aria-current] {
   background: var(--hover);
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
 }
 nav button[aria-current] > span {
   color: inherit;
@@ -1091,6 +1098,11 @@ dialog header .paper-icon {
   width: 40px;
   height: 40px;
   margin: -4px -4px -4px -6px;
+}
+dialog header .line-icon {
+  width: 26px;
+  height: 26px;
+  margin: 0;
 }
 dialog header h2 {
   margin-right: auto;
