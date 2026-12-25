@@ -428,7 +428,7 @@
   bottom: 0;
   height: var(--noodle);
 }
-/* With the orange section below, the noodle eater stands on it and casts a shadow. */
+/* With the lime section below, the noodle eater stands on it and casts a shadow. */
 .pov-notes:has(+ .pov-clash) .pov-noodle {
   bottom: calc(var(--noodle) * -0.048);
 }
@@ -441,13 +441,13 @@
   height: calc(var(--noodle) * 0.13);
   pointer-events: none;
   background:
-    radial-gradient(24% 42% at 30% 34%, #46160499, #46160400),
-    radial-gradient(26% 42% at 67% 34%, #46160499, #46160400),
-    radial-gradient(50% 60% at 50% 38%, #46160473, #46160400);
+    radial-gradient(24% 42% at 30% 34%, #2b360499, #2b360400),
+    radial-gradient(26% 42% at 67% 34%, #2b360499, #2b360400),
+    radial-gradient(50% 60% at 50% 38%, #2b360473, #2b360400);
 }
 .pov-clash {
-  background: #ed5a0e;
-  color: #1d0a02;
+  background: #d4f25c;
+  color: #111;
 }
 .pov-clash p {
   margin: 0 0 8px;
@@ -456,8 +456,11 @@
 }
 .pov-clash .btn {
   margin-top: 20px;
-  background: #1d0a02;
-  color: #f1e8d9;
+  background: #111;
+  color: #f2ede4;
+}
+.pov-clash .btn:not(:disabled):hover {
+  background-color: #2a2a2a;
 }
 .pov-empty {
   min-height: calc(100svh - var(--bar));
