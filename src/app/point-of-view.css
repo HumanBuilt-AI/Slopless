@@ -5,17 +5,6 @@
   background: #070706;
   color: #f1e8d9;
 }
-.pov.playing {
-  height: 100svh;
-  overflow: hidden;
-}
-.pov-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
 .pov-bar {
   position: sticky;
   top: 0;
@@ -45,168 +34,6 @@
 }
 .pov-bar > :last-child:not(:first-child) {
   margin-left: auto;
-}
-
-/* Film */
-.pov-film {
-  position: relative;
-  height: calc(100svh - var(--bar));
-  overflow: hidden;
-}
-.pov-loading {
-  position: absolute;
-  inset: 0;
-  margin: auto;
-  height: 1.5em;
-  text-align: center;
-}
-.pov-screen {
-  position: absolute;
-  inset: 0 0 76px;
-  overflow: hidden;
-  container-type: size;
-}
-.pov-shot {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  visibility: hidden;
-  background: var(--bg, #070706);
-  color: var(--ink, #fffdf8);
-}
-.pov-frame {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-}
-.pov-picture {
-  position: absolute;
-  inset: 0;
-  background: center / cover no-repeat;
-  will-change: transform;
-}
-/* --n is the longest line, so a title always fits its side of the screen. */
-.pov-title {
-  position: absolute;
-  font: 800 var(--size) / 0.84 var(--shout);
-  letter-spacing: -0.015em;
-  text-transform: uppercase;
-  will-change: transform;
-}
-.pov-title span {
-  display: block;
-  white-space: nowrap;
-}
-.pov-full {
-  --size: min(25cqh, calc(172cqw / var(--n)));
-}
-.pov-full .pov-frame::after {
-  content: '';
-  position: absolute;
-  inset: 25% 0 0;
-  background: linear-gradient(transparent, #070706e0);
-}
-.pov-full .pov-title {
-  left: 4cqw;
-  bottom: 5cqh;
-}
-.pov-split {
-  --size: min(24cqh, calc(88cqw / var(--n)));
-}
-.pov-split .pov-frame {
-  left: 50%;
-}
-.pov-split .pov-title {
-  left: 4cqw;
-  top: 6cqh;
-}
-.pov-split.pov-flip .pov-frame {
-  left: 0;
-  right: 50%;
-}
-.pov-split.pov-flip .pov-title {
-  left: 54cqw;
-  top: auto;
-  bottom: 5cqh;
-}
-.pov-open p {
-  position: absolute;
-  left: 6cqw;
-  right: 6cqw;
-  top: 44%;
-  margin: 0;
-  font: 500 clamp(24px, 5cqmin, 46px) / 1.2 var(--display);
-  opacity: var(--in);
-}
-.pov-never {
-  --size: min(15cqh, calc(172cqw / var(--n)));
-  padding: 0 5cqw;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-}
-.pov-never s {
-  position: relative;
-  font: 800 var(--size) / 1.02 var(--shout);
-  text-transform: uppercase;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.pov-never s::after {
-  content: '';
-  position: absolute;
-  inset: 46% -1% auto;
-  height: 0.11em;
-  background: var(--cross);
-  transform: scaleX(var(--x, 0));
-  transform-origin: 0 50%;
-}
-.pov-strip {
-  --size: min(34cqh, 22cqw);
-  display: flex;
-}
-.pov-slat {
-  flex: 1;
-  background-position: center;
-  background-size: cover;
-  will-change: transform;
-}
-.pov-strip .pov-title,
-.pov-headline .pov-title {
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-.pov-headline {
-  --size: min(calc(100cqh / var(--rows)), calc(172cqw / var(--n)));
-}
-.pov-noodle {
-  position: absolute;
-  right: clamp(4px, 2.5vw, 48px);
-  bottom: 0;
-  height: min(22svh, 180px);
-  transform: rotate(var(--sway, 0deg));
-  transform-origin: 50% 100%;
-}
-.pov-controls {
-  position: absolute;
-  inset: auto 0 0;
-  height: 76px;
-  padding: 0 calc(clamp(4px, 2.5vw, 48px) + 150px) 0 clamp(16px, 2vw, 32px);
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-.pov-controls input {
-  flex: 1;
-  height: 44px;
-  accent-color: #f1e8d9;
-}
-.pov-controls .btn {
-  white-space: nowrap;
 }
 
 /* Poster */
@@ -259,6 +86,7 @@
   height: 100%;
   display: block;
   object-fit: cover;
+  animation: pov-fade 0.4s;
 }
 .pov-round .pov-piece,
 .pov-round .pov-panel {
@@ -391,6 +219,11 @@
   gap: 4cqw;
   font: 700 2.6cqw var(--text);
 }
+@keyframes pov-fade {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes pov-land {
   from {
     transform: scale(1.9);
@@ -435,6 +268,7 @@
 
 /* The long walk */
 .pov-walk {
+  scroll-margin-top: var(--bar);
   height: calc(150svh + var(--rooms) * 150svh);
 }
 .pov-room {
@@ -555,6 +389,7 @@
   line-height: 1;
 }
 .pov-notes {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
   gap: 48px 6vw;
@@ -582,6 +417,12 @@
   margin-top: 28px;
   background: #2a1410;
   color: #f1e8d9;
+}
+.pov-notes .pov-noodle {
+  position: absolute;
+  right: clamp(16px, 6vw, 110px);
+  bottom: 0;
+  height: 190px;
 }
 .pov-clash {
   background: #ed5a0e;
@@ -626,14 +467,6 @@
   }
   .pov-bar label span {
     display: none;
-  }
-  .pov-noodle {
-    height: 112px;
-    right: 2px;
-  }
-  .pov-controls {
-    padding: 0 92px 0 10px;
-    gap: 8px;
   }
   .pov-stage {
     --wide: min(calc(100vw - 32px), calc((100svh - 110px) * 0.75));
@@ -681,6 +514,10 @@
   }
   .pov-notes {
     grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 190px;
+  }
+  .pov-notes .pov-noodle {
+    height: 160px;
   }
   .pov-empty {
     flex-direction: column;
@@ -689,26 +526,10 @@
     height: 38svh;
   }
 }
-@media (max-aspect-ratio: 1/1) {
-  .pov-split {
-    --size: min(17cqh, calc(178cqw / var(--n)));
-  }
-  .pov-split .pov-frame {
-    left: 0;
-    top: 42%;
-  }
-  .pov-split.pov-flip .pov-frame {
-    right: 0;
-    top: 0;
-    bottom: 42%;
-  }
-  .pov-split.pov-flip .pov-title {
-    left: 4cqw;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .pov-poster,
-  .pov-piece {
+  .pov-piece,
+  .pov-piece img {
     animation: none;
   }
   .pov-walk {
