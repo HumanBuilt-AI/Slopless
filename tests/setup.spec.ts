@@ -100,6 +100,7 @@ test('setup credits saved work, opens the current default and hands off the same
   await expect(result).toContainText('Borrow the spacing.')
   // Gut Check guides only the default direction, and this project uses another one.
   await expect(result).not.toContainText('soft gradient backgrounds')
+  await result.getByText('Test with your agent').click()
   await result.getByRole('button', { name: 'Copy test prompt' }).click()
   const prompt = await page.evaluate(() => navigator.clipboard.readText())
   for (const phrase of [
