@@ -61,6 +61,7 @@ export function failure(e: unknown, req?: Request) {
             '/.well-known/oauth-protected-resource/mcp"'
         : 'Bearer realm="Slopless"',
     )
+  if (e instanceof Problem && e.status === 503) headers.set('Retry-After', '2')
   if (e instanceof Problem)
     return Response.json({ error: e.message }, { status: e.status, headers })
   if (e instanceof ZodError || e instanceof SyntaxError)

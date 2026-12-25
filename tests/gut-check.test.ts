@@ -286,8 +286,10 @@ test('A running tally needs a clear lead, follows recent taste and keeps earlier
   })
   assert.equal(gutPreferences(tally({ tone: [1, 0] })), null)
   assert.equal(gutPreferences(tally({ tone: [11, 9] })), null)
+  // A lead this small in this many votes is likely to be chance.
+  assert.equal(gutPreferences(tally({ tone: [8, 14] })), null)
   assert.equal(gutPreferences(tally({ labels: [0, 6] })), null)
-  assert.deepEqual(gutPreferences(tally({ tone: [1, 4], labels: [3, 0] })), {
+  assert.deepEqual(gutPreferences(tally({ tone: [1, 5], labels: [3, 0] })), {
     favor: ['Dark backgrounds'],
     avoid: ['Light backgrounds'],
     usability: ['Descriptive action labels'],

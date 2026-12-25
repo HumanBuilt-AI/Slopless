@@ -3,6 +3,7 @@ import { Lockup } from './brand-mark'
 export { BrandMark } from './brand-mark'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Copy, LoaderCircle, X, ImageOff } from 'lucide-react'
+import { AppIcon, type AppIconName } from './app-icon'
 import type { Reference } from '@/lib/model'
 import { request, referenceClip, message } from './client'
 
@@ -46,11 +47,13 @@ export function Brand({ home }: { home?: () => void }) {
 }
 export function Modal({
   title,
+  icon,
   close,
   children,
   wide = false,
 }: {
   title: string
+  icon?: AppIconName
   close: () => void
   children: React.ReactNode
   wide?: boolean
@@ -77,6 +80,7 @@ export function Modal({
     >
       <section>
         <header>
+          {icon && <AppIcon name={icon} />}
           <h2>{title}</h2>
           <button className="icon" aria-label="Close" onClick={close}>
             <X />
@@ -160,14 +164,23 @@ export function ClipPlayer({ item }: { item: Reference }) {
     />
   )
 }
-export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
+export function CopyButton({
+  value,
+  label = 'Copy',
+  primary = false,
+}: {
+  value: string
+  label?: string
+  primary?: boolean
+}) {
   const [copied, set] = useState(false),
     [err, error] = useState('')
   return (
     <>
       <button
         type="button"
-        className="btn"
+        className={primary ? 'btn primary' : 'btn'}
+        onPointerMove={primary ? lightEdge : undefined}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(value)

@@ -67,10 +67,10 @@ You start with one called **Master**, which is the default. Open **Directions** 
   {
     id: 'point-of-view',
     title: 'Point of View',
-    also: 'film poster cinematic culmination finished design direction see my direction movie',
-    text: `**Point of View** in the sidebar shows your design direction as a short film and a poster. The film uses your references, with titles taken from what you wrote in your Direction. It ends on a poster. Scroll on to walk past your references to a wall of what you keep saving, then your written Direction.
+    also: 'poster walk scroll cinematic culmination finished design direction see my direction film movie',
+    text: `**Point of View** in the sidebar shows your design direction as one scrolling page. It opens on a poster made from your references. Scroll to walk past those references, with titles taken from what you wrote in your Direction, to a wall of what you keep saving. Your written Direction comes last.
 
-Gut Check changes how the poster for your default Direction is drawn, such as its corners, color and type. You need at least three references. With reduced motion turned on, the page opens on the poster and **Play film** starts the film.`,
+Gut Check changes how the poster for your default Direction is drawn, such as its corners, color and type. You need at least three references. With reduced motion turned on, the page skips the walk and shows the wall right after the poster.`,
   },
   {
     id: 'memory',
@@ -86,13 +86,13 @@ Only you can add to it. Agents, reviews and stars never write to memory. To forg
     also: 'brief write good build task generate copy prompt preview references chosen matches expected',
     text: `A brief is the written guidance your agent reads before it designs. It combines your task, the Direction, the best matching references with your notes, and a few design checks.
 
-Choose **Build brief** and describe the task. Slopless picks up to three references, or you can choose your own in order. **Copy prompt** gives you a request to paste into a connected agent. **Copy brief** gives you plain text to use anywhere, even without a connection. If you change your references or Direction, copy a fresh prompt.`,
+Choose **Build brief** and describe the task. Slopless picks up to three references, or you can choose your own in order. **Copy prompt** gives you a request to paste into a connected agent. **Copy brief** gives you plain text to use anywhere, even without a connection. The references, the Direction and a test prompt for your agent are folded below the brief. If you change your references or Direction, copy a fresh prompt.`,
   },
   {
     id: 'gut',
     title: 'Gut Check',
     also: 'gut check quiz rate swipe vote preferences taste test pairs reactions',
-    text: `Gut Check learns what you like while you rate designs, and there's always another one. Swipe or use the arrow keys, and every few cards you'll choose between two versions. Stop whenever you like. It's a good way to spend a few minutes while you wait on something.
+    text: `Gut Check learns what you like while you rate designs, and there's always another one. Swipe or use the arrow keys, and every other card you'll choose between two versions. Stop whenever you like. It's a good way to spend a few minutes while you wait on something.
 
 Your ratings save as you go. When a clear preference shows up, it's added to your default direction, which is **Master** unless you changed it. Open **Your picks** to see what it learned, pause it or start over. Your own instructions and references always come first.`,
   },
@@ -215,7 +215,9 @@ You don't need to memorize these. Say "use Slopless" with your task and the agen
     also: 'permission access revoke disconnect remove safe security see read private grant',
     text: `A connected agent can read notes, images, Directions and saved Gut Check reactions across all your projects. Naming a project narrows one request but doesn't limit the permission. Agents can't change your Directions or save an image without you confirming it.
 
-To remove access, open **Connect MCP** and switch the agent off.`,
+Briefs with images include private links to the originals for agents that can't show images. The links expire after an hour.
+
+**Connect MCP** shows when each agent was last used. To remove access, switch the agent off there.`,
   },
   {
     id: 'trouble',

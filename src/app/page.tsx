@@ -3,13 +3,6 @@ import { track, useSearchTracking } from './analytics'
 import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import {
-  Heart,
-  LibraryBig,
-  BookOpenText,
-  Clapperboard,
-  Compass,
-  Layers,
-  CirclePlay,
   Play,
   Star,
   Plus,
@@ -19,7 +12,6 @@ import {
   LayoutGrid,
   Rows3,
   FileText,
-  Unplug,
   Menu,
   X,
   Check,
@@ -30,7 +22,6 @@ import {
   LoaderCircle,
   Settings2,
   PanelLeft,
-  BookOpen,
   Images,
   Monitor,
   SearchX,
@@ -41,6 +32,7 @@ import { PointOfView } from './point-of-view'
 import { FlipCard } from './FlipCard'
 import { ReferenceBack } from './reference-back'
 import { ProjectFolders } from './project-folders'
+import { AppIcon, type AppIconName } from './app-icon'
 import { SidebarProjects, useProjectsOpen } from './sidebar-projects'
 import { SidebarResize, useSidebarWidth } from './sidebar-resize'
 import { GooeyNav } from './GooeyNav'
@@ -56,7 +48,7 @@ import { AccountSettings, Avatar, useProfile } from './account'
 import { Invitations, leaveGuest } from './guest'
 import { AuthGate } from './auth'
 import { api, cloud, message, type State } from './client'
-import { Brief, Editor, EditProject, NewProject, type Draft } from './forms'
+import { Brief, Editor, EditProject, NewProject, type BriefChoices, type Draft } from './forms'
 import { Connection, Consent } from './connection'
 import { Helper } from './helper'
 
@@ -72,6 +64,16 @@ const titles = {
   connect: 'Connect MCP',
   settings: cloud ? 'Settings' : 'Workspace',
   menu: 'Navigation',
+}
+const icons: Partial<Record<Panel, AppIconName>> = {
+  gut: 'lemon',
+  upload: 'add',
+  edit: 'library',
+  project: 'folder',
+  manage: 'folder',
+  brief: 'brief',
+  connect: 'plug',
+  settings: 'gear',
 }
 type View = 'pov' | 'guide' | 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
 
@@ -104,6 +106,7 @@ function Workspace({ user }: { user: string }) {
     [notice, say] = useState('')
   const setup = useSetup(lib?.setupScope ?? user)
   const [briefReference, setBriefReference] = useState<Reference>()
+  const [briefChoices, setBriefChoices] = useState<BriefChoices>()
   const [view, show] = useState<View>('all'),
     [project, choose] = useState(''),
     [query, search] = useState(''),
@@ -306,7 +309,7 @@ function Workspace({ user }: { user: string }) {
     return (
       <>
         {panel === 'gut' && (
-          <Modal title="Gut Check" wide close={close}>
+          <Modal title="Gut Check" icon="lemon" wide close={close}>
             {gut}
           </Modal>
         )}
@@ -333,14 +336,13 @@ function Workspace({ user }: { user: string }) {
     return (
       <>
         {panel === 'gut' && (
-          <Modal title="Gut Check" wide close={close}>
+          <Modal title="Gut Check" icon="lemon" wide close={close}>
             {gut}
           </Modal>
         )}
         <PointOfView
           library={lib}
           author={account.profile?.display_name}
-          paused={!!panel}
           exit={() => go('all')}
           gutCheck={() => open('gut')}
           edit={(d) => begin(false, d)}
@@ -464,37 +466,37 @@ function Workspace({ user }: { user: string }) {
   const navigation = (
     <nav aria-label="Library">
       <button aria-current={view === 'all' ? 'page' : undefined} onClick={() => go('all')}>
-        <LibraryBig />
+        <AppIcon name="library" />
         All references<span>{references.length}</span>
       </button>
       <button aria-current={view === 'starred' ? 'page' : undefined} onClick={() => go('starred')}>
-        <Star />
+        <AppIcon name="star" />
         Starred<span>{references.filter((x) => x.starred).length}</span>
       </button>
       <button
         aria-current={view === 'discover' ? 'page' : undefined}
         onClick={() => go('discover')}
       >
-        <Compass />
+        <AppIcon name="compass" />
         Discover
       </button>
       <button onClick={() => open('gut')}>
-        <Heart />
+        <AppIcon name="lemon" />
         Gut Check
       </button>
       <button onClick={() => go('pov')}>
-        <Clapperboard />
+        <AppIcon name="clapper" />
         Point of View
       </button>
       <button
         aria-current={view === 'directions' ? 'page' : undefined}
         onClick={() => go('directions')}
       >
-        <Layers />
+        <AppIcon name="signpost" />
         Directions<span>{lib.settings.directions.length}</span>
       </button>
       <button aria-current={view === 'rules' ? 'page' : undefined} onClick={() => go('rules')}>
-        <BookOpen />
+        <AppIcon name="rules" />
         Design rules
       </button>
       <SidebarProjects
@@ -515,7 +517,7 @@ function Workspace({ user }: { user: string }) {
                 {
                   id: '',
                   label: 'Create a project',
-                  icon: <FolderPlus />,
+                  icon: <AppIcon name="folder" />,
                   select: () => open('project'),
                 },
               ]
@@ -526,7 +528,7 @@ function Workspace({ user }: { user: string }) {
         aria-current={view === 'guide' ? 'page' : undefined}
         onClick={() => go('guide')}
       >
-        <BookOpenText />
+        <AppIcon name="rocket" />
         Get started
       </button>
       {playing && <SidebarReplay replay={replay} />}
@@ -535,11 +537,11 @@ function Workspace({ user }: { user: string }) {
       )}
       <div className="lower">
         <button onClick={() => begin(true)}>
-          <CirclePlay />
+          <AppIcon name="play" />
           Quick start
         </button>
         <button onClick={() => open('connect')}>
-          <Unplug />
+          <AppIcon name="plug" />
           Connect MCP{lib.keyActive && <i className="active-key" />}
         </button>
       </div>
@@ -940,6 +942,7 @@ function Workspace({ user }: { user: string }) {
         <Modal
           key={panel}
           title={titles[panel]}
+          icon={icons[panel]}
           close={close}
           wide={panel === 'gut' || panel === 'upload' || panel === 'edit'}
         >
@@ -1066,6 +1069,8 @@ function Workspace({ user }: { user: string }) {
               start={briefReference?.project ?? project}
               initial={override}
               reference={briefReference}
+              saved={briefChoices}
+              onChoices={setBriefChoices}
               onBrief={setup.onBrief}
             />
           )}

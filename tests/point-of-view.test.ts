@@ -67,8 +67,6 @@ test('Gut Check draws the poster and disagreements with the words are named', ()
     pov.clashes.map((c) => c.about),
     ['rounded corners'],
   )
-  // The film doesn't cross out what the poster is about to use.
-  assert.deepEqual(pov.never, ['stock photos'])
   const paused = pointOfView(
     examples(),
     { ...settings, gutCheck: { ...soft, enabled: false } },
@@ -89,6 +87,7 @@ test('the walk hangs every picture once, in rooms that change color', () => {
     rooms.flatMap((r) => r.refs.map((x) => x.id)),
     refs.map((r) => r.id),
   )
+  assert.deepEqual(rooms.map((r) => r.title).filter(Boolean), ['Warm light', 'soft paper'])
   rooms.slice(1).forEach((r, i) => assert.notEqual(r.color, rooms[i].color))
 })
 test('poster type stays readable on its ground and pictures', () => {
@@ -104,6 +103,6 @@ test('an empty library is handled', () => {
   const settings = initialSettings()
   const pov = pointOfView({ references: [], projects: [] }, settings, settings.directions[0])
   assert.equal(pov.ready, false)
-  assert.deepEqual([pov.shots, pov.rooms, pov.never, pov.saves], [[], [], [], []])
+  assert.deepEqual([pov.rooms, pov.saves], [[], []])
   assert.doesNotThrow(() => posterColors(pov))
 })

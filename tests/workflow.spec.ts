@@ -5,7 +5,9 @@ import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { examples } from '../src/lib/examples'
 import { initialSettings } from '../src/lib/directions'
 
-test('the wordmark and beta tag stay on one line at every sidebar width', async ({ page }) => {
+test('the wordmark stays on one line with a centered beta tag at every sidebar width', async ({
+  page,
+}) => {
   await page.route('**/api/library', (route) =>
     route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
   )
@@ -15,21 +17,32 @@ test('the wordmark and beta tag stay on one line at every sidebar width', async 
     const header = page.locator(width > 850 ? '.rail-top' : '.mobile')
     const brand = header.locator('.brand')
     await expect(brand).toBeVisible()
-    const { lines, tagLines, end, icon } = await brand.evaluate((el) => {
+    const { lines, off, end, icon } = await brand.evaluate((el) => {
       const count = (node: Node) => {
         const range = document.createRange()
         range.selectNodeContents(node)
         return new Set(Array.from(range.getClientRects(), (rect) => Math.round(rect.top))).size
       }
       const tag = el.querySelector('.beta-tag')!
+      const center = (node: Element) => {
+        const { x, y, width, height } = node.getBoundingClientRect()
+        return { x: x + width / 2, y: y + height / 2 }
+      }
+      const text = tag.querySelector('path')!
+      const pill = tag.querySelector('rect')!
       return {
         lines: count(tag.previousSibling!),
-        tagLines: count(tag.firstChild!),
+        off: {
+          x: Math.abs(center(text).x - center(pill).x),
+          y: Math.abs(center(text).y - center(pill).y),
+        },
         end: tag.getBoundingClientRect().right,
         icon: el.parentElement!.querySelector('.icon')!.getBoundingClientRect().left,
       }
     })
-    expect({ width, lines, tagLines }).toEqual({ width, lines: 1, tagLines: 1 })
+    expect({ width, lines }).toEqual({ width, lines: 1 })
+    expect(off.x).toBeLessThan(0.1)
+    expect(off.y).toBeLessThan(0.1)
     expect(end).toBeLessThanOrEqual(icon)
   }
 })
@@ -312,7 +325,16 @@ test('Save, reload, search, star, edit, preview brief, delete', async ({ page })
   await expect(page.locator('.brief')).toContainText('Avoid — Heavy outlines')
   await expect(page.locator('.brief')).toContainText('Layered botanical photography')
   await expect(page.locator('.brief')).not.toContainText('Wildland Journal')
-  await expect(page.locator('.brief img')).toBeVisible()
+  const result = page.locator('.brief')
+  const brief = result.locator('.brief-text pre')
+  await expect(button('Copy brief')).toBeInViewport()
+  await expect(result.locator('.recommendation')).toBeHidden()
+  await button('Read full brief').click()
+  await expect(brief).toContainText('Design checks')
+  await expect(brief).toHaveCSS('max-height', 'none')
+  expect(await brief.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await result.locator('summary').filter({ hasText: 'References' }).click()
+  await expect(result.locator('.recommendation img')).toBeVisible()
   await page.screenshot({ path: 'test-results/brief.jpg', quality: 90 })
   await button('Close').click()
   await button('Open Wildflowers').click()
@@ -600,6 +622,7 @@ test('first brief, new direction, project assignment, MCP override and replay', 
   await expect(page.locator('.brief')).toContainText('Travel · Project setting')
   await expect(page.locator('.brief')).toContainText('Busy horizons')
   await expect(page.locator('.brief')).toContainText('Approved — ' + decision)
+  await page.locator('.brief summary').filter({ hasText: 'References' }).click()
   await page.getByLabel('Include image observations').uncheck()
   await expect(page.locator('.brief pre')).not.toContainText('Observation —')
   await button('Close').click()
@@ -794,6 +817,13 @@ test('project previews, deliberate selections and the MCP handoff agree', async 
   await button('Select Forma Studio').focus()
   await page.keyboard.press('Enter')
   await button('Exclude North Office').click()
+  // An excluded row can't be picked by accident. Its own button brings it back.
+  await expect(button('Select North Office')).toBeDisabled()
+  await button('Exclude North Office').click()
+  await expect(button('Select North Office')).toBeEnabled()
+  await button('Exclude North Office').click()
+  await expect(dialog.locator('.reference-picker summary')).toContainText('2 selected · 1 excluded')
+  await expect(dialog).toContainText('Your picks are the only references in this brief.')
   await expect(dialog.getByLabel('Use only my selections')).toBeChecked()
   await page.setViewportSize({ width: 390, height: 844 })
   await expect.poll(() => dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
@@ -802,6 +832,7 @@ test('project previews, deliberate selections and the MCP handoff agree', async 
   await button('Generate brief').click()
   await expect(dialog.locator('.recommendation h4')).toHaveText(['Offset Festival', 'Forma Studio'])
   await expect(dialog.locator('.project-previews')).toHaveCount(0)
+  await dialog.locator('summary').filter({ hasText: 'References' }).click()
   await dialog.getByLabel('Include image observations').uncheck()
   await button('Copy prompt').click()
   await expect(button('Copied')).toBeVisible()
@@ -821,6 +852,7 @@ test('project previews, deliberate selections and the MCP handoff agree', async 
   expect(args.direction).toBeUndefined()
   await button('Edit task').click()
   await dialog.getByLabel('Use only my selections').uncheck()
+  await expect(dialog).toContainText('Your picks come first.')
   await button('Generate brief').click()
   await expect(dialog.locator('.project-previews img')).toHaveCount(2)
   await expect(dialog).not.toContainText('North Office')
@@ -871,6 +903,7 @@ test('switching preview pages keeps chosen IDs and changing projects clears them
   await dialog.getByLabel('Use only my selections').uncheck()
   await button('Generate brief').click()
   await expect(dialog.locator('.project-previews img')).toHaveCount(6)
+  await dialog.locator('summary').filter({ hasText: 'References' }).click()
   await button('Next').click()
   await expect(dialog.locator('.project-previews img')).toHaveCount(1)
   await expect(dialog.locator('.recommendation h4')).toHaveText(['North Office', 'Forma Studio'])
@@ -881,7 +914,49 @@ test('switching preview pages keeps chosen IDs and changing projects clears them
   await project.selectOption('Field journal')
   await button('Generate brief').click()
   await expect(dialog).toContainText('No matching references')
-  await expect(dialog.locator('img')).toHaveCount(0)
+  await expect(dialog.locator('img:not(.paper-icon)')).toHaveCount(0)
+})
+
+test('closing the brief keeps its choices until the project changes or the page reloads', async ({
+  page,
+}) => {
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const dialog = page.getByRole('dialog')
+  const project = dialog.getByRole('combobox', { name: 'Project', exact: true })
+  const summary = dialog.locator('.reference-picker summary')
+  await button('Build brief').click()
+  await project.selectOption('Studio site')
+  await summary.click()
+  await button('Select Forma Studio').click()
+  await button('Exclude North Office').click()
+  await dialog.getByLabel('Use only my selections').uncheck()
+  await button('Close').click()
+  await button('Build brief').click()
+  await expect(project).toHaveValue('Studio site')
+  await expect(summary).toContainText('1 selected · 1 excluded')
+  await expect(dialog.getByLabel('Use only my selections')).not.toBeChecked()
+  await dialog.getByLabel('What are you designing?').fill('An AI recorder')
+  await button('Generate brief').click()
+  await expect(dialog.locator('#brief-text')).toContainText('Forma Studio')
+  await expect(dialog.locator('#brief-text')).not.toContainText('North Office')
+  await button('Edit task').click()
+  await project.selectOption('Field journal')
+  await project.selectOption('Studio site')
+  await expect(summary).toContainText('available')
+  await button('Close').click()
+  await button('Build brief').click()
+  await project.selectOption('Studio site')
+  await expect(summary).toContainText('available')
+  await summary.click()
+  await button('Exclude North Office').click()
+  await page.reload()
+  await button('Build brief').click()
+  await project.selectOption('Studio site')
+  await expect(summary).toContainText('available')
 })
 
 test('the brief still works when the browser cannot draw the gallery', async ({ page }) => {

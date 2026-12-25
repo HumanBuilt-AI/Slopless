@@ -32,17 +32,17 @@ A **direction** is a reusable set of preferences, avoidances and up to 12 select
 
 ### Point of View
 
-**Point of View** plays a short film made from the library's own references, then lands on a poster. Scrolling on walks past the references in 3D to a wall of everything saved, followed by the written direction. Titles are short phrases taken from the direction's Prefer text, and the crossed-out list comes from Avoid. Chosen references lead, followed by starred ones, then one from each project in turn. Gut Check belongs to the default direction, and its suggestions change the corners, color, type and spacing of that poster. The page also points out where Gut Check and the written direction disagree.
+**Point of View** is one scrolling page. It opens on a poster made from the library's own references, walks past those references in 3D to a wall of what the person keeps saving, and ends with the written direction. The walk's titles are short phrases taken from the direction's Prefer text. Chosen references lead, followed by starred ones, then one from each project in turn. Gut Check belongs to the default direction, and its suggestions change the corners, color, type and spacing of that poster. The page also points out where Gut Check and the written direction disagree.
 
 [Desktop preview](docs/point-of-view/desktop.jpg) · [Phone preview](docs/point-of-view/phone.jpg)
 
-Everything is worked out in the browser from saved data in `src/lib/point-of-view.ts`. No model is called and nothing new is stored. The page needs three references. With reduced motion turned on, it opens on the poster.
+Everything is worked out in the browser from saved data in `src/lib/point-of-view.ts`. No model is called and nothing new is stored. The page needs three references. With reduced motion turned on, the walk is left out and the wall follows the poster.
 
 ### Gut Check
 
-Gut Check never runs out. Rate designs with the arrow keys or swipe left, up or right, and stop whenever you like. Most designs come back a few cards later with one trait changed. Every fifth card shows both versions side by side. Undo steps back up to 20 ratings, and Inspect opens a design at full size.
+Gut Check never runs out. Rate designs with the arrow keys or swipe left, up or right, and stop whenever you like. Single designs alternate with side-by-side choices, where only one trait differs. A single design is matched with a different one a few cards later that has the opposite trait, so nothing looks like a repeat. A layout returns only after most of the other 39 have been shown. Undo steps back up to 20 ratings, and Inspect opens a design at full size.
 
-`src/lib/gut-art.ts` draws the designs as SVG in the browser from 12 tasks, 10 traits, 12 palettes and several layouts. `src/lib/gut-pairs.ts` decides which traits each layout can show. `src/lib/gut-session.ts` picks the order and scores each vote.
+`src/lib/gut-art.ts` draws the designs as SVG in the browser from 40 tasks, 10 traits, 24 palettes and several backgrounds and typefaces. `src/lib/gut-layouts.ts` holds one layout per task from the thirteenth on. Add an entry there and a name in `src/lib/gut-deck.ts` to make more. `src/lib/gut-pairs.ts` decides which traits each layout can show. `src/lib/gut-session.ts` picks the order and scores each vote.
 
 For each matched pair, Slopless subtracts the two ratings (0, 1 or 2). A direct comparison contributes one point toward the chosen version. Ties add nothing. A trait becomes a suggestion once it leads by at least two points and by a quarter of its total. Older evidence is halved as the tally grows, so recent taste can win. Visual preferences are separate from usability priorities. Choosing vague labels, inconsistent typography or competing actions never recommends those problems.
 
@@ -84,6 +84,16 @@ npx @gltf-transform/cli simplify weld.glb small.glb --ratio 0.5 --error 0.0008
 npx @gltf-transform/cli meshopt small.glb public/paintbrush/paintbrush.glb --level high
 ```
 
+## The welcome animation
+
+On the welcome page the paintbrush marks details in four example references and paints a cut-paper note for each. The timeline, the marks and the wording are in [paintbrush-intro.ts](src/app/paintbrush-intro.ts). Keep each note about something visible in its picture. With reduced motion the first reference shows finished and still.
+
+The figure is a sheet of 40 pictures rendered from the 3D helper, with orange paint instead of yellow to match the strokes. After changing the helper model, render it again:
+
+```bash
+node --import tsx scripts/intro-frames.mts
+```
+
 ## Your library
 
 - Create a project with **+** beside **Projects**. Drop, paste, or choose a PNG or JPEG up to 4 MiB and 24 megapixels, or a GIF or MP4 up to 25 MiB. An MP4 can run up to 2 minutes. Source URLs are attribution only.
@@ -102,6 +112,10 @@ In Claude Desktop, open **Plugins → Your plugins → Add custom connector**. P
 ## Connect Claude Code and Codex
 
 For image briefs, Slopless sends Codex the complete brief as JSON in the first MCP text block, followed by the numbered JPEGs. This keeps the images visible in direct tool calls where Codex would otherwise read only `structuredContent`. The JSON includes `brief_text`, the optional `gut_check`, reference IDs and image indexes. Other clients and text-only calls keep the standard structured response. To verify delivery, check the actual image blocks alongside the brief. The server’s `image_count` alone cannot confirm what a client forwarded.
+
+Some clients, including the Gemini web app, may drop image blocks. Hosted briefs with images therefore end their reference list with an **Image files** section holding a signed link to each stored JPEG. Anyone with a link can open it for 60 minutes. Keep briefs that contain links out of public issues and pull requests.
+
+**Connect MCP** lists when each agent sign-in last made a request, once the `slo_agent_use` migration is applied. If the sign-in service is busy or unreachable, `/mcp` answers 503 so the agent retries. A 401 means the sign-in itself was rejected. Both are written to the server log with a status and code only.
 
 ### Hosted library
 

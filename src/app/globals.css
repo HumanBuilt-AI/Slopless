@@ -15,6 +15,13 @@
   --hover: rgb(255 255 255 / 21%);
   --edge: inset 0 1px 0 rgb(255 255 255 / 15%), inset 0 0 0 1px rgb(255 255 255 / 10%);
   --frost: blur(38px) saturate(130%);
+  /* Frosted glass for the characters' speech cards: cloudier than the sidebar. The brightness
+     cut keeps white text readable when a white design is behind the glass. */
+  --speech-glass:
+    linear-gradient(155deg, rgb(255 255 255 / 11%), rgb(255 255 255 / 2%) 45%), rgb(76 80 91 / 50%);
+  --speech-frost: blur(26px) saturate(150%) brightness(0.4);
+  --speech-solid: #3a3c43;
+  --speech-edge: inset 0 1px 0 rgb(255 255 255 / 34%), inset 0 0 0 1px rgb(255 255 255 / 17%);
   --text: 'Figtree Variable', sans-serif;
   --display: 'Funnel Display Variable', sans-serif;
   --wordmark: 'Gabarito Variable', sans-serif;
@@ -48,7 +55,7 @@ body::before {
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(118deg, #0a0c10, #0f1219 25%, #151b2a 50%, #1c2334 78%, #4a2614);
+  background: linear-gradient(55deg, #040609, #040e18, #062835, #154950, #4f5b59);
 }
 .backdrop canvas {
   display: block;
@@ -204,7 +211,7 @@ aside {
   font-weight: 720;
   font-size: 26px;
 }
-.brand svg {
+.brand svg:first-child {
   width: 32px;
   height: 32px;
   flex: none;
@@ -233,7 +240,7 @@ aside {
   font-size: clamp(17px, calc(14cqi - 7.5px), 24px);
   gap: 0.29em;
 }
-.rail-top .brand svg {
+.rail-top .brand svg:first-child {
   width: 1.167em;
   height: 1.167em;
 }
@@ -263,8 +270,23 @@ nav button:not(.icon) {
   padding: 9px 14px;
   border-radius: 14px;
   text-align: left;
-  font-weight: 480;
+  font-weight: 400;
   letter-spacing: -0.012em;
+}
+/* The negative margin keeps the 44px rows and the label position of a 26px icon. */
+.paper-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  max-width: none;
+  margin: -2px;
+}
+/* The margin fills the same 26px space, so the labels line up with either icon set. */
+.line-icon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 2px;
 }
 nav button > span:not(.avatar) {
   margin-left: auto;
@@ -290,7 +312,7 @@ nav button:hover,
 nav button[aria-current] {
   background: var(--hover);
   color: var(--ink);
-  font-weight: 650;
+  font-weight: 600;
 }
 nav button[aria-current] > span {
   color: inherit;
@@ -1069,6 +1091,19 @@ dialog header {
   padding: 17px 26px;
   border-bottom: 1px solid var(--line);
 }
+dialog header .paper-icon {
+  width: 40px;
+  height: 40px;
+  margin: -4px -4px -4px -6px;
+}
+dialog header .line-icon {
+  width: 26px;
+  height: 26px;
+  margin: 0;
+}
+dialog header h2 {
+  margin-right: auto;
+}
 dialog header .icon {
   margin-right: -7px;
   background: var(--tint);
@@ -1324,6 +1359,17 @@ code {
   color: #ffd7c6;
   text-decoration: underline;
 }
+.pick-row[data-excluded='true'] button:first-child {
+  background: none;
+  cursor: default;
+}
+.pick-row[data-excluded='true'] .sample {
+  opacity: 0.35;
+}
+.pick-row[data-excluded='true'] strong {
+  color: var(--muted);
+  text-decoration: line-through;
+}
 .pick-row small,
 .preview-grid figcaption span {
   display: block;
@@ -1366,10 +1412,6 @@ code {
   font-size: 13px;
   margin-top: 16px;
 }
-.brief .line:first-child {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 17px;
-}
 .brief h3 {
   font-size: 18px;
   margin-top: 3px;
@@ -1386,6 +1428,95 @@ code {
 }
 .brief .line > :first-child {
   min-width: 0;
+}
+.brief-text pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.brief-text pre:not([data-open='true']) {
+  max-height: 310px;
+  overflow: hidden;
+  mask-image: linear-gradient(black 60%, transparent);
+}
+.brief-text strong {
+  color: var(--ink);
+  font-weight: 620;
+}
+.brief-text .brief-task {
+  font-size: 18px;
+  line-height: 1.45;
+}
+.brief-text .text-link {
+  margin-top: 8px;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.brief-copy {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.brief-copy > .helper {
+  flex-basis: 100%;
+}
+.brief-more {
+  border-top: 1px solid var(--line);
+}
+.brief-more > details {
+  border-bottom: 1px solid var(--line);
+}
+.brief-more > details > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  list-style: none;
+  font-weight: 600;
+}
+.brief-more > details > summary::-webkit-details-marker {
+  display: none;
+}
+.brief-more > details > summary > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.brief-more > details > summary small {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.brief-more > details > summary > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+.brief-more > details[open] > summary > svg {
+  rotate: 180deg;
+}
+.brief-more > details > .stack {
+  padding: 4px 0 22px;
+}
+.brief-thumbs {
+  display: flex;
+  gap: 5px;
+}
+/* Unavailable images show a message, which doesn't fit at this size. */
+.brief-thumbs > :not(img) {
+  display: none;
+}
+.brief-thumbs img {
+  width: 38px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 6px;
 }
 .recommendation {
   display: grid;
@@ -1491,7 +1622,7 @@ dialog header {
   .mobile .brand {
     font-size: 23px;
   }
-  .mobile .brand svg {
+  .mobile .brand svg:first-child {
     width: 28px;
     height: 28px;
   }
@@ -1614,6 +1745,10 @@ dialog header {
   dialog h2 {
     font-size: 20px;
   }
+  dialog header .paper-icon {
+    width: 34px;
+    height: 34px;
+  }
   dialog .btn {
     padding: 0 12px;
     white-space: normal;
@@ -1715,7 +1850,7 @@ dialog header {
   gap: 7px;
   margin-bottom: 6px;
 }
-.access .brand svg {
+.access .brand svg:first-child {
   width: 27px;
   height: 27px;
 }
@@ -1930,9 +2065,15 @@ dialog:has(.brief-builder) {
   margin-right: auto;
   font-size: 16px;
 }
+.agent-row strong {
+  overflow-wrap: normal;
+}
 .agent-row span {
-  color: #94efbf;
   font-size: 13px;
+  text-align: right;
+}
+.agent-row .used {
+  color: #94efbf;
 }
 .agent-row button {
   display: flex;
@@ -1970,10 +2111,15 @@ dialog:has(.brief-builder) {
 .agent-list li {
   justify-content: space-between;
 }
+.agent-list li + li {
+  margin-top: 8px;
+}
 .agent-list li button {
+  flex: none;
   min-height: 40px;
   text-decoration: underline;
 }
+.agent-list li small,
 .opt small {
   display: block;
   margin-top: 4px;
@@ -2029,19 +2175,23 @@ dialog:has(.brief-builder) {
   font-size: 13px;
   color: var(--muted);
 }
-/* A quiet filled pill marks the hosted library as a beta wherever the wordmark appears.
-   Trimming both boxes to their capitals puts the logo, name and tag on one centre line. */
-.wordmark,
-.beta-tag {
+/* Trimming the name to its capitals centers it on the logo and the beta tag. */
+.wordmark {
   text-box: trim-both cap alphabetic;
 }
+/* A quiet filled pill marks the hosted library as a beta wherever the wordmark appears. */
 .beta-tag {
   flex: none;
-  padding: 0.5em 0.7em;
-  border-radius: 100px;
-  background: rgb(255 255 255 / 15%);
+  align-self: center;
+  width: 4.2em;
+  height: 1.9em;
   color: #fff;
-  font: 600 clamp(9px, 0.42em, 11px) / 1.2 var(--text);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: clamp(9px, 0.4em, 11px);
+}
+.beta-tag rect {
+  fill: currentColor;
+  fill-opacity: 0.15;
+}
+.beta-tag path {
+  fill: currentColor;
 }

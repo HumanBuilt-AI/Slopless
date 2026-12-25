@@ -14,13 +14,22 @@ export function BrandMark() {
     </svg>
   )
 }
+/* The letters are Figtree Semibold outlines. Browsers snap live text to whole pixels, which left it off-center in the pill. */
+function BetaTag() {
+  return (
+    <svg className="beta-tag" viewBox="0 0 42 19" role="img" aria-label="Beta">
+      <rect x="0.5" y="0.5" width="41" height="18" rx="9" />
+      <path d="M7.59 13V6H9.9Q10.62 6 11.14 6.22Q11.67 6.44 11.96 6.88Q12.25 7.31 12.25 7.96Q12.25 8.41 12.04 8.77Q11.82 9.13 11.44 9.37Q11.94 9.62 12.21 10.04Q12.49 10.46 12.49 11.04Q12.49 11.66 12.21 12.1Q11.92 12.54 11.41 12.77Q10.9 13 10.2 13ZM8.73 11.96H10.11Q10.67 11.96 10.98 11.69Q11.3 11.42 11.3 10.96Q11.3 10.46 10.95 10.18Q10.59 9.9 9.96 9.9H8.73ZM8.73 8.94H10Q10.5 8.94 10.79 8.67Q11.08 8.41 11.08 7.94Q11.08 7.46 10.75 7.21Q10.42 6.95 9.84 6.95H8.73ZM14.71 13V6H19.02V7.06H15.87V8.92H18.66V9.96H15.87V11.94H19.05V13ZM23.06 13V7.06H20.91V6H26.37V7.06H24.22V13ZM27.59 13 30.38 6H31.62L34.41 13H33.18L32.5 11.28H29.5L28.82 13ZM29.89 10.25H32.11L31 7.45Z" />
+    </svg>
+  )
+}
 /** The logo, name and beta tag, as every page header shows them. */
 export function Lockup() {
   return (
     <>
       <BrandMark />
       <span className="wordmark">Slopless</span>
-      <span className="beta-tag">Beta</span>
+      <BetaTag />
     </>
   )
 }

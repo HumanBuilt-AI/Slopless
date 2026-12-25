@@ -1,10 +1,25 @@
 import { z } from 'zod'
-import { axisKeys, axisSchema, pairKey, pairSchema, randomPair, type Axis } from './gut-pairs'
+import {
+  axisKeys,
+  axisSchema,
+  pairKey,
+  pairSchema,
+  randomPair,
+  usabilityAxes,
+  type Axis,
+} from './gut-pairs'
 import { gutChangesSchema, type GutChanges } from './gut-check'
 
 const side = z.union([z.literal(0), z.literal(1)])
-// `both` shows a pair side by side. Otherwise the two sides appear a few cards apart.
-const card = z.strictObject({ pair: pairSchema, side, both: z.boolean().optional() })
+// `both` shows a pair side by side. Otherwise a different design with the opposite trait follows
+// a few cards later, and `match` links the two ratings.
+const card = z.strictObject({
+  pair: pairSchema,
+  side,
+  both: z.boolean().optional(),
+  match: z.string().optional(),
+})
+const remembered = 30
 const vote = z.number().int().min(0).max(2)
 const sessionSchema = z.strictObject({
   planned: z.number().int().min(0),
@@ -13,13 +28,14 @@ const sessionSchema = z.strictObject({
   // First ratings waiting for their matched design.
   waiting: z.record(z.string(), vote),
   history: z.array(z.strictObject({ card, vote, first: vote.optional() })).max(20),
-  recent: z.array(z.number().int()).max(4),
+  recent: z.array(z.number().int()).max(remembered),
   asked: z.partialRecord(axisSchema, z.number().int().min(0)),
   // Points that haven't reached the library yet.
   unsaved: gutChangesSchema,
 })
 export type GutCard = z.infer<typeof card>
 export type GutSession = z.infer<typeof sessionSchema>
+const matchKey = (card: GutCard) => card.match ?? pairKey(card.pair)
 export const noChanges = (): GutChanges => ({ count: 0, scores: {} })
 const gap = 6
 const ahead = 3
@@ -46,23 +62,39 @@ function plan(session: GutSession): GutSession {
     later: [...session.later],
     asked: { ...session.asked },
   }
+  const add = (card: GutCard) => {
+    s.recent = [...s.recent, card.pair.family].slice(-remembered)
+    s.queue.push(card)
+  }
   while (s.queue.length < ahead) {
     const at = s.planned++
-    const both = at % 5 === 4
+    const both = at % 2 === 1
     if (!both && s.later.length && s.later[0].at <= at) {
-      s.queue.push(s.later.shift()!.card)
+      const { card } = s.later.shift()!
+      const { axis, dark, serif, round } = card.pair
+      // Pick the design now, so it is one that hasn't been shown lately.
+      if (card.match)
+        card.pair = { ...randomPair(axis, s.recent, s.queue.at(-1)?.pair), dark, serif, round }
+      add(card)
       continue
     }
     // Ask about every trait evenly, in an unpredictable order.
-    const fewest = Math.min(...axisKeys.map((key) => s.asked[key] ?? 0))
-    const open: Axis[] = axisKeys.filter((key) => (s.asked[key] ?? 0) === fewest)
+    // Usability traits are too subtle to judge alone, so they only appear side by side.
+    const keys: Axis[] = both ? axisKeys : axisKeys.filter((key) => !usabilityAxes.includes(key))
+    const fewest = Math.min(...keys.map((key) => s.asked[key] ?? 0))
+    const open = keys.filter((key) => (s.asked[key] ?? 0) === fewest)
     const axis = open[Math.floor(Math.random() * open.length)]
-    const pair = randomPair(axis, s.recent)
+    const pair = randomPair(axis, s.recent, s.queue.at(-1)?.pair)
     const first = Math.random() < 0.5 ? 0 : 1
-    s.asked[axis] = fewest + 1
-    s.recent = [...s.recent, pair.family].slice(-4)
-    s.queue.push({ pair, side: first, ...(both ? { both } : {}) })
-    if (!both) s.later.push({ card: { pair, side: first ? 0 : 1 }, at: at + gap })
+    // Those pairs look almost the same at a glance, so ask about them a third as often.
+    s.asked[axis] = fewest + (usabilityAxes.includes(axis) ? 3 : 1)
+    if (both) {
+      add({ pair, side: first, both })
+      continue
+    }
+    const match = String(at)
+    add({ pair, side: first, match })
+    s.later.push({ card: { pair, side: first ? 0 : 1, match }, at: at + gap })
   }
   return s
 }
@@ -87,14 +119,15 @@ function points({ pair, side }: GutCard, lead: number): GutChanges {
     scores: lead ? { [pair.axis]: [Math.max(forFirst, 0), Math.max(-forFirst, 0)] } : {},
   }
 }
+// Matched designs also differ in ways that aren't tested, so a big gap counts no more than a small one.
 function earned(card: GutCard, vote: number, first?: number) {
   if (card.both) return points(card, vote - 1)
-  return points(card, first === undefined ? 0 : vote - first)
+  return points(card, first === undefined ? 0 : Math.sign(vote - first))
 }
 
 export function react(session: GutSession, vote: number): GutSession {
   const [card, ...queue] = session.queue
-  const key = pairKey(card.pair)
+  const key = matchKey(card)
   const first = card.both ? undefined : session.waiting[key]
   const waiting = { ...session.waiting }
   if (first !== undefined) delete waiting[key]
@@ -114,7 +147,7 @@ export function undo(session: GutSession): GutSession {
   const last = session.history.at(-1)
   if (!last) return session
   const { card, vote, first } = last
-  const key = pairKey(card.pair)
+  const key = matchKey(card)
   const waiting = { ...session.waiting }
   if (first !== undefined) waiting[key] = first
   else delete waiting[key]

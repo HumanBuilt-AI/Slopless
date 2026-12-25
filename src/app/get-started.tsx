@@ -377,8 +377,9 @@ export function GetStarted({
           }
         />
         <p>
-          To check your own project and task, select <strong>Copy test prompt</strong> in a
-          generated brief. When you’re ready to build, use <strong>Copy prompt</strong>.
+          To check your own project and task, open <strong>Test with your agent</strong> in a
+          generated brief and copy the test prompt. When you’re ready to build, use{' '}
+          <strong>Copy prompt</strong>.
         </p>
         <Snippet
           label="Copy review prompt"

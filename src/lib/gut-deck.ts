@@ -25,6 +25,34 @@ export const tasks = [
   'Event tickets',
   'Reading list',
   'Workout tracker',
+  'Dinner recipe',
+  'Magazine cover',
+  'Shared calendar',
+  'Group chat',
+  'City map',
+  'Furniture shop',
+  'Restaurant menu',
+  'Home for sale',
+  'Focus timer',
+  'Project board',
+  'Long read',
+  'Photo portfolio',
+  'Pricing plans',
+  'Travel journal',
+  'Podcast episode',
+  'History timeline',
+  'Plant care',
+  'Eyewear shop',
+  'Match score',
+  'Language lesson',
+  'Fundraiser',
+  'Book cover',
+  'Hotel booking',
+  'Sign in page',
+  'Client invoice',
+  'Game leaderboard',
+  'Film festival',
+  'Paint colors',
 ]
 export type Card = {
   id: number
@@ -34,7 +62,8 @@ export type Card = {
   usability: boolean
   partner: number
 }
-export const deck: Card[] = tasks.flatMap((task, family) =>
+// The first twelve tasks made up the earlier fixed deck, which saved rounds still refer to.
+export const deck: Card[] = tasks.slice(0, 12).flatMap((task, family) =>
   Array.from({ length: 10 }, (_, i) => {
     const id = family * 10 + i + 1
     const axis = (Math.floor(family / 2) + (family % 2) * 5 + Math.floor(i / 2)) % axes.length

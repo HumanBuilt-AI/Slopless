@@ -1,8 +1,8 @@
 import './infinite-menu.css'
 import SpecularButton from './SpecularButton'
 import { track } from './analytics'
-import { useEffect, useRef, useState } from 'react'
-import { Upload, Trash2, ArrowUpRight, ArrowRight, Plus } from 'lucide-react'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { Upload, Trash2, ArrowUpRight, ArrowRight, ChevronDown, Plus } from 'lucide-react'
 import {
   type Invite,
   type Reference,
@@ -521,7 +521,7 @@ export function Editor({
     <>
       {editor}
       {creating && (
-        <Modal title="New project" close={() => setCreating(false)}>
+        <Modal title="New project" icon="folder" close={() => setCreating(false)}>
           <NewProject
             done={(name) => {
               onProjectCreated(name)
@@ -958,12 +958,12 @@ function ReferencePicker({
           const position = selected.indexOf(item.id)
           const omitted = excluded.includes(item.id)
           return (
-            <div key={item.id} className="pick-row">
+            <div key={item.id} className="pick-row" data-excluded={omitted}>
               <button
                 type="button"
                 aria-label={'Select ' + item.title}
                 aria-pressed={position !== -1}
-                disabled={position === -1 && selected.length >= selectionLimit}
+                disabled={omitted || (position === -1 && selected.length >= selectionLimit)}
                 onClick={() => toggle(item.id, false)}
               >
                 <span className="sample">
@@ -1038,30 +1038,113 @@ function PreviewPages({
   )
 }
 
+// Shows exactly what Copy brief copies, with the task and section titles picked out.
+const briefSection =
+  /^(Direction — .*|References|Project previews · .*|Design checks|No direct matches\..*|No matching references\..*)$/
+function BriefText({ text, task }: { text: string; task: string }) {
+  const [open, expand] = useState(false)
+  const start = text.indexOf('\n') + 1
+  return (
+    <div className="brief-text">
+      <pre id="brief-text" data-open={open}>
+        {text.slice(0, start)}
+        <strong className="brief-task">{task}</strong>
+        {text
+          .slice(start + task.length)
+          .split('\n')
+          .map((line, i) => (
+            <Fragment key={i}>
+              {i > 0 && '\n'}
+              {briefSection.test(line) ? <strong>{line}</strong> : line}
+            </Fragment>
+          ))}
+      </pre>
+      <button
+        type="button"
+        className="text-link"
+        aria-expanded={open}
+        aria-controls="brief-text"
+        onClick={() => expand(!open)}
+      >
+        {open ? 'Show less' : 'Read full brief'}
+      </button>
+    </div>
+  )
+}
+
+export type BriefChoices = {
+  start: string
+  initial: string
+  project: string
+  override: string
+  selected: string[]
+  excluded: string[]
+  only: boolean
+}
+
+// Choices survive closing the window, but not another starting point or a missing project.
+// References that left the project or direction since then are dropped.
+function restoreChoices(library: State, start: string, initial: string, saved?: BriefChoices) {
+  if (!saved || saved.start !== start || saved.initial !== initial) return
+  if (saved.project && !library.projects.includes(saved.project)) return
+  if (saved.override && !library.settings.directions.some((d) => d.name === saved.override)) return
+  const { direction } = resolveDirection(library.settings, saved.project, saved.override)
+  const ids = new Set(
+    referenceScope(library.references, saved.project, direction).map((item) => item.id),
+  )
+  const selected = saved.selected.filter((id) => ids.has(id))
+  return {
+    ...saved,
+    selected,
+    excluded: saved.excluded.filter((id) => ids.has(id)),
+    only: saved.only || !selected.length,
+  }
+}
+
 export function Brief({
   library,
   start,
   initial,
   reference,
+  saved,
+  onChoices,
   onBrief,
 }: {
   library: State
   start: string
   initial: string
   reference?: Reference
+  saved?: BriefChoices
+  onChoices: (choices?: BriefChoices) => void
   onBrief: (matches: Reference[]) => void
 }) {
-  const [project, choose] = useState(library.projects.length === 1 ? library.projects[0] : start),
+  const [restored] = useState(() =>
+    reference ? undefined : restoreChoices(library, start, initial, saved),
+  )
+  const [project, choose] = useState(
+      restored?.project ?? (library.projects.length === 1 ? library.projects[0] : start),
+    ),
     [task, change] = useState(''),
     [brief, show] = useState<ReturnType<typeof makeBrief>>()
-  const [override, prefer] = useState(initial)
+  const [override, prefer] = useState(restored?.override ?? initial)
   const [analysis, include] = useState(true)
-  const [selected, select] = useState<string[]>(reference ? [reference.id] : [])
-  const [excluded, exclude] = useState<string[]>([])
-  const [only, setOnly] = useState(!reference)
+  const [selected, select] = useState<string[]>(
+    restored?.selected ?? (reference ? [reference.id] : []),
+  )
+  const [excluded, exclude] = useState<string[]>(restored?.excluded ?? [])
+  const [only, setOnly] = useState(restored?.only ?? !reference)
   const [problem, fail] = useState('')
   const result = useRef<HTMLHeadingElement>(null)
   const previews = useRef<HTMLDivElement>(null)
+  // Opening one reference is a separate task, so it leaves the saved choices alone.
+  useEffect(() => {
+    if (reference) return
+    onChoices(
+      selected.length || excluded.length
+        ? { start, initial, project, override, selected, excluded, only }
+        : undefined,
+    )
+  }, [reference, onChoices, start, initial, project, override, selected, excluded, only])
   const showing = !!brief
   useEffect(() => {
     if (!showing) return
@@ -1111,161 +1194,185 @@ export function Brief({
     !!library.settings.gutCheck?.enabled &&
     brief?.reference_mode !== 'only' &&
     brief?.direction.id === library.settings.defaultId
-  if (brief)
+  if (brief) {
+    const found = [...brief.matches, ...brief.project_candidates]
+    const count = brief.matches.length + brief.candidate_count
     return (
       <div className="brief stack pad">
         <div className="line">
           <div>
-            <p className="helper">{project || 'General'}</p>
             <h3 ref={result} tabIndex={-1}>
-              {task}
+              Your brief
             </h3>
+            <p className="helper">
+              {project || 'General'} · {brief.direction.name}
+            </p>
           </div>
           <button className="btn" onClick={() => show(undefined)}>
             Edit task
           </button>
         </div>
-        <div className="line">
-          <h3>
-            {brief.direction.name} · {brief.origin}
-          </h3>
+        <BriefText text={brief.text} task={task.trim()} />
+        <div className="brief-copy">
+          <CopyButton primary value={brief.text} label="Copy brief" />
           <CopyButton value={brief.prompt(mcpLibrary)} label="Copy prompt" />
-        </div>
-        {brief.gut && <p>Gut Check · {gutSummary(brief.gut)}</p>}
-        {reference && (
           <p className="helper">
-            Your task, Direction and reference notes take priority over Gut Check suggestions.
+            Paste the brief into any AI tool. If your agent is connected to Slopless, use the prompt
+            so it gets the images too.
           </p>
-        )}
-        {brief.direction.prefer && <p>{brief.direction.prefer}</p>}
-        {brief.direction.avoid && <p>Avoid — {brief.direction.avoid}</p>}
-        {brief.direction.decisions?.map((decision) => (
-          <p key={decision}>Approved — {decision}</p>
-        ))}
-        <h3>
-          {!brief.matches.length && brief.candidate_count ? 'Project previews' : 'References'}
-        </h3>
-        {(brief.matches.length > 0 || brief.candidate_count > 0 || gutApplies) && (
-          <label className="opt">
-            <input
-              type="checkbox"
-              checked={analysis}
-              onChange={(e) => generate(brief.offset, e.target.checked)}
-            />
-            {gutApplies
-              ? 'Include image analysis and Gut Check preferences'
-              : 'Include image observations and colors'}
-          </label>
-        )}
-        {!brief.matches.length && !brief.candidate_count && (
-          <p className="helper">No matching references. Use the direction and checks below.</p>
-        )}
-        {brief.matches.map((m) => (
-          <article key={m.id} className="recommendation">
-            <div className="sample">
-              <Artwork item={m} />
-            </div>
-            <div>
-              <h4>{m.title}</h4>
-              <p className="helper">{m.reason}</p>
-              {purposeLines(m.purpose).map((line) => (
-                <p key={line}>{line}</p>
+        </div>
+        <div className="brief-more">
+          <details>
+            <summary>
+              <span>
+                {!brief.matches.length && brief.candidate_count ? 'Project previews' : 'References'}
+                <small>{count || 'None matched'}</small>
+              </span>
+              <span className="brief-thumbs" aria-hidden="true">
+                {found.slice(0, 3).map((item) => (
+                  <Artwork key={item.id} item={item} />
+                ))}
+              </span>
+              <ChevronDown aria-hidden="true" />
+            </summary>
+            <div className="stack">
+              {(count > 0 || gutApplies) && (
+                <label className="opt">
+                  <input
+                    type="checkbox"
+                    checked={analysis}
+                    onChange={(e) => generate(brief.offset, e.target.checked)}
+                  />
+                  {gutApplies
+                    ? 'Include image analysis and Gut Check preferences'
+                    : 'Include image observations and colors'}
+                </label>
+              )}
+              {!count && <p className="helper">No matching references. The direction leads.</p>}
+              {brief.matches.map((m) => (
+                <article key={m.id} className="recommendation">
+                  <div className="sample">
+                    <Artwork item={m} />
+                  </div>
+                  <div>
+                    <h4>{m.title}</h4>
+                    <p className="helper">{m.reason}</p>
+                    {purposeLines(m.purpose).map((line) => (
+                      <p key={line}>{line}</p>
+                    ))}
+                    {m.note && <p>{m.note}</p>}
+                    {m.description && <p className="helper">{m.description}</p>}
+                    {m.colors.length > 0 && (
+                      <div className="colors">
+                        {m.colors.map((c) => (
+                          <i key={c} title={c} style={{ background: c }} />
+                        ))}
+                      </div>
+                    )}
+                    {m.source && (
+                      <a href={m.source} target="_blank" rel="noreferrer">
+                        Visit source <ArrowUpRight size={14} />
+                      </a>
+                    )}
+                  </div>
+                </article>
               ))}
-              {m.note && <p>{m.note}</p>}
-              {m.description && <p className="helper">{m.description}</p>}
-              {m.colors.length > 0 && (
-                <div className="colors">
-                  {m.colors.map((c) => (
-                    <i key={c} title={c} style={{ background: c }} />
-                  ))}
+              {brief.project_candidates.length > 0 && (
+                <div className="project-previews" ref={previews} tabIndex={-1}>
+                  {!!brief.matches.length && <h4>Project previews</h4>}
+                  <p className="helper">
+                    {brief.matches.length
+                      ? 'More from ' + project + '. Use only what fits the task.'
+                      : 'No direct matches. Your agent can still inspect these images from ' +
+                        project +
+                        '.'}
+                  </p>
+                  <div className="preview-grid">
+                    {brief.project_candidates.map((item) => (
+                      <figure key={item.id}>
+                        <div className="sample">
+                          <Artwork item={item} />
+                        </div>
+                        <figcaption>
+                          <strong>{item.title}</strong>
+                          {purposeLines(item.purpose).map((line) => (
+                            <span key={line}>{line}</span>
+                          ))}
+                          {item.note && <span>{item.note}</span>}
+                          {(item.description || item.colors.length > 0) && (
+                            <details>
+                              <summary>Observations</summary>
+                              {item.description && <span>{item.description}</span>}
+                              {item.colors.length > 0 && <span>{item.colors.join(' ')}</span>}
+                            </details>
+                          )}
+                        </figcaption>
+                      </figure>
+                    ))}
+                  </div>
+                  {brief.candidate_count > previewLimit && (
+                    <PreviewPages
+                      total={brief.candidate_count}
+                      offset={brief.offset}
+                      move={(offset) => {
+                        generate(offset)
+                        previews.current?.focus({ preventScroll: true })
+                        previews.current?.scrollIntoView({ block: 'start' })
+                      }}
+                    />
+                  )}
                 </div>
               )}
-              {m.source && (
-                <a href={m.source} target="_blank" rel="noreferrer">
-                  Visit source <ArrowUpRight size={14} />
-                </a>
-              )}
             </div>
-          </article>
-        ))}
-        {brief.project_candidates.length > 0 && (
-          <div className="project-previews" ref={previews} tabIndex={-1}>
-            {!!brief.matches.length && <h3>Project previews</h3>}
-            <p className="helper">
-              {brief.matches.length
-                ? 'More from ' + project + '. Use only what fits the task.'
-                : 'No direct matches. Your agent can still inspect these images from ' +
-                  project +
-                  '.'}
-            </p>
-            <div className="preview-grid">
-              {brief.project_candidates.map((item) => (
-                <figure key={item.id}>
-                  <div className="sample">
-                    <Artwork item={item} />
-                  </div>
-                  <figcaption>
-                    <strong>{item.title}</strong>
-                    {purposeLines(item.purpose).map((line) => (
-                      <span key={line}>{line}</span>
-                    ))}
-                    {item.note && <span>{item.note}</span>}
-                    {(item.description || item.colors.length > 0) && (
-                      <details>
-                        <summary>Observations</summary>
-                        {item.description && <span>{item.description}</span>}
-                        {item.colors.length > 0 && <span>{item.colors.join(' ')}</span>}
-                      </details>
-                    )}
-                  </figcaption>
-                </figure>
+          </details>
+          <details>
+            <summary>
+              <span>
+                Direction
+                <small>
+                  {brief.direction.name} · {brief.origin}
+                </small>
+              </span>
+              <ChevronDown aria-hidden="true" />
+            </summary>
+            <div className="stack">
+              {brief.direction.prefer && <p>{brief.direction.prefer}</p>}
+              {brief.direction.avoid && <p>Avoid — {brief.direction.avoid}</p>}
+              {brief.direction.decisions?.map((decision) => (
+                <p key={decision}>Approved — {decision}</p>
               ))}
+              {brief.gut && <p>Gut Check · {gutSummary(brief.gut)}</p>}
+              {!brief.direction.prefer &&
+                !brief.direction.avoid &&
+                !brief.direction.decisions?.length &&
+                !brief.gut && <p>Nothing is written for this direction yet.</p>}
+              <p className="helper">
+                Your task and reference notes take priority over
+                {brief.gut ? ' Gut Check suggestions.' : ' this direction.'}
+              </p>
             </div>
-            {brief.candidate_count > previewLimit && (
-              <PreviewPages
-                total={brief.candidate_count}
-                offset={brief.offset}
-                move={(offset) => {
-                  generate(offset)
-                  previews.current?.focus({ preventScroll: true })
-                  previews.current?.scrollIntoView({ block: 'start' })
-                }}
-              />
-            )}
-          </div>
-        )}
-        <h3>Design checks</h3>
-        {brief.checks.map((g) => (
-          <section key={g.name}>
-            <h4>{g.name}</h4>
-            <p>{g.advice}</p>
-          </section>
-        ))}
-        <div className="line">
-          <h3>Plain text</h3>
-          <CopyButton value={brief.text} label="Copy brief" />
+          </details>
+          <details>
+            <summary>
+              <span>Test with your agent</span>
+              <ChevronDown aria-hidden="true" />
+            </summary>
+            <div className="stack">
+              <p className="helper">
+                Paste the test prompt into your connected agent to check that it receives this
+                brief. It won’t change any files.
+              </p>
+              <div>
+                <CopyButton value={brief.prompt(mcpLibrary, 'test')} label="Copy test prompt" />
+              </div>
+              <h4>What Copy prompt sends</h4>
+              <code className="block">{brief.prompt(mcpLibrary)}</code>
+            </div>
+          </details>
         </div>
-        <details>
-          <summary>Read full brief</summary>
-          <pre>{brief.text}</pre>
-        </details>
-        <div className="line">
-          <h3>Ask your connected agent</h3>
-          <CopyButton value={brief.prompt(mcpLibrary, 'test')} label="Copy test prompt" />
-        </div>
-        <p className="helper">
-          Paste the test prompt into your coding agent to check this brief without changing files.
-        </p>
-        <p className="helper">
-          The prompt includes your task and the reference IDs on this page. Slopless checks the
-          selection when your agent opens it.
-        </p>
-        <details>
-          <summary>View prompt</summary>
-          <code className="block">{brief.prompt(mcpLibrary)}</code>
-        </details>
       </div>
     )
+  }
   return (
     <div className={gallery.length > 0 ? 'brief-builder' : undefined}>
       <form
@@ -1339,6 +1446,13 @@ export function Brief({
             <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />
             Use only my selections
           </label>
+        )}
+        {selected.length > 0 && (
+          <p className="helper">
+            {only
+              ? 'Your picks are the only references in this brief.'
+              : 'Your picks come first. Slopless can add other references you haven’t excluded.'}
+          </p>
         )}
         {problem && <p role="alert">{problem}</p>}
         <SpecularButton type="submit" className="btn primary" disabled={!task.trim()}>

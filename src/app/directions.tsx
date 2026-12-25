@@ -465,7 +465,13 @@ export function DirectionFlow({
               )}
               {upload &&
                 (library.projects.length ? (
-                  <Modal key="upload" title="Add reference" wide close={() => setUpload(false)}>
+                  <Modal
+                    key="upload"
+                    title="Add reference"
+                    icon="add"
+                    wide
+                    close={() => setUpload(false)}
+                  >
                     <Editor
                       onProjectCreated={(name) =>
                         updateLibrary({ ...library, projects: [...library.projects, name] })
@@ -492,6 +498,7 @@ export function DirectionFlow({
                   <Modal
                     key="project"
                     title="Create a project for your uploads"
+                    icon="folder"
                     close={() => setUpload(false)}
                   >
                     <NewProject
