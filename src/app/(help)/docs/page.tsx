@@ -90,6 +90,14 @@ export default function Guide() {
         under <strong>Connect MCP</strong>. See <a href="/privacy">what data is shared</a> or{' '}
         <a href="/support">get help</a>.
       </p>
+      <img
+        className="help-painters"
+        src="/cast/painters.webp"
+        alt=""
+        width={771}
+        height={822}
+        loading="lazy"
+      />
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { BetaTag, BrandMark } from './brand-mark'
+import { Lockup } from './brand-mark'
 import './not-found.css'
 
 export const metadata = { title: 'Page not found · Slopless' }
@@ -8,9 +8,7 @@ export default function NotFound() {
     <div className="sl-lost">
       <header>
         <a className="brand" href="/">
-          <BrandMark />
-          Slopless
-          <BetaTag />
+          <Lockup />
         </a>
       </header>
       <main>

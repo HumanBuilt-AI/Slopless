@@ -33,7 +33,7 @@
 }
 body {
   margin: 0;
-  background-color: #050609;
+  background-color: #000;
   color: var(--ink);
   font: 15px/1.45 var(--text);
   letter-spacing: -0.004em;
@@ -45,10 +45,10 @@ body::before {
   inset: 0;
   z-index: -2;
   pointer-events: none;
-  background: #050609;
+  background: #000;
 }
-/* A slow, grainy gradient drawn in backdrop.tsx. The CSS one is what shows before it is
-   drawn, and stays where the browser cannot draw it. */
+/* Off for now, see background.ts. A slow, grainy gradient drawn in backdrop.tsx. The CSS one
+   is what shows before it is drawn, and stays where the browser cannot draw it. */
 .backdrop {
   position: fixed;
   inset: 0;
@@ -243,9 +243,6 @@ aside {
 .rail-top .brand svg:first-child {
   width: 1.167em;
   height: 1.167em;
-}
-.rail-top .beta-tag {
-  font-size: clamp(9px, 0.42em, 10px);
 }
 .focused :is(aside, .sidebar-resize) {
   display: none;
@@ -2178,20 +2175,22 @@ dialog:has(.brief-builder) {
   font-size: 13px;
   color: var(--muted);
 }
-/* A small outlined pill marks the hosted library as a beta wherever the wordmark appears. */
+/* Trimming the name to its capitals centers it on the logo and the beta tag. */
+.wordmark {
+  text-box: trim-both cap alphabetic;
+}
+/* A quiet filled pill marks the hosted library as a beta wherever the wordmark appears. */
 .beta-tag {
   flex: none;
   align-self: center;
   width: 4.2em;
   height: 1.9em;
-  margin-left: 2px;
   color: #fff;
-  font-size: 10px;
+  font-size: clamp(9px, 0.4em, 11px);
 }
 .beta-tag rect {
-  fill: none;
-  stroke: currentColor;
-  stroke-opacity: 0.86;
+  fill: currentColor;
+  fill-opacity: 0.15;
 }
 .beta-tag path {
   fill: currentColor;

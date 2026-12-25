@@ -32,7 +32,8 @@
 .sl-help main {
   max-width: 700px;
   margin: 0 auto;
-  padding: clamp(44px, 7vw, 86px) 0;
+  --end: clamp(44px, 7vw, 86px);
+  padding: var(--end) 0;
   font-size: 17px;
   line-height: 1.6;
   color: var(--muted);
@@ -99,6 +100,13 @@
 .sl-help a:focus-visible {
   outline: 2px solid white;
   outline-offset: 4px;
+}
+/* Cancels the padding below so the pair stands on the footer line. */
+.sl-help .help-painters {
+  display: block;
+  width: min(62%, 270px);
+  height: auto;
+  margin: 28px 0 calc(var(--end) * -1 - 3px) auto;
 }
 @media (max-width: 520px) {
   .sl-help main {
