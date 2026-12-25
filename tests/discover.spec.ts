@@ -149,17 +149,14 @@ test('one source bar defaults to Google and ranks local suggestions with reduced
 test('logo returns to the splash with motion controls and a classic view', async ({ page }) => {
   await page.getByRole('button', { name: 'Slopless home' }).click()
   await page.getByRole('button', { name: 'Pause animation' }).click()
-  await expect(page.locator('.reference-stream img').first()).toHaveCSS(
-    'animation-play-state',
-    'paused',
-  )
+  await expect(page.locator('.transform-stage')).toHaveAttribute('data-paused', 'true')
   await page.screenshot({ path: 'test-results/transform.jpg' })
   await page.getByRole('button', { name: 'Play animation' }).click()
   await page.getByRole('button', { name: 'Skip to library' }).click()
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.getByRole('button', { name: 'Slopless home' }).click()
-  await expect(page.locator('.reference-stream img').first()).toHaveCSS('animation-name', 'none')
+  await expect(page.locator('.transform-stage li:visible')).toHaveCount(3)
   await expect(page.getByRole('button', { name: 'Get started' })).toBeInViewport()
   await page.screenshot({ path: 'test-results/transform-phone.jpg' })
   await page.goto('/?splash=classic')
