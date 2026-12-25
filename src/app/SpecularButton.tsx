@@ -22,7 +22,6 @@ export interface SpecularButtonProps extends Omit<
 > {
   children?: ReactNode
   size?: SpecularButtonSize
-  radius?: number
   tint?: string
   tintOpacity?: number
   blur?: number
@@ -43,7 +42,6 @@ export interface SpecularButtonProps extends Omit<
 }
 
 type Settings = {
-  radius: number
   lineColor: string
   baseColor: string
   intensity: number
@@ -221,7 +219,6 @@ const link = (gl: WebGL2RenderingContext) => {
 const SpecularButton = ({
   children = 'Get Started',
   size = 'lg',
-  radius = 100,
   tint = '#ffffff',
   tintOpacity = 0.04,
   blur = 0,
@@ -249,7 +246,6 @@ const SpecularButton = ({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const wakeRef = useRef<(() => void) | null>(null)
   const settings: Settings = {
-    radius: Math.max(0, radius),
     lineColor: String(lineColor),
     baseColor: String(baseColor),
     intensity: Math.max(0, intensity),
@@ -300,7 +296,7 @@ const SpecularButton = ({
     const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     const colors = new Map<string, number[]>()
-    const view = { width: 1, height: 1, ratio: 1 }
+    const view = { width: 1, height: 1, radius: 0, ratio: 1 }
     const pointer = { x: 0, y: 0, known: false }
     const state = { spot: 0, level: 0, press: 0, ready: false }
     let raf = 0
@@ -323,10 +319,8 @@ const SpecularButton = ({
       return rgb
     }
 
-    const cornerRadius = (s: Settings) => Math.min(s.radius, view.width / 2, view.height / 2)
-
-    const restSpot = (s: Settings) => {
-      const r = cornerRadius(s)
+    const restSpot = () => {
+      const r = view.radius
       const inset = r * (1 - Math.SQRT1_2)
       return loopPosition(
         inset - view.width / 2,
@@ -351,10 +345,10 @@ const SpecularButton = ({
       )
       const t = clamp(1 - distance / s.proximity, 0, 1)
       const near = t * t * (3 - 2 * t)
-      const nearest = loopPosition(x, y, halfX, halfY, cornerRadius(s))
+      const nearest = loopPosition(x, y, halfX, halfY, view.radius)
       if (distance > 0) return { spot: nearest, near }
       const depth = clamp(Math.min(halfX - Math.abs(x), halfY - Math.abs(y)) / (halfY * 0.8), 0, 1)
-      const sway = restSpot(s) - (x / halfX) * 0.06 - (y / halfY) * 0.02
+      const sway = restSpot() - (x / halfX) * 0.06 - (y / halfY) * 0.02
       const offset = sway - nearest - Math.round(sway - nearest)
       return { spot: wrap(nearest + offset * depth * depth * (3 - 2 * depth)), near }
     }
@@ -369,10 +363,9 @@ const SpecularButton = ({
       gl.useProgram(program)
       gl.uniform2f(uniforms.uCenter, (PAD + width / 2) * scaleX, (PAD + height / 2) * scaleY)
       gl.uniform2f(uniforms.uHalf, (width / 2) * scaleX, (height / 2) * scaleY)
-      gl.uniform1f(uniforms.uRadius, Math.min(s.radius, width / 2, height / 2) * scaleX)
+      gl.uniform1f(uniforms.uRadius, view.radius * scaleX)
       gl.uniform1f(uniforms.uPx, view.ratio)
-      const r = Math.min(s.radius, width / 2, height / 2)
-      const [rimX, rimY] = rimPoint(state.spot, width / 2, height / 2, r)
+      const [rimX, rimY] = rimPoint(state.spot, width / 2, height / 2, view.radius)
       const pull =
         1 -
         Math.min(0.35 * (height / 2), Math.hypot(rimX, rimY)) /
@@ -404,14 +397,14 @@ const SpecularButton = ({
       const spinning = s.autoAnimate && !reduce
       const steering = !!target && target.near > 0
       if (!state.ready) {
-        state.spot = restSpot(s)
+        state.spot = restSpot()
         state.level = s.autoAnimate ? 1 : s.idleIntensity
         state.ready = true
       }
       let diff = 0
       if (spinning && !steering) state.spot = wrap(state.spot + (s.speed / TAU) * dt)
       else {
-        diff = (steering ? target.spot : restSpot(s)) - state.spot
+        diff = (steering ? target.spot : restSpot()) - state.spot
         diff -= Math.round(diff)
         state.spot = wrap(state.spot + diff * (1 - Math.exp(-dt * 8)))
       }
@@ -435,6 +428,12 @@ const SpecularButton = ({
       const box = entry?.borderBoxSize?.[0]
       view.width = Math.max(1, box ? box.inlineSize : button.offsetWidth)
       view.height = Math.max(1, box ? box.blockSize : button.offsetHeight)
+      // Follow the button's own corners so the light never cuts across them.
+      view.radius = Math.min(
+        parseFloat(getComputedStyle(button).borderTopLeftRadius) || 0,
+        view.width / 2,
+        view.height / 2,
+      )
       view.ratio = Math.min(window.devicePixelRatio || 1, 3)
       canvas.width = Math.max(1, Math.round((view.width + PAD * 2) * view.ratio))
       canvas.height = Math.max(1, Math.round((view.height + PAD * 2) * view.ratio))
@@ -516,7 +515,6 @@ const SpecularButton = ({
       className={`specular-button specular-button--${size}${className ? ` ${className}` : ''}`}
       style={
         {
-          '--sb-radius': `${radius}px`,
           '--sb-tint': tint,
           '--sb-tint-opacity': tintOpacity,
           '--sb-blur': `${blur}px`,
