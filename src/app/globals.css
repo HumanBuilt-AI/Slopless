@@ -244,9 +244,6 @@ aside {
   width: 1.167em;
   height: 1.167em;
 }
-.rail-top .beta-tag {
-  font-size: clamp(9px, 0.42em, 10px);
-}
 .focused :is(aside, .sidebar-resize) {
   display: none;
 }
@@ -2178,20 +2175,22 @@ dialog:has(.brief-builder) {
   font-size: 13px;
   color: var(--muted);
 }
-/* A small outlined pill marks the hosted library as a beta wherever the wordmark appears. */
+/* Trimming the name to its capitals centers it on the logo and the beta tag. */
+.wordmark {
+  text-box: trim-both cap alphabetic;
+}
+/* A quiet filled pill marks the hosted library as a beta wherever the wordmark appears. */
 .beta-tag {
   flex: none;
   align-self: center;
   width: 4.2em;
   height: 1.9em;
-  margin-left: 2px;
   color: #fff;
-  font-size: 10px;
+  font-size: clamp(9px, 0.4em, 11px);
 }
 .beta-tag rect {
-  fill: none;
-  stroke: currentColor;
-  stroke-opacity: 0.86;
+  fill: currentColor;
+  fill-opacity: 0.15;
 }
 .beta-tag path {
   fill: currentColor;
