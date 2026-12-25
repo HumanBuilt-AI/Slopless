@@ -28,7 +28,7 @@
   --speech-solid: #3a3c43;
   --speech-edge: inset 0 1px 0 rgb(255 255 255 / 34%), inset 0 0 0 1px rgb(255 255 255 / 17%);
   --text: 'Figtree Variable', sans-serif;
-  --display: 'Funnel Display Variable', sans-serif;
+  --display: 'Syne Variable', sans-serif;
   --wordmark: 'Gabarito Variable', sans-serif;
   --mono: 'IBM Plex Mono', monospace;
   --gap: clamp(16px, 1.55vw, 28px);
@@ -134,7 +134,7 @@ h1 {
   font-weight: 560;
   font-size: clamp(40px, 4.4vw, 76px);
   line-height: 1;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.035em;
 }
 h2 {
   font-size: 24px;
