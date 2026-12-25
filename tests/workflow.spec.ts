@@ -917,6 +917,48 @@ test('switching preview pages keeps chosen IDs and changing projects clears them
   await expect(dialog.locator('img:not(.paper-icon)')).toHaveCount(0)
 })
 
+test('closing the brief keeps its choices until the project changes or the page reloads', async ({
+  page,
+}) => {
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const dialog = page.getByRole('dialog')
+  const project = dialog.getByRole('combobox', { name: 'Project', exact: true })
+  const summary = dialog.locator('.reference-picker summary')
+  await button('Build brief').click()
+  await project.selectOption('Studio site')
+  await summary.click()
+  await button('Select Forma Studio').click()
+  await button('Exclude North Office').click()
+  await dialog.getByLabel('Use only my selections').uncheck()
+  await button('Close').click()
+  await button('Build brief').click()
+  await expect(project).toHaveValue('Studio site')
+  await expect(summary).toContainText('1 selected · 1 excluded')
+  await expect(dialog.getByLabel('Use only my selections')).not.toBeChecked()
+  await dialog.getByLabel('What are you designing?').fill('An AI recorder')
+  await button('Generate brief').click()
+  await expect(dialog.locator('#brief-text')).toContainText('Forma Studio')
+  await expect(dialog.locator('#brief-text')).not.toContainText('North Office')
+  await button('Edit task').click()
+  await project.selectOption('Field journal')
+  await project.selectOption('Studio site')
+  await expect(summary).toContainText('available')
+  await button('Close').click()
+  await button('Build brief').click()
+  await project.selectOption('Studio site')
+  await expect(summary).toContainText('available')
+  await summary.click()
+  await button('Exclude North Office').click()
+  await page.reload()
+  await button('Build brief').click()
+  await project.selectOption('Studio site')
+  await expect(summary).toContainText('available')
+})
+
 test('the brief still works when the browser cannot draw the gallery', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null
