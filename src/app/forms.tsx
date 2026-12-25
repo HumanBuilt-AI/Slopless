@@ -958,12 +958,12 @@ function ReferencePicker({
           const position = selected.indexOf(item.id)
           const omitted = excluded.includes(item.id)
           return (
-            <div key={item.id} className="pick-row">
+            <div key={item.id} className="pick-row" data-excluded={omitted}>
               <button
                 type="button"
                 aria-label={'Select ' + item.title}
                 aria-pressed={position !== -1}
-                disabled={position === -1 && selected.length >= selectionLimit}
+                disabled={omitted || (position === -1 && selected.length >= selectionLimit)}
                 onClick={() => toggle(item.id, false)}
               >
                 <span className="sample">
@@ -1397,6 +1397,13 @@ export function Brief({
             <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />
             Use only my selections
           </label>
+        )}
+        {selected.length > 0 && (
+          <p className="helper">
+            {only
+              ? 'Your picks are the only references in this brief.'
+              : 'Your picks come first. Slopless can add other references you haven’t excluded.'}
+          </p>
         )}
         {problem && <p role="alert">{problem}</p>}
         <SpecularButton type="submit" className="btn primary" disabled={!task.trim()}>
