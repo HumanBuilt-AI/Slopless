@@ -56,6 +56,7 @@ test('glass actions and layout controls respect accessibility settings', async (
   const edge = () => add.evaluate((el) => getComputedStyle(el, '::before').content)
   await add.hover({ position: { x: 10, y: 12 } })
   await expect(add).toHaveCSS('background-color', 'rgb(255, 122, 43)')
+  await expect(add).toHaveCSS('border-radius', '6px')
   const first = await add.evaluate((el) => el.style.getPropertyValue('--light-at'))
   expect(first).toContain('px')
   await add.hover({ position: { x: 80, y: 12 } })
