@@ -42,7 +42,7 @@
 .sl-help h2 {
   font-weight: 600;
   line-height: 1.08;
-  color: white;
+  color: var(--ink);
 }
 .sl-help h1 {
   font-size: clamp(40px, 6vw, 68px);
@@ -64,7 +64,7 @@
   padding-left: 6px;
 }
 .sl-help :is(strong, a) {
-  color: white;
+  color: var(--ink);
 }
 .sl-help main a,
 .sl-help a:hover {
@@ -74,7 +74,7 @@
 .sl-help code,
 .sl-help dt {
   font: 500 14px/1.6 var(--mono);
-  color: white;
+  color: var(--ink);
 }
 .sl-help dt {
   margin-top: 20px;
@@ -83,7 +83,7 @@
   margin: 18px 0;
   padding-left: 18px;
   border-left: 2px solid var(--accent);
-  color: white;
+  color: var(--ink);
 }
 .sl-help .endpoint {
   display: flex;
@@ -98,7 +98,7 @@
   margin: 16px 0;
 }
 .sl-help a:focus-visible {
-  outline: 2px solid white;
+  outline: 2px solid var(--focus);
   outline-offset: 4px;
 }
 /* Cancels the padding below so the pair stands on the footer line. */

@@ -26,13 +26,13 @@
   position: absolute;
   inset: auto 0 0;
   height: 130px;
-  background: linear-gradient(transparent, rgb(9 10 13 / 94%) 62%);
+  background: linear-gradient(transparent, rgb(11 10 9 / 94%) 62%);
   pointer-events: none;
 }
 .infinite-menu:focus-visible::after {
   height: 100%;
-  background: linear-gradient(transparent calc(100% - 130px), rgb(9 10 13 / 94%) calc(100% - 50px));
-  box-shadow: inset 0 0 0 2px #fff;
+  background: linear-gradient(transparent calc(100% - 130px), rgb(11 10 9 / 94%) calc(100% - 50px));
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 .infinite-menu-info {
   position: absolute;
@@ -79,8 +79,8 @@
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: #fff;
-  color: #26272a;
+  background: var(--ink);
+  color: #2c2622;
   font-size: 18px;
   font-weight: 650;
   pointer-events: auto;
@@ -92,11 +92,11 @@
 .infinite-menu-info > button:focus-visible {
   opacity: 1;
   transform: none;
-  outline: 2px solid #fff;
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
 .infinite-menu-info button[aria-disabled='true'] {
-  background: rgb(255 255 255 / 35%);
+  background: rgb(242 226 205 / 35%);
   cursor: not-allowed;
 }
 @media (prefers-reduced-motion: reduce) {

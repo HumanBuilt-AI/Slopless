@@ -266,7 +266,7 @@ function paint(
     const first = a + Math.round(random(seed + h) * 3 * (0.4 + side ** 2))
     const end = b - Math.round(random(seed + h + 50) * 7 * (0.3 + side ** 2))
     const shade = random(seed + h + 90)
-    pen.strokeStyle = shade < 0.25 ? '#a9c93a' : shade > 0.8 ? '#e6fa96' : '#d4f25c'
+    pen.strokeStyle = shade < 0.25 ? '#e95f12' : shade > 0.8 ? '#ff9450' : '#ff7a2b'
     const thick = (1.25 + random(seed + h + 130) * 0.7) / hairs
     for (let i = first; i < end; i += 3) {
       const j = Math.min(end, i + 3)

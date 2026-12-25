@@ -446,7 +446,7 @@
     radial-gradient(50% 60% at 50% 38%, #46160473, #46160400);
 }
 .pov-clash {
-  background: #ed5a0e;
+  background: #ff7a2b;
   color: #1d0a02;
 }
 .pov-clash p {
@@ -458,6 +458,9 @@
   margin-top: 20px;
   background: #1d0a02;
   color: #f1e8d9;
+}
+.pov-clash .btn:not(:disabled):hover {
+  background-color: #3a1a0a;
 }
 .pov-empty {
   min-height: calc(100svh - var(--bar));

@@ -32,21 +32,21 @@
 /* Difference blending keeps each label legible as drops pass behind it. */
 .gooey-nav button {
   position: relative;
-  color: white;
+  color: var(--ink);
   mix-blend-mode: difference;
   border-radius: 9px;
   outline-offset: -3px;
 }
 .gooey-nav button:focus-visible {
-  outline-color: white;
+  outline-color: var(--ink);
 }
 .gooey-nav button:hover {
   background: none;
-  color: white;
+  color: var(--ink);
 }
 @media (hover: hover) {
   .gooey-nav button:hover:not([aria-pressed='true']) {
-    background: rgb(255 255 255 / 12%);
+    background: rgb(242 226 205 / 12%);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -61,10 +61,10 @@
 }
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
   .gooey-nav.gooey-nav {
-    background: #17181b;
+    background: #1b1815;
   }
   .gooey-nav:not([data-gooey])::before {
-    background: #f2f1ec;
+    background: var(--selected);
     transition: none;
   }
   .gooey-nav button {
