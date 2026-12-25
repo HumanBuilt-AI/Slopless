@@ -383,3 +383,7 @@ In Account settings → Account → Guest invitations, create an invitation for 
 Access ends after seven days or when revoked. New requests are checked immediately. An open workspace checks again on focus and every minute. Expiration stops access but does not erase files or Auth users. A new invite may restore the same anonymous user's library. Plan storage and anonymous-user cleanup before a wider rollout. The app limits uploads to 20 references per guest library (not a storage quota), disables visual AI analysis and excludes MCP. There is no guest-to-account transfer UI.
 
 Run `npm run test:auth` for browser coverage. Run `psql -v ON_ERROR_STOP=1 -f tests/guest.sql` only against a disposable migrated database with fixture Auth UUIDs ending in 1, 2 and 3 as in the test. The test rolls back its changes.
+
+## Copyright
+
+Copyright © 2026 Scott Anthony Galetto. All rights reserved. Slopless is not open source. See the [license](LICENSE) and the [outside work it includes](THIRD_PARTY_NOTICES.md).
