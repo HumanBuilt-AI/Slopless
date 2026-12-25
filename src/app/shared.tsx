@@ -169,14 +169,23 @@ export function ClipPlayer({ item }: { item: Reference }) {
     />
   )
 }
-export function CopyButton({ value, label = 'Copy' }: { value: string; label?: string }) {
+export function CopyButton({
+  value,
+  label = 'Copy',
+  primary = false,
+}: {
+  value: string
+  label?: string
+  primary?: boolean
+}) {
   const [copied, set] = useState(false),
     [err, error] = useState('')
   return (
     <>
       <button
         type="button"
-        className="btn"
+        className={primary ? 'btn primary' : 'btn'}
+        onPointerMove={primary ? lightEdge : undefined}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(value)
