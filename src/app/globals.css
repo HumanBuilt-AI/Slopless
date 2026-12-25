@@ -557,11 +557,14 @@ footer,
 .btn:not(:disabled):hover {
   background-color: var(--hover);
 }
+/* Every primary button, delete confirmations included, has squarer corners than the rest. */
+.btn.primary {
+  border-radius: 6px;
+}
 .btn.primary:not(.danger-bg) {
   position: relative;
   color: var(--on-primary);
   background: var(--primary);
-  border-radius: 6px;
   box-shadow: none;
   font-weight: 650;
   transition: background-color 160ms ease-out;
