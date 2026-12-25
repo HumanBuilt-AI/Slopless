@@ -1350,6 +1350,17 @@ code {
   color: #ffd7c6;
   text-decoration: underline;
 }
+.pick-row[data-excluded='true'] button:first-child {
+  background: none;
+  cursor: default;
+}
+.pick-row[data-excluded='true'] .sample {
+  opacity: 0.35;
+}
+.pick-row[data-excluded='true'] strong {
+  color: var(--muted);
+  text-decoration: line-through;
+}
 .pick-row small,
 .preview-grid figcaption span {
   display: block;

@@ -958,12 +958,12 @@ function ReferencePicker({
           const position = selected.indexOf(item.id)
           const omitted = excluded.includes(item.id)
           return (
-            <div key={item.id} className="pick-row">
+            <div key={item.id} className="pick-row" data-excluded={omitted}>
               <button
                 type="button"
                 aria-label={'Select ' + item.title}
                 aria-pressed={position !== -1}
-                disabled={position === -1 && selected.length >= selectionLimit}
+                disabled={omitted || (position === -1 && selected.length >= selectionLimit)}
                 onClick={() => toggle(item.id, false)}
               >
                 <span className="sample">
@@ -1072,30 +1072,79 @@ function BriefText({ text, task }: { text: string; task: string }) {
   )
 }
 
+export type BriefChoices = {
+  start: string
+  initial: string
+  project: string
+  override: string
+  selected: string[]
+  excluded: string[]
+  only: boolean
+}
+
+// Choices survive closing the window, but not another starting point or a missing project.
+// References that left the project or direction since then are dropped.
+function restoreChoices(library: State, start: string, initial: string, saved?: BriefChoices) {
+  if (!saved || saved.start !== start || saved.initial !== initial) return
+  if (saved.project && !library.projects.includes(saved.project)) return
+  if (saved.override && !library.settings.directions.some((d) => d.name === saved.override)) return
+  const { direction } = resolveDirection(library.settings, saved.project, saved.override)
+  const ids = new Set(
+    referenceScope(library.references, saved.project, direction).map((item) => item.id),
+  )
+  const selected = saved.selected.filter((id) => ids.has(id))
+  return {
+    ...saved,
+    selected,
+    excluded: saved.excluded.filter((id) => ids.has(id)),
+    only: saved.only || !selected.length,
+  }
+}
+
 export function Brief({
   library,
   start,
   initial,
   reference,
+  saved,
+  onChoices,
   onBrief,
 }: {
   library: State
   start: string
   initial: string
   reference?: Reference
+  saved?: BriefChoices
+  onChoices: (choices?: BriefChoices) => void
   onBrief: (matches: Reference[]) => void
 }) {
-  const [project, choose] = useState(library.projects.length === 1 ? library.projects[0] : start),
+  const [restored] = useState(() =>
+    reference ? undefined : restoreChoices(library, start, initial, saved),
+  )
+  const [project, choose] = useState(
+      restored?.project ?? (library.projects.length === 1 ? library.projects[0] : start),
+    ),
     [task, change] = useState(''),
     [brief, show] = useState<ReturnType<typeof makeBrief>>()
-  const [override, prefer] = useState(initial)
+  const [override, prefer] = useState(restored?.override ?? initial)
   const [analysis, include] = useState(true)
-  const [selected, select] = useState<string[]>(reference ? [reference.id] : [])
-  const [excluded, exclude] = useState<string[]>([])
-  const [only, setOnly] = useState(!reference)
+  const [selected, select] = useState<string[]>(
+    restored?.selected ?? (reference ? [reference.id] : []),
+  )
+  const [excluded, exclude] = useState<string[]>(restored?.excluded ?? [])
+  const [only, setOnly] = useState(restored?.only ?? !reference)
   const [problem, fail] = useState('')
   const result = useRef<HTMLHeadingElement>(null)
   const previews = useRef<HTMLDivElement>(null)
+  // Opening one reference is a separate task, so it leaves the saved choices alone.
+  useEffect(() => {
+    if (reference) return
+    onChoices(
+      selected.length || excluded.length
+        ? { start, initial, project, override, selected, excluded, only }
+        : undefined,
+    )
+  }, [reference, onChoices, start, initial, project, override, selected, excluded, only])
   const showing = !!brief
   useEffect(() => {
     if (!showing) return
@@ -1397,6 +1446,13 @@ export function Brief({
             <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />
             Use only my selections
           </label>
+        )}
+        {selected.length > 0 && (
+          <p className="helper">
+            {only
+              ? 'Your picks are the only references in this brief.'
+              : 'Your picks come first. Slopless can add other references you haven’t excluded.'}
+          </p>
         )}
         {problem && <p role="alert">{problem}</p>}
         <SpecularButton type="submit" className="btn primary" disabled={!task.trim()}>

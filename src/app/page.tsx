@@ -48,7 +48,7 @@ import { AccountSettings, Avatar, useProfile } from './account'
 import { Invitations, leaveGuest } from './guest'
 import { AuthGate } from './auth'
 import { api, cloud, message, type State } from './client'
-import { Brief, Editor, EditProject, NewProject, type Draft } from './forms'
+import { Brief, Editor, EditProject, NewProject, type BriefChoices, type Draft } from './forms'
 import { Connection, Consent } from './connection'
 import { Helper } from './helper'
 
@@ -106,6 +106,7 @@ function Workspace({ user }: { user: string }) {
     [notice, say] = useState('')
   const setup = useSetup(lib?.setupScope ?? user)
   const [briefReference, setBriefReference] = useState<Reference>()
+  const [briefChoices, setBriefChoices] = useState<BriefChoices>()
   const [view, show] = useState<View>('all'),
     [project, choose] = useState(''),
     [query, search] = useState(''),
@@ -1068,6 +1069,8 @@ function Workspace({ user }: { user: string }) {
               start={briefReference?.project ?? project}
               initial={override}
               reference={briefReference}
+              saved={briefChoices}
+              onChoices={setBriefChoices}
               onBrief={setup.onBrief}
             />
           )}
