@@ -2,39 +2,58 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { tasks } from '../src/lib/gut-deck'
 import { drawDesign } from '../src/lib/gut-art'
-import { axisKeys, familyAxes, pairKey, pairSchema, randomPair } from '../src/lib/gut-pairs'
+import { layouts } from '../src/lib/gut-layouts'
+import { axisKeys, familyAxes, pairSchema, randomPair, usabilityAxes } from '../src/lib/gut-pairs'
 import { addGutChanges, gutPreferences } from '../src/lib/gut-check'
-import { react, readSession, startSession, undo } from '../src/lib/gut-session'
+import { react, readSession, startSession, undo, type GutCard } from '../src/lib/gut-session'
 
 test('every trait can be compared, and each pair draws two different designs', () => {
   const seen = new Set<string>()
   tasks.forEach((_, family) => {
     const others = tasks.map((_, i) => i).filter((i) => i !== family)
     for (const axis of familyAxes(family)) {
-      const pair = { ...randomPair(axis, others), family }
-      pairSchema.parse(pair)
       seen.add(axis)
-      assert.notEqual(drawDesign(pair, 0), drawDesign(pair, 1), family + ' ' + axis)
-      assert.doesNotMatch(drawDesign(pair, 0) + drawDesign(pair, 1), /undefined|NaN/)
+      for (let variant = 0; variant < 5; variant++) {
+        const pair = { ...randomPair(axis, others), family, variant }
+        pairSchema.parse(pair)
+        const sides = drawDesign(pair, 0) + drawDesign(pair, 1)
+        assert.notEqual(drawDesign(pair, 0), drawDesign(pair, 1), family + ' ' + axis)
+        assert.doesNotMatch(sides, /undefined|NaN/)
+        // A bare ampersand stops the whole picture from loading.
+        assert.doesNotMatch(sides, /&(?!\w+;)/)
+      }
     }
   })
   assert.equal(seen.size, axisKeys.length)
+  assert.equal(layouts.length + 12, tasks.length)
 })
 test('a session never ends, returns every match and restores at any point', () => {
   let s = startSession()
-  const shown = new Map<string, number>()
-  const pairs = new Set<string>()
-  let compared = 0
+  const shown = new Map<string, { n: number; card: GutCard }>()
+  const drawn = new Set<string>()
+  const families: number[] = []
+  let compared = 0,
+    subtle = 0
   for (let n = 0; n < 1000; n++) {
     const [card] = s.queue
-    const key = pairKey(card.pair)
-    pairs.add(key)
+    const { family, axis, dark, serif, round } = card.pair
+    assert.ok(!families.slice(-12).includes(family), 'no layout returns soon')
+    families.push(family)
+    drawn.add(drawDesign(card.pair, card.side))
+    if (usabilityAxes.includes(axis)) subtle++
     if (card.both) compared++
     else {
-      if (shown.has(key)) {
-        assert.ok(n - shown.get(key)! >= 5, 'matched designs stay apart')
+      const key = card.match!
+      const first = shown.get(key)
+      assert.ok(!usabilityAxes.includes(axis), 'subtle traits are only compared side by side')
+      if (first) {
+        assert.ok(n - first.n >= 5, 'matched designs stay apart')
+        const { pair, side } = first.card
+        assert.notEqual(side, card.side)
+        assert.notEqual(pair.family, family, 'the match is a different design')
+        assert.deepEqual([pair.axis, pair.dark, pair.serif, pair.round], [axis, dark, serif, round])
         shown.delete(key)
-      } else shown.set(key, n)
+      } else shown.set(key, { n, card })
     }
     assert.deepEqual(readSession(JSON.parse(JSON.stringify(s))), s)
     const next = react(s, n % 3)
@@ -45,9 +64,10 @@ test('a session never ends, returns every match and restores at any point', () =
     assert.deepEqual(back.waiting, s.waiting)
     s = next
   }
-  assert.equal(compared, 200)
+  assert.equal(compared, 500)
+  assert.ok(subtle < 150, 'near-identical pairs stay rare')
   assert.ok(shown.size < 12, 'first ratings do not pile up')
-  assert.ok(pairs.size > 540, 'repeats are rare')
+  assert.ok(drawn.size > 950, 'repeats are rare')
   assert.equal(s.unsaved.count, 1000)
 })
 test('a consistent taste is learned and mixed votes are not', () => {

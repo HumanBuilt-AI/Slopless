@@ -1,4 +1,5 @@
 import { type Axis, type Pair, type Side } from './gut-pairs'
+import { layouts, tall } from './gut-layouts'
 
 // Original sample layouts, drawn as SVG in the browser so Gut Check never runs out of designs.
 const stacks: Record<string, string> = {
@@ -8,10 +9,50 @@ const stacks: Record<string, string> = {
   'Arial Black': 'Arial Black, Arial, sans-serif',
   'Times New Roman': 'Times New Roman, serif',
 }
-const rep = (n: number, f: (i: number) => string) =>
+// Typefaces that come with most computers, each no wider than its fallback so text always fits.
+const sansFaces = [
+  'Arial, Helvetica, sans-serif',
+  'Avenir Next, Segoe UI, Arial, sans-serif',
+  'Avenir Next Condensed, Arial Narrow, Arial, sans-serif',
+  'Helvetica Neue, Arial, sans-serif',
+  'Gill Sans, Gill Sans MT, Arial, sans-serif',
+]
+const serifFaces = [
+  'Georgia, serif',
+  'Didot, Bodoni MT, Georgia, serif',
+  'Baskerville, Times New Roman, Georgia, serif',
+  'Iowan Old Style, Palatino, Palatino Linotype, Georgia, serif',
+]
+const lightTints = [
+  '#ffe3dc',
+  '#dcebff',
+  '#fff0b8',
+  '#e2f3d8',
+  '#ece2ff',
+  '#ffdfee',
+  '#d5f1ee',
+  '#f6e4cc',
+]
+const darkTints = [
+  '#0f2b24',
+  '#1b1f4b',
+  '#3a1022',
+  '#2b1645',
+  '#0d2b3e',
+  '#3b1d0d',
+  '#20250f',
+  '#2c1111',
+]
+const quiet = [
+  ['#575851', '#c2c2b8', '#7c807f'],
+  ['#4b5563', '#c5ccd3', '#8a95a1'],
+  ['#6b5a4e', '#d3c7bb', '#978678'],
+  ['#4f5b50', '#c6cec2', '#849184'],
+]
+export const rep = (n: number, f: (i: number) => string) =>
   Array.from({ length: n }, (_, i) => f(i)).join('')
-// Draws one side of a matched pair. Everything except the tested trait is shared.
-export function drawDesign(pair: Pair, side: Side) {
+// Shared colors, type and shapes for one side of a pair. Only the tested trait differs by side.
+export function makeKit(pair: Pair, side: Side) {
   const {
     family,
     axis,
@@ -37,11 +78,33 @@ export function drawDesign(pair: Pair, side: Side) {
     ['#edff49', '#ff5fc1', '#8357ed'],
     ['#953835', '#e79942', '#176b52'],
     ['#badd2d', '#e55b37', '#566bf0'],
+    ['#e4002b', '#ffb3c7', '#1d4ed8'],
+    ['#0f766e', '#fb7185', '#fde047'],
+    ['#7c3aed', '#34d399', '#fbbf24'],
+    ['#ea580c', '#7dd3fc', '#14532d'],
+    ['#be185d', '#fcd34d', '#0e7490'],
+    ['#1e3a8a', '#f9a8d4', '#f97316'],
+    ['#65a30d', '#fef08a', '#c026d3'],
+    ['#dc2626', '#a7f3d0', '#312e81'],
+    ['#0891b2', '#fdba74', '#9f1239'],
+    ['#4338ca', '#bef264', '#f43f5e'],
+    ['#a16207', '#93c5fd', '#b91c1c'],
+    ['#047857', '#f0abfc', '#eab308'],
   ]
-  const [a, b, c] = choice('color', true) ? palettes[palette] : ['#575851', '#c2c2b8', '#7c807f']
+  const vivid = choice('color', true),
+    mix = palette * 5 + variant,
+    // Two in three vivid designs sit on a colored background.
+    tinted = vivid && mix % 3 !== 0
+  const [a, b, c] = vivid ? palettes[palette] : quiet[palette % 4]
   const bg = dark
-    ? ['#172021', '#161629', '#18181d', '#101815', '#17151a'][variant]
-    : ['#f8f5ed', '#f5f4f0', '#fff9ef', '#f5f0e6', '#f2f3fa'][variant]
+    ? tinted
+      ? darkTints[mix % 8]
+      : ['#172021', '#161629', '#18181d', '#101815', '#17151a'][variant]
+    : tinted
+      ? lightTints[mix % 8]
+      : ['#f8f5ed', '#ffffff', '#fff9ef', '#f0ebe0', '#f2f3fa'][variant]
+  const sans = sansFaces[mix % 5],
+    serifFace = serifFaces[(palette + variant) % 4]
   const fg = dark ? '#fbfaf2' : '#171718',
     muted = dark ? '#bcbfc7' : '#595857',
     sub = dark ? '#303239' : '#ffffff',
@@ -49,7 +112,7 @@ export function drawDesign(pair: Pair, side: Side) {
   const accent = dark ? b : a,
     round = choice('shape', roundBase),
     r = round ? 26 : 0
-  const wide = ![1, 5, 6, 8, 11].includes(family),
+  const wide = !tall.includes(family),
     w = wide ? 1080 : 680,
     h = wide ? 760 : 932
   const serif = !choice('type', !serifBase),
@@ -69,7 +132,11 @@ export function drawDesign(pair: Pair, side: Side) {
     spacing = 0,
   ) =>
     '<text font-family="' +
-    stacks[loud ? ['Courier New', 'Georgia', 'Arial Black', 'Times New Roman'][seq++ % 4] : face] +
+    (loud
+      ? stacks[['Courier New', 'Georgia', 'Arial Black', 'Times New Roman'][seq++ % 4]]
+      : face === 'Arial'
+        ? sans
+        : serifFace) +
     '" x="' +
     x +
     '" y="' +
@@ -154,9 +221,9 @@ export function drawDesign(pair: Pair, side: Side) {
       : '#ffffff'
   }
   const btn = (x: number, y: number, width: number, txt: string, main = true) => {
-    let fill = main || choice('priority') ? fg : bg
+    const fill = main || choice('priority') ? (vivid && palette % 2 ? accent : fg) : bg
     return (
-      rect(x, y, width, 62, fill, round ? 31 : 0, fg) +
+      rect(x, y, width, 62, fill, round ? 31 : 0, main && fill !== fg ? 'none' : fg) +
       t(
         x + width / 2,
         y + 39,
@@ -190,11 +257,26 @@ export function drawDesign(pair: Pair, side: Side) {
     gradient(
       'wash',
       bg,
-      dark ? '#453352' : ['#e7c5ef', '#b1dcff', '#fad3ae', '#d0e8cb', '#f9b5cd'][variant],
+      dark
+        ? ['#5b3a72', '#1f5a6b', '#7a3b2e', '#2f6148', '#7a2f58'][variant]
+        : ['#d9a5ea', '#8fcbff', '#ffbd80', '#a9dc9f', '#ff94b8'][variant],
     ) +
     gradient('mix', a, b) +
     gradient('cool', b, c)
-  let out = rect(0, 0, w, h, choice('backdrop') ? 'url(#wash)' : bg)
+  const page = rect(0, 0, w, h, choice('backdrop') ? 'url(#wash)' : bg)
+  return {
+    ...{ family, axis, variant, palette, dark, serif, round, wide, busy, vivid },
+    ...{ w, h, r, a, b, c, bg, fg, muted, sub, line, accent, font, grain, defs, page },
+    ...{ t, title, small, rect, dot, path, rule, group, ink, btn, buttons, nav, star },
+  }
+}
+export type Kit = ReturnType<typeof makeKit>
+
+// The first twelve layouts.
+function original(k: Kit) {
+  const { family, axis, variant, round, busy, r, a, b, c, bg, fg, muted, sub, line, accent } = k
+  const { grain, t, title, small, rect, dot, path, rule, group, ink, btn, buttons, nav, star } = k
+  let out = ''
   switch (family) {
     case 0: {
       out +=
@@ -362,7 +444,7 @@ export function drawDesign(pair: Pair, side: Side) {
             rule(-118, -111, 118, -111, fg) +
             rule(-118, 113, 118, 113, fg) +
             star(0, 20, variant + 6, 79, a) +
-            t(0, -51, 40, 'sundry', fg, 700, 'Georgia', 'middle', -2),
+            t(0, -66, 40, 'sundry', '#171718', 700, 'Georgia', 'middle', -2),
           'translate(340 392) rotate(-12)',
         )
       out +=
@@ -617,15 +699,23 @@ export function drawDesign(pair: Pair, side: Side) {
       break
     }
   }
+  return out
+}
+
+// Draws one side of a matched pair. Everything except the tested trait is shared.
+export function drawDesign(pair: Pair, side: Side) {
+  const k = makeKit(pair, side)
+  const layout = layouts[pair.family - 12]
   return (
     '<svg xmlns="http://www.w3.org/2000/svg" width="' +
-    w +
+    k.w +
     '" height="' +
-    h +
+    k.h +
     '"><defs>' +
-    defs +
+    k.defs +
     '</defs>' +
-    out +
+    k.page +
+    (layout ? layout.draw(k) : original(k)) +
     '</svg>'
   )
 }

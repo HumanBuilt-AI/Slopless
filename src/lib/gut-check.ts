@@ -109,7 +109,8 @@ function contrastPreferences(answers: z.infer<typeof answer>[]): Preferences | n
   return { favor, avoid, ...(usability.length ? { usability } : {}) }
 }
 
-// Suggest a trait once it leads by two points and by a quarter of its own evidence.
+// Suggest a trait once it leads by two points, by a quarter of its own evidence and by more than
+// chance would explain.
 function runningPreferences(scores: GutRunning['scores']): Preferences | null {
   const favor: string[] = [],
     avoid: string[] = [],
@@ -117,7 +118,7 @@ function runningPreferences(scores: GutRunning['scores']): Preferences | null {
   for (const [key, first, second] of axes) {
     const [a, b] = scores[key] ?? [0, 0]
     const lead = a - b
-    if (Math.abs(lead) < 2 || Math.abs(lead) * 4 < a + b) continue
+    if (Math.abs(lead) < 2 || Math.abs(lead) * 4 < a + b || lead * lead < 1.96 * (a + b)) continue
     if (usabilityAxes.includes(key)) {
       if (lead > 0) usability.push(first)
     } else {
