@@ -329,6 +329,17 @@ test('copied briefs and reports reject the wrong library before any project look
     const prompt = brief.prompt(target)
     const args = JSON.parse(prompt.slice(prompt.indexOf('{'), prompt.lastIndexOf('}') + 1))
     assert.equal(args.expected_library, target)
+    if (target === 'hosted') {
+      // Agents save the server under different names, so the usual one is a hint, not a requirement.
+      for (const mode of ['build', 'test'] as const) {
+        const copied = brief.prompt('hosted', mode)
+        assert.match(
+          copied,
+          /usually named slopless_cloud but may be saved as slopless or another name/,
+        )
+        assert.doesNotMatch(copied, /only the slopless_cloud/)
+      }
+    }
     assert.deepEqual(args.expected_selection, brief.expected_selection)
     const correct = clients.get(target)!
     const wrong = clients.get(target === 'local' ? 'hosted' : 'local')!

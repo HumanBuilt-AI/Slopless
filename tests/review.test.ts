@@ -133,3 +133,20 @@ test('social images get social checks and interfaces around them do not', () => 
     review({ task: post, revision, evidence: [{ ...evidence[0], id: 'keyboard' }] }),
   )
 })
+
+test('every brief limits added copy without banning brand voice', () => {
+  for (const task of [
+    'A street sign that says "OPEN UNTIL 3AM EVERY NIGHT!"',
+    'Portfolio homepage',
+  ]) {
+    const { text } = makeBrief([], '', task)
+    assert.match(text, /Never invent or change facts/)
+    assert.match(text, /exact copy in quotes, use only that copy/)
+    assert.match(text, /keep the copy as written and report the conflict/)
+    assert.match(text, /any other business’s design, cut it/)
+    assert.ok(text.indexOf('Copy rules') < text.indexOf('Direction — '))
+  }
+  const facts = reviewPlan('A street sign that says "OPEN LATE"').find((g) => g.id === 'facts')
+  assert.match(facts!.advice, /conflicts between sources, including any with quoted copy/)
+  assert.match(facts!.advice, /no other text was added/)
+})

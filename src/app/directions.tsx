@@ -793,7 +793,7 @@ export function DirectionFlow({
               <div className="try-prompt">
                 <b>Once connected, say</b>
                 <p>
-                  “Use {mcpLibrary === 'hosted' ? 'slopless_cloud' : 'local Slopless'} with the{' '}
+                  “Use {mcpLibrary === 'hosted' ? 'hosted Slopless' : 'local Slopless'} with the{' '}
                   {draft.name} direction. {task.trim() || 'Design a portfolio homepage'}.”
                 </p>
               </div>

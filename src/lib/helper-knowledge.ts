@@ -232,6 +232,7 @@ Briefs with images include private links to the originals for agents that can't 
 3. Sign in again with the account that owns your library. Wrong projects usually mean the wrong account.
 4. If the sign-in link expired, start over from the agent instead of reusing the old tab.
 5. Check that the address ends in \`/mcp\`.
+6. If the agent says **slopless_cloud** is missing but Slopless is connected under another name, copy a fresh prompt from **Build brief**. Older prompts asked for that exact name.
 
 A local copy of Slopless keeps its own library, so it won't show hosted references. If you're still stuck, see [support](/support).`,
   },
@@ -359,6 +360,8 @@ Use stdio for something that runs on your own machine and Streamable HTTP for so
 3. Ask for the brief first: "Use Slopless to brief this pricing page. Tell me what each reference contributes before you write code."
 4. Build, then ask for a review at desktop and phone widths.
 5. Change one thing at a time.
+
+If the wording is final, put it in quotes, like: A street sign that says "OPEN LATE". The brief tells the agent to use only that copy and suggest any extra line separately.
 
 When you like a decision, add it to Design memory so you only have to make it once.`,
   },

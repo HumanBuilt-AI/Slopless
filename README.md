@@ -135,6 +135,8 @@ If the check reports disabled OAuth or missing dynamic registration, the deploym
 
 In a fresh chat ask **“Use slopless_cloud to call list_library. Tell me the library type, project names and reference counts.”** Check that the result says `hosted` and matches your account. Then use **Copy prompt** in the hosted app. Each new brief reads the current library. If a selection has changed, copy a fresh prompt.
 
+The server name is only a label. Copied prompts also work when the hosted server is saved as `slopless` or another name, because `expected_library` makes a local server refuse a hosted brief.
+
 For Claude Desktop, add a custom web connector named **Slopless** with the URL `https://slopless.humanbuiltai.work/mcp` and sign in.
 
 For Google Antigravity, run `agy mcp add --type http slopless_cloud https://slopless.humanbuiltai.work/mcp`.

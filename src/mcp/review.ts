@@ -21,7 +21,7 @@ const baseline = [
   {
     id: 'states',
     advice:
-      'Exercise a difficult state such as an empty result, a very long label or a failed save. Check the recovery path and remove invented claims or filler.',
+      'Exercise a difficult state such as an empty result, a very long label or a failed save. Check the recovery path and remove unsupported facts and filler copy.',
   },
 ]
 
@@ -47,7 +47,7 @@ const printPlan = [
   {
     id: 'facts',
     advice:
-      'Compare every name, date, time, price and address with the task and references. Report conflicts between sources and remove invented details.',
+      'Compare every name, date, time, price and address with the task and references. Report conflicts between sources, including any with quoted copy, and remove any fact they do not support. A tagline is not a fact. If the task quotes exact copy, confirm that the wording matches and that no other text was added unless the task asked for it.',
   },
 ]
 
