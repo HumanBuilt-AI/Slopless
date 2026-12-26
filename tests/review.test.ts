@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { z } from 'zod'
+import { makeBrief, printMedium } from '../src/lib/brief'
 import { reviewDesign, reviewInput, reviewPlan } from '../src/mcp/review'
 
 const task = 'Polish the mobile toolbar'
@@ -57,5 +58,32 @@ test('absent, unavailable or invalid evidence cannot clear findings', () => {
   assert.equal(
     review({ ...recheck, evidence: passes.filter(({ id }) => id === 'phone') }).status,
     'incomplete',
+  )
+})
+
+test('print pieces get print checks and screens keep theirs', () => {
+  const poster = 'A street poster/sign that says "OPEN LATE - 3AM"'
+  const ids = reviewPlan(poster).map((g) => g.id)
+  assert.deepEqual(ids, ['hierarchy', 'distance', 'production', 'facts'])
+  assert.deepEqual(
+    makeBrief([], '', poster).checks.map((g) => g.id),
+    ['distance', 'production', 'facts'],
+  )
+  for (const task of ['Poster for our app launch', 'Menu flyer', 'Shop sign', 'Printed menu'])
+    assert.ok(printMedium(task), task)
+  for (const task of [
+    'Landing page for a poster shop',
+    'Poster gallery',
+    'Store sign-in page',
+    'Shop sign up form',
+    'Instagram poster',
+    'Print button',
+    'Animated poster',
+  ])
+    assert.equal(printMedium(task), null, task)
+  const evidence = ids.map((id) => ({ id, status: 'pass', observation: 'Inspected ' + id }))
+  assert.equal(review({ task: poster, revision, evidence }).status, 'checked')
+  assert.throws(() =>
+    review({ task: poster, revision, evidence: [{ ...evidence[0], id: 'keyboard' }] }),
   )
 })
