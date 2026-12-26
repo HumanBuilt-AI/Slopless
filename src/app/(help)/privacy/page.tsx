@@ -22,8 +22,9 @@ export default function Privacy() {
       </p>
       <p>
         <strong>Library.</strong> We store projects, images, source links, notes, tags, saved
-        preferences, Directions and analysis results to organize references, recommend designs and
-        build briefs. Use only material you have permission to share.
+        preferences, Directions, briefs you build in Slopless and analysis results to organize
+        references, recommend designs and build briefs. Use only material you have permission to
+        share.
       </p>
       <p>
         <strong>Support.</strong> In-app feedback includes your account ID, message, topic and

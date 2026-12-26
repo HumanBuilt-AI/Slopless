@@ -1,0 +1,111 @@
+.project-tabs {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  margin: 14px 0 18px;
+}
+.project-tabs button {
+  min-height: 38px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.project-tabs span {
+  margin-left: 7px;
+  font-weight: 400;
+}
+.saved-briefs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+}
+.saved-briefs button {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  text-align: left;
+  border-radius: 14px;
+  background: var(--pearl);
+  box-shadow: var(--edge);
+}
+.saved-briefs button:hover {
+  background: var(--hover);
+}
+.saved-briefs strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 620;
+}
+.saved-briefs small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.brief-cover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 10/8;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--tint);
+  color: var(--muted);
+}
+.brief-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.saved-title {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.saved-title > div {
+  min-width: 0;
+}
+/* The brief's name already heads this view. */
+.saved-brief .brief-text .brief-task {
+  font-size: 14px;
+}
+.saved-images .preview-grid {
+  margin-top: 10px;
+}
+.saved-images .sample > svg {
+  color: var(--muted);
+}
+.saved-delete {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.saved-delete > span {
+  margin-right: auto;
+}
+.brief-saved {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.brief-saved svg {
+  width: 16px;
+  height: 16px;
+  color: var(--good);
+}
+.brief-saved .text-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

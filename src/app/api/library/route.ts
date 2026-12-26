@@ -2,6 +2,7 @@ import { searchImages, webPreview } from '@/lib/web-images'
 import { searchArt, artwork } from '@/lib/discovery'
 import { addGutChanges, gutChangesSchema, gutCheckSchema } from '@/lib/gut-check'
 import { conflict, currentSettings, validateSettings } from '@/lib/directions'
+import { briefInput, briefTitle, summarize } from '@/lib/briefs'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { access, failure } from '@/lib/server'
@@ -55,6 +56,8 @@ export async function GET(req: Request) {
           .regex(/^[1-9][0-9]{0,9}$/)
           .parse(query.get('artwork')),
       )
+    const saved = query.get('brief')
+    if (saved) return json(await store.brief(z.uuid().parse(saved)))
     const library = await store.list()
     const image = query.get('image')
     if (image) {
@@ -74,6 +77,7 @@ export async function GET(req: Request) {
     await store.cleanImages?.().catch(() => console.warn('Project image cleanup pending'))
     return json({
       ...library,
+      briefs: await store.briefs(),
       settings: currentSettings(await store.settings(), library),
       gutPreview,
       setupScope: store.setupScope,
@@ -183,6 +187,23 @@ export async function POST(req: Request) {
     }
     if (body.action === 'upload-info')
       return json(await ticket(store, z.string().length(43).parse(body.token)))
+    if (body.action === 'save-brief') {
+      const brief = briefInput.parse(body.brief)
+      return json(
+        summarize(
+          await store.saveBrief({ ...brief, project: requireProject(projects, brief.project) }),
+        ),
+      )
+    }
+    if (body.action === 'rename-brief') {
+      const title = briefTitle.parse(body.title)
+      await store.renameBrief(z.uuid().parse(body.id), title)
+      return json({ title })
+    }
+    if (body.action === 'delete-brief') {
+      await store.removeBrief(z.uuid().parse(body.id))
+      return json({ ok: true })
+    }
     if (body.action === 'rename-project' || body.action === 'delete-project') {
       const project = requireProject(projects, projectName.parse(body.project))
       const rename = body.action === 'rename-project' ? projectName.parse(body.name) : null
@@ -196,14 +217,23 @@ export async function POST(req: Request) {
             ? requireProject(projects, projectName.parse(body.moveTo))
             : null
       if (moveTo === project) throw new Problem(409, 'Choose another project.')
-      const confirmedIds =
-        mode === 'purge' ? z.array(z.string().min(1)).min(1).parse(body.confirmedIds) : undefined
+      if (mode === 'purge' || mode === 'empty') {
+        // Never delete a brief the designer has not been told about.
+        const known = new Set(z.array(z.string()).parse(body.confirmedBriefs ?? []))
+        const held = (await store.briefs())?.filter((b) => b.project === project) ?? []
+        if (held.some((b) => !known.has(b.id)))
+          throw new Problem(409, 'Briefs changed. Reload to review them before deleting.')
+      }
+      // A project can hold briefs and no references, which leaves nothing to confirm here.
+      const ids = mode === 'purge' ? z.array(z.string().min(1)).parse(body.confirmedIds) : []
+      const confirmedIds = ids.length ? ids : undefined
       await store.changeProject(project, rename, moveTo, { keep: mode === 'keep', confirmedIds })
       const cleanupPending =
         confirmedIds && store.cleanImages ? await store.cleanImages().catch(() => true) : false
       const library = await store.list()
       return json({
         ...library,
+        briefs: await store.briefs(),
         cleanupPending,
         settings: currentSettings(await store.settings(), library),
       })

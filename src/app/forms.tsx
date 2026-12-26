@@ -19,6 +19,7 @@ import {
 import { resolveDirection } from '@/lib/directions'
 import { gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
+import { titleFor, type BriefSummary, type SavedBrief } from '@/lib/briefs'
 import { automaticScope, referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
 import { api, mcpLibrary, message, referenceImage, saveReference, type State } from './client'
 import { clipKind } from './clip'
@@ -558,10 +559,18 @@ export function EditProject({
   const [confirming, confirm] = useState(false)
   const ids = library.references.filter((r) => r.project === project).map((r) => r.id)
   const count = ids.length
+  const briefs = library.briefs?.filter((b) => b.project === project).map((b) => b.id) ?? []
+  const filled = count + briefs.length > 0
+  const contents = briefs.length ? 'images, notes and briefs' : 'images and notes'
   const others = library.projects.filter((p) => p !== project)
   const unfiled = unfiledProject(library.projects, project)
-  const purge = deleting && count > 0 && mode === 'purge'
-  const label = count === 1 ? '1 reference' : count + ' references'
+  const purge = deleting && filled && mode === 'purge'
+  const label = [
+    (count > 0 || !briefs.length) && (count === 1 ? '1 reference' : count + ' references'),
+    briefs.length > 0 && (briefs.length === 1 ? '1 brief' : briefs.length + ' briefs'),
+  ]
+    .filter(Boolean)
+    .join(' and ')
   return (
     <form
       className="pad stack project-editor"
@@ -577,9 +586,10 @@ export function EditProject({
               ? {
                   action: 'delete-project',
                   project,
-                  mode: count ? mode : 'empty',
+                  mode: filled ? mode : 'empty',
                   moveTo: mode === 'move' ? moveTo : undefined,
                   confirmedIds: purge ? ids : undefined,
+                  confirmedBriefs: purge ? briefs : undefined,
                 }
               : { action: 'rename-project', project, name: name.trim() },
           )
@@ -594,28 +604,28 @@ export function EditProject({
           </h3>
           {confirming ? (
             <p role="alert">
-              The project and all its images and notes will be permanently deleted ({label}). This
-              can’t be undone.
+              The project and all its images{briefs.length ? ', notes and briefs' : ' and notes'}{' '}
+              will be permanently deleted ({label}). This can’t be undone.
             </p>
-          ) : count ? (
+          ) : filled ? (
             <fieldset className="delete-options" disabled={pending}>
               <legend>
-                {count === 1
+                {count + briefs.length === 1 && count
                   ? 'What should happen to this reference?'
                   : 'What should happen to these ' + label + '?'}
               </legend>
               {(['keep', 'move', 'purge'] as const).map((value) => {
                 const title = {
-                  keep: 'Keep references',
-                  move: 'Move references',
+                  keep: briefs.length ? 'Keep references and briefs' : 'Keep references',
+                  move: briefs.length ? 'Move references and briefs' : 'Move references',
                   purge: 'Delete everything',
                 }[value]
                 const detail = {
-                  keep: 'Save images and notes in ' + unfiled + '.',
+                  keep: `Save ${contents} in ${unfiled}.`,
                   move: others.length
                     ? 'Choose another project.'
                     : 'Create a second project to move them.',
-                  purge: 'Permanently remove images and notes.',
+                  purge: `Permanently remove ${contents}.`,
                 }[value]
                 return (
                   <div key={value}>
@@ -699,19 +709,21 @@ export function EditProject({
             </button>
             <button
               key={confirming ? 'confirm' : 'review'}
-              className={confirming || !count ? 'btn primary danger-bg' : 'btn primary'}
+              className={confirming || !filled ? 'btn primary danger-bg' : 'btn primary'}
               type="submit"
-              disabled={pending || (!!count && mode === 'move' && !moveTo)}
+              disabled={pending || (filled && mode === 'move' && !moveTo)}
             >
               {confirming
                 ? 'Permanently delete'
                 : purge
                   ? 'Review deletion'
-                  : !count
+                  : !filled
                     ? 'Delete project'
                     : mode === 'move'
                       ? 'Move and delete project'
-                      : 'Delete project, keep references'}
+                      : briefs.length
+                        ? 'Delete project, keep its contents'
+                        : 'Delete project, keep references'}
             </button>
           </>
         ) : (
@@ -1096,7 +1108,7 @@ function PreviewPages({
 // Shows exactly what Copy brief copies, with the task and section titles picked out.
 const briefSection =
   /^(Direction — .*|References|Project previews · .*|Design checks|No direct matches\..*|No matching references\..*)$/
-function BriefText({ text, task }: { text: string; task: string }) {
+export function BriefText({ text, task }: { text: string; task: string }) {
   const [open, expand] = useState(false)
   const start = text.indexOf('\n') + 1
   return (
@@ -1154,30 +1166,58 @@ function restoreChoices(library: State, start: string, initial: string, saved?: 
   }
 }
 
+// A saved brief fills in the form again. Anything deleted since then is left out.
+function reopen(
+  library: State,
+  { project, choices }: SavedBrief,
+): Omit<BriefChoices, 'start' | 'initial'> {
+  const known = library.settings.directions.some((d) => d.name === choices.override)
+  const override = known ? choices.override : ''
+  const { direction } = resolveDirection(library.settings, project, override)
+  const ids = new Set(referenceScope(library.references, project, direction).map((r) => r.id))
+  return {
+    project,
+    override,
+    mode: choices.mode,
+    selected: choices.selected.filter((id) => ids.has(id)),
+    excluded: choices.excluded.filter((id) => ids.has(id)),
+  }
+}
+
 export function Brief({
   library,
   start,
   initial,
   reference,
   saved,
+  from,
   onChoices,
   onBrief,
+  onSaved,
+  openProject,
 }: {
   library: State
   start: string
   initial: string
   reference?: Reference
   saved?: BriefChoices
+  from?: SavedBrief
   onChoices: (choices?: BriefChoices) => void
   onBrief: (matches: Reference[]) => void
+  onSaved: (brief: BriefSummary) => void
+  openProject: (project: string) => void
 }) {
   const [restored] = useState(() =>
-    reference ? undefined : restoreChoices(library, start, initial, saved),
+    from
+      ? reopen(library, from)
+      : reference
+        ? undefined
+        : restoreChoices(library, start, initial, saved),
   )
   const [project, choose] = useState(
       restored?.project ?? (library.projects.length === 1 ? library.projects[0] : start),
     ),
-    [task, change] = useState(''),
+    [task, change] = useState(from?.task ?? ''),
     [brief, show] = useState<ReturnType<typeof makeBrief>>()
   const [override, prefer] = useState(restored?.override ?? initial)
   const [analysis, include] = useState(true)
@@ -1188,16 +1228,18 @@ export function Brief({
   const [mode, setMode] = useState<PickMode>(restored?.mode ?? (reference ? 'pick' : 'auto'))
   const [problem, fail] = useState('')
   const result = useRef<HTMLHeadingElement>(null)
+  const [keeping, keep] = useState<'saving' | 'saved' | 'failed'>()
+  const kept = useRef({ id: '', project: '', text: '', last: Promise.resolve() })
   const previews = useRef<HTMLDivElement>(null)
-  // Opening one reference is a separate task, so it leaves the saved choices alone.
+  // Opening one reference or an earlier brief is a separate task, so it leaves these choices alone.
   useEffect(() => {
-    if (reference) return
+    if (reference || from) return
     onChoices(
       selected.length || excluded.length || mode === 'pick'
         ? { start, initial, project, override, selected, excluded, mode }
         : undefined,
     )
-  }, [reference, onChoices, start, initial, project, override, selected, excluded, mode])
+  }, [reference, from, onChoices, start, initial, project, override, selected, excluded, mode])
   const showing = !!brief
   useEffect(() => {
     if (!showing) return
@@ -1221,7 +1263,41 @@ export function Brief({
     setMode('auto')
     fail('')
   }
-  function generate(offset = 0, observations = analysis) {
+  // Each generated brief is saved once. Paging or changing its analysis updates that copy.
+  function store(next: ReturnType<typeof makeBrief>, fresh: boolean) {
+    if (!project || !library.briefs) return
+    const state = kept.current
+    if (fresh && (state.text !== next.text || state.project !== project))
+      state.id = crypto.randomUUID()
+    state.text = next.text
+    state.project = project
+    const { id } = state
+    const body = {
+      id,
+      project,
+      title: titleFor(task),
+      task: task.trim(),
+      text: next.text,
+      direction: next.direction.name,
+      images: [
+        ...next.matches.map(({ id, title }) => ({ id, title, preview: false })),
+        ...next.project_candidates.map(({ id, title }) => ({ id, title, preview: true })),
+      ],
+      choices: { override, mode, selected, excluded },
+    }
+    const latest = () => state.id === id && state.text === next.text
+    keep('saving')
+    // One at a time, so an earlier version never lands on top of a later one.
+    state.last = state.last.then(async () => {
+      try {
+        onSaved(await api({ action: 'save-brief', brief: body }))
+        if (latest()) keep('saved')
+      } catch {
+        if (latest()) keep('failed')
+      }
+    })
+  }
+  function generate(offset = 0, observations = analysis, fresh = false) {
     try {
       const generated = makeBrief(
         library.references,
@@ -1239,6 +1315,7 @@ export function Brief({
         },
       )
       show(generated)
+      store(generated, fresh)
       onBrief(generated.matches)
       include(observations)
       fail('')
@@ -1264,6 +1341,34 @@ export function Brief({
             <p className="helper">
               {project || 'General'} · {brief.direction.name}
             </p>
+            {library.briefs && (
+              <div className="brief-saved" aria-live="polite">
+                {!project ? (
+                  'Not saved. Choose a project under Edit task to keep this brief.'
+                ) : keeping === 'saved' ? (
+                  <>
+                    <Check aria-hidden="true" />
+                    Saved in
+                    <button
+                      type="button"
+                      className="text-link"
+                      onClick={() => openProject(project)}
+                    >
+                      {project}
+                    </button>
+                  </>
+                ) : keeping === 'failed' ? (
+                  <>
+                    Couldn’t save this brief.
+                    <button type="button" className="text-link" onClick={() => store(brief, false)}>
+                      Try again
+                    </button>
+                  </>
+                ) : (
+                  'Saving…'
+                )}
+              </div>
+            )}
           </div>
           <button className="btn" onClick={() => show(undefined)}>
             Edit task
@@ -1436,7 +1541,7 @@ export function Brief({
         className="stack pad"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!missing) generate()
+          if (!missing) generate(0, analysis, true)
         }}
       >
         {library.projects.length > 1 && (

@@ -1,3 +1,4 @@
+import { briefBody, type BriefSummary } from './briefs'
 import { conflict } from './directions'
 import { createClient, isAuthApiError, isAuthSessionMissingError } from '@supabase/supabase-js'
 import { z } from 'zod'
@@ -189,6 +190,53 @@ export async function cloudStore(
       const { data, error } = await bucket.download(path(id))
       check(error)
       return Buffer.from(await data!.arrayBuffer())
+    },
+    async briefs() {
+      const { data, error } = await db
+        .from('slo_briefs')
+        .select('id,project,title,created,direction:body->>direction,images:body->images')
+        .order('created', { ascending: false })
+      // Slopless keeps working, without saved briefs, until the migration is applied.
+      if (error && ['PGRST205', '42P01'].includes(error.code)) return null
+      check(error)
+      return data as BriefSummary[]
+    },
+    async brief(id) {
+      const { data, error } = await db
+        .from('slo_briefs')
+        .select('id,project,title,created,body')
+        .eq('id', id)
+        .maybeSingle()
+      check(error)
+      if (!data) throw new Problem(404, 'This brief no longer exists.')
+      const { body, ...row } = data
+      return { ...row, ...briefBody.parse(body) }
+    },
+    async saveBrief(brief) {
+      const { id, project, title } = brief
+      const { data, error } = await db
+        .from('slo_briefs')
+        .upsert(
+          { owner: user.id, id, project, title, body: briefBody.parse(brief) },
+          { onConflict: 'owner,id' },
+        )
+        .select('created')
+        .single()
+      check(error)
+      return { ...brief, created: data!.created }
+    },
+    async renameBrief(id, title) {
+      const { data, error } = await db
+        .from('slo_briefs')
+        .update({ title })
+        .eq('id', id)
+        .select('id')
+        .maybeSingle()
+      check(error)
+      if (!data) throw new Problem(404, 'This brief no longer exists.')
+    },
+    async removeBrief(id) {
+      check((await db.from('slo_briefs').delete().eq('id', id)).error)
     },
     async links(refs) {
       const own = refs.filter((r) => !r.example)

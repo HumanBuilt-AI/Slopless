@@ -1,5 +1,6 @@
 import type { Settings } from '@/lib/directions'
 import { createClient } from '@supabase/supabase-js'
+import type { BriefSummary } from '@/lib/briefs'
 import { clipTypes, uploadName, type Clip, type Library, type Reference } from '@/lib/model'
 import { clipKind, still } from './clip'
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
@@ -11,6 +12,8 @@ export const cloud =
 export const mcpLibrary = cloud ? 'hosted' : 'local'
 export type State = Library & {
   gutPreview?: boolean
+  // Missing until the hosted database can store briefs.
+  briefs?: BriefSummary[] | null
   setupScope?: string
   settings: Settings
   vision: boolean
