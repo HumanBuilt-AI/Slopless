@@ -90,7 +90,7 @@ async function loadBrief(
   if (expected_library && expected_library !== store.kind)
     throw Error(
       expected_library === 'hosted'
-        ? 'This is the local library. Use slopless_cloud for the hosted brief. Open Connect MCP in the hosted app to sign in.'
+        ? 'This is the local library. Use the hosted Slopless server for this brief, usually named slopless_cloud. If it is not connected, open Connect MCP in the hosted app to sign in.'
         : 'This is the hosted library. Use the local slopless or slopless_http connection for this brief.',
     )
   const library = await store.list()

@@ -232,6 +232,7 @@ Briefs with images include private links to the originals for agents that can't 
 3. Sign in again with the account that owns your library. Wrong projects usually mean the wrong account.
 4. If the sign-in link expired, start over from the agent instead of reusing the old tab.
 5. Check that the address ends in \`/mcp\`.
+6. If the agent says **slopless_cloud** is missing but Slopless is connected under another name, copy a fresh prompt from **Build brief**. Older prompts asked for that exact name.
 
 A local copy of Slopless keeps its own library, so it won't show hosted references. If you're still stuck, see [support](/support).`,
   },
