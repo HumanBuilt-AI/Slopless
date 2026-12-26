@@ -11,7 +11,7 @@ npm ci
 npm run dev -- --port 3217
 ```
 
-Open [Slopless](http://127.0.0.1:3217). **Quick start** is skippable and available from the sidebar. Choose an example or upload a screenshot, identify the details you want to borrow, and try a task. The preview uses the same brief generator as the MCP server. **Copy prompt** prepares a request for your connected agent. **Copy brief** exports the written brief for use anywhere.
+Open [Slopless](http://127.0.0.1:3217). **Quick start** is skippable and available from the sidebar. Choose an example or upload a screenshot, identify the details you want to borrow, and try a task. The preview uses the same brief generator as the MCP server. **Copy for connected agent** prepares a request for your connected agent. **Copy for any AI chat** exports the written brief for use anywhere.
 
 ## Finish Slopless setup
 
@@ -133,7 +133,7 @@ This checks the public discovery documents before writing `.codex/config.toml`. 
 
 If the check reports disabled OAuth or missing dynamic registration, the deployment owner should complete [hosted pilot setup](#hosted-pilot). Signing in to the website alone does not grant Codex access. For a pre-registered client, use its manual setup instead.
 
-In a fresh chat ask **“Use slopless_cloud to call list_library. Tell me the library type, project names and reference counts.”** Check that the result says `hosted` and matches your account. Then use **Copy prompt** in the hosted app. Each new brief reads the current library. If a selection has changed, copy a fresh prompt.
+In a fresh chat ask **“Use slopless_cloud to call list_library. Tell me the library type, project names and reference counts.”** Check that the result says `hosted` and matches your account. Then use **Copy for connected agent** in the hosted app. Each new brief reads the current library. If a selection has changed, copy a fresh prompt.
 
 The server name is only a label. Copied prompts also work when the hosted server is saved as `slopless` or another name, because `expected_library` makes a local server refuse a hosted brief.
 
@@ -199,7 +199,7 @@ In **Build brief**, drag the image gallery in any direction, then tap the center
 
 Every brief generated for a project is saved under that project's **Briefs** tab, with its text as generated, the task, the form choices and the IDs of its images. Paging or changing the analysis option updates the same copy. Later edits to references or directions leave it alone, and a deleted image keeps its title. **Use as a starting point** restores the form. Briefs without a project, and briefs an agent requests over MCP, are not saved. Agents cannot read saved briefs. Hosted libraries need the `slo_briefs` migration. Until it is applied, the tabs stay hidden and nothing is saved.
 
-**Copy prompt** keeps the original task separate from the rendered brief. It includes the chosen IDs and an `expected_selection` check for the direction ID, how it was chosen, and the ordered match and preview IDs. A changed selection requires a fresh prompt. An inherited direction stays inherited. Edits to notes with the same IDs appear on the next lookup.
+**Copy for connected agent** keeps the original task separate from the rendered brief. It includes the chosen IDs and an `expected_selection` check for the direction ID, how it was chosen, and the ordered match and preview IDs. A changed selection requires a fresh prompt. An inherited direction stays inherited. Edits to notes with the same IDs appear on the next lookup.
 
 Keep `expected_library` (`hosted` or `local`) on follow-up brief and reference usage calls, even when paging without `expected_selection`. A mismatch stops the request before reading the library. Older prompts without this field still work. The check distinguishes storage types. OAuth determines the signed-in account.
 

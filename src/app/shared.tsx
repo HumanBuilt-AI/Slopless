@@ -1,7 +1,7 @@
 import SpecularButton from './SpecularButton'
 import { Lockup } from './brand-mark'
 export { BrandMark } from './brand-mark'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Check, Copy, LoaderCircle, X, ImageOff } from 'lucide-react'
 import { AppIcon, type AppIconName } from './app-icon'
 import type { Reference } from '@/lib/model'
@@ -169,10 +169,12 @@ export function CopyButton({
   value,
   label = 'Copy',
   primary = false,
+  describedBy,
 }: {
   value: string
   label?: string
   primary?: boolean
+  describedBy?: string
 }) {
   const [copied, set] = useState(false),
     [err, error] = useState('')
@@ -181,6 +183,7 @@ export function CopyButton({
       <button
         type="button"
         className={primary ? 'btn primary' : 'btn'}
+        aria-describedby={describedBy}
         onPointerMove={primary ? lightEdge : undefined}
         onClick={async () => {
           try {
@@ -197,6 +200,54 @@ export function CopyButton({
       </button>
       {err && <p role="alert">{err}</p>}
     </>
+  )
+}
+const briefCopies = {
+  chat: {
+    label: 'Copy for any AI chat',
+    note: 'Copies the whole brief as text. Paste it into any AI tool, such as ChatGPT or Claude. Your reference images aren’t included.',
+  },
+  agent: {
+    label: 'Copy for connected agent',
+    note: 'Copies a short request for an agent you’ve connected to Slopless. The agent then gets the brief and your images itself.',
+  },
+}
+// The note is a tooltip with a mouse or keyboard. Touch and narrow screens always show it.
+export function BriefCopyButton({
+  kind,
+  value,
+  primary,
+}: {
+  kind: keyof typeof briefCopies
+  value: string
+  primary?: boolean
+}) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const { label, note } = briefCopies[kind]
+  return (
+    <div
+      className="copy-choice"
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') setOpen(true)
+      }}
+      onPointerLeave={() => setOpen(false)}
+      onFocus={(e) => {
+        if (e.target.matches(':focus-visible')) setOpen(true)
+      }}
+      onBlur={() => setOpen(false)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !open) return
+        // Close the tooltip first and leave the dialog around it open.
+        e.preventDefault()
+        setOpen(false)
+      }}
+    >
+      <CopyButton primary={primary} value={value} label={label} describedBy={id} />
+      <span role="tooltip" id={id} data-open={open}>
+        {note}
+      </span>
+    </div>
   )
 }
 export function useAction() {

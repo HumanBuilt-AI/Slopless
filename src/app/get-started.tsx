@@ -379,7 +379,7 @@ export function GetStarted({
         <p>
           To check your own project and task, open <strong>Test with your agent</strong> in a
           generated brief and copy the test prompt. When you’re ready to build, use{' '}
-          <strong>Copy prompt</strong>.
+          <strong>Copy for connected agent</strong>.
         </p>
         <Snippet
           label="Copy review prompt"
