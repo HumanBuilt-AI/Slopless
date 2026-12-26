@@ -26,7 +26,7 @@ import { gutPreferences, gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
 import { Editor, NewProject } from './forms'
 import { GlassSurface } from './GlassSurface'
-import { ActionButton, Artwork, Brand, CopyButton, Modal, useAction } from './shared'
+import { ActionButton, Artwork, Brand, BriefCopyButton, Modal, useAction } from './shared'
 import { api, mcpLibrary, type State } from './client'
 
 export type SaveSettings = (settings: Settings) => void
@@ -785,8 +785,8 @@ export function DirectionFlow({
                 </ActionButton>
                 {task.trim() && brief && (
                   <>
-                    <CopyButton value={brief.text} label="Copy brief" />
-                    <CopyButton value={brief.prompt(mcpLibrary)} label="Copy prompt" />
+                    <BriefCopyButton kind="chat" value={brief.text} />
+                    <BriefCopyButton kind="agent" value={brief.prompt(mcpLibrary)} />
                   </>
                 )}
               </div>

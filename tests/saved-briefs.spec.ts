@@ -93,7 +93,7 @@ test('a generated brief is saved, stays as written and can start another', async
   await page.getByRole('button', { name: 'Open brief ' + task }).click()
   await expect(dialog.getByText('No longer in your library')).toBeVisible()
   expect(await dialog.locator('#brief-text').innerText()).toBe(text)
-  await dialog.getByRole('button', { name: 'Copy brief' }).click()
+  await dialog.getByRole('button', { name: 'Copy for any AI chat' }).click()
   await expect(dialog.getByRole('button', { name: 'Copied' })).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(task)
 

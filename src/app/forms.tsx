@@ -38,6 +38,7 @@ import {
   Modal,
   ProjectSelect,
   useAction,
+  BriefCopyButton,
   CopyButton,
 } from './shared'
 
@@ -1138,7 +1139,7 @@ function PreviewPages({
   )
 }
 
-// Shows exactly what Copy brief copies, with the task and section titles picked out.
+// Shows exactly what “Copy for any AI chat” copies, with the task and section titles picked out.
 const briefSection =
   /^(Best format — .*|Direction — .*|References|Project previews · .*|Using the images|Design checks|No direct matches.*|No matching references\..*)$/
 export function BriefText({ text, task }: { text: string; task: string }) {
@@ -1409,12 +1410,8 @@ export function Brief({
         </div>
         <BriefText text={brief.text} task={task.trim()} />
         <div className="brief-copy">
-          <CopyButton primary value={brief.text} label="Copy brief" />
-          <CopyButton value={brief.prompt(mcpLibrary)} label="Copy prompt" />
-          <p className="helper">
-            Paste the brief into any AI tool. If your agent is connected to Slopless, use the prompt
-            so it gets the images too.
-          </p>
+          <BriefCopyButton primary kind="chat" value={brief.text} />
+          <BriefCopyButton kind="agent" value={brief.prompt(mcpLibrary)} />
         </div>
         <div className="brief-more">
           <details>
@@ -1560,7 +1557,7 @@ export function Brief({
               <div>
                 <CopyButton value={brief.prompt(mcpLibrary, 'test')} label="Copy test prompt" />
               </div>
-              <h4>What Copy prompt sends</h4>
+              <h4>What “Copy for connected agent” copies</h4>
               <code className="block">{brief.prompt(mcpLibrary)}</code>
             </div>
           </details>
