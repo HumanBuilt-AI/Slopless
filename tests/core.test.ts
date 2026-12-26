@@ -98,7 +98,8 @@ test('named directions resolve in order, share only pinned items, and separate o
   assert.match(brief('Product UI').text, /Background patterns/)
   assert.doesNotMatch(brief('Product UI').text, /Wildland/)
   assert.equal(brief('Product UI', 'MASTER').origin, 'One-time choice')
-  assert.match(brief('Product UI', 'MASTER').text, /Wildland/)
+  // Picks from another project wait to be chosen, even when their direction is.
+  assert.doesNotMatch(brief('Product UI', 'MASTER').text, /Wildland/)
   assert.match(brief('Product UI', 'MASTER').text, /Ledger/)
   assert.doesNotMatch(brief('Product UI', 'MASTER').text, /Tidal Research/)
   assert.equal(brief('Product UI').origin, 'Project setting')
@@ -110,7 +111,7 @@ test('named directions resolve in order, share only pinned items, and separate o
   assert.doesNotMatch(brief('Product UI', 'Master', false).text, /Observation —|Palette —/)
   assert.doesNotMatch(brief('').text, /Keep the title legible/)
   library.references.find((r) => r.id === 'example-wilder')!.note = 'Use the type scale.'
-  assert.match(brief('Product UI', 'Master', false).text, /Designer note — Use the type scale./)
+  assert.match(brief('', 'Master', false).text, /Designer note — Use the type scale./)
   assert.throws(() => validateSettings({ ...s, defaultId: 'oops' }, library))
   assert.throws(() =>
     validateSettings(

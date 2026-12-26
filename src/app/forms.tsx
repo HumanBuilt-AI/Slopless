@@ -18,7 +18,7 @@ import {
 import { resolveDirection } from '@/lib/directions'
 import { gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
-import { referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
+import { automaticScope, referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
 import { api, mcpLibrary, message, referenceImage, saveReference, type State } from './client'
 import { clipKind } from './clip'
 import { createInfiniteMenu, type InfiniteMenu } from './infinite-menu'
@@ -901,11 +901,15 @@ function BriefGallery({
 
 function ReferencePicker({
   items,
+  shared,
+  direction,
   selected,
   excluded,
   onChange,
 }: {
   items: Reference[]
+  shared: Reference[]
+  direction: string
   selected: string[]
   excluded: string[]
   onChange: (selected: string[], excluded: string[]) => void
@@ -913,18 +917,54 @@ function ReferencePicker({
   const [filter, search] = useState('')
   const [open, expand] = useState(false)
   const [offset, move] = useState(0)
-  const filtered = items.filter((r) =>
+  const matching = (r: Reference) =>
     [r.title, r.note, ...purposeLines(r.purpose), ...r.tags]
       .join(' ')
       .toLowerCase()
-      .includes(filter.toLowerCase().trim()),
-  )
+      .includes(filter.toLowerCase().trim())
+  const filtered = items.filter(matching)
+  const extras = shared.filter(matching)
   function toggle(id: string, omit: boolean) {
     const picks = selected.filter((v) => v !== id)
     const skips = excluded.filter((v) => v !== id)
     if (omit && !excluded.includes(id)) skips.push(id)
     if (!omit && !selected.includes(id)) picks.push(id)
     onChange(picks, skips)
+  }
+  function row(item: Reference, skippable: boolean) {
+    const position = selected.indexOf(item.id)
+    const omitted = excluded.includes(item.id)
+    return (
+      <div key={item.id} className="pick-row" data-excluded={omitted}>
+        <button
+          type="button"
+          aria-label={'Select ' + item.title}
+          aria-pressed={position !== -1}
+          disabled={omitted || (position === -1 && selected.length >= selectionLimit)}
+          onClick={() => toggle(item.id, false)}
+        >
+          <span className="sample">
+            <Artwork item={item} />
+          </span>
+          <span>
+            <strong>{item.title}</strong>
+            <small>{item.project}</small>
+          </span>
+          <span className="pick-number">{position === -1 ? '' : position + 1}</span>
+        </button>
+        {skippable && (
+          <button
+            type="button"
+            aria-label={'Exclude ' + item.title}
+            aria-pressed={omitted}
+            disabled={!omitted && excluded.length >= selectionLimit}
+            onClick={() => toggle(item.id, true)}
+          >
+            {omitted ? 'Excluded' : 'Exclude'}
+          </button>
+        )}
+      </div>
+    )
   }
   return (
     <details
@@ -940,7 +980,7 @@ function ReferencePicker({
         </span>
       </summary>
       <p className="helper">Select images in order, or leave the choice to Slopless.</p>
-      {items.length > previewLimit && (
+      {items.length + shared.length > previewLimit && (
         <input
           type="search"
           aria-label="Filter available references"
@@ -952,43 +992,26 @@ function ReferencePicker({
           }}
         />
       )}
-      {!filtered.length && <p role="status">No references found. Try another search.</p>}
-      {open &&
-        filtered.slice(offset, offset + previewLimit).map((item) => {
-          const position = selected.indexOf(item.id)
-          const omitted = excluded.includes(item.id)
-          return (
-            <div key={item.id} className="pick-row" data-excluded={omitted}>
-              <button
-                type="button"
-                aria-label={'Select ' + item.title}
-                aria-pressed={position !== -1}
-                disabled={omitted || (position === -1 && selected.length >= selectionLimit)}
-                onClick={() => toggle(item.id, false)}
-              >
-                <span className="sample">
-                  <Artwork item={item} />
-                </span>
-                <span>
-                  <strong>{item.title}</strong>
-                  <small>{item.project}</small>
-                </span>
-                <span className="pick-number">{position === -1 ? '' : position + 1}</span>
-              </button>
-              <button
-                type="button"
-                aria-label={'Exclude ' + item.title}
-                aria-pressed={omitted}
-                disabled={!omitted && excluded.length >= selectionLimit}
-                onClick={() => toggle(item.id, true)}
-              >
-                {omitted ? 'Excluded' : 'Exclude'}
-              </button>
-            </div>
-          )
-        })}
+      {!filtered.length && !extras.length && (
+        <p role="status">No references found. Try another search.</p>
+      )}
+      {open && filtered.slice(offset, offset + previewLimit).map((item) => row(item, true))}
       {filtered.length > previewLimit && (
         <PreviewPages total={filtered.length} offset={offset} move={move} />
+      )}
+      {open && extras.length > 0 && (
+        <div
+          className="shared-picks"
+          role="group"
+          aria-label={'From your ' + direction + ' direction'}
+        >
+          <h4>From your {direction} direction</h4>
+          <p className="helper">
+            Every project that uses {direction} can borrow these. They’re only in this brief if you
+            select them.
+          </p>
+          {extras.map((item) => row(item, false))}
+        </div>
       )}
       {(selected.length >= selectionLimit || excluded.length >= selectionLimit) && (
         <p role="status">
@@ -1152,11 +1175,10 @@ export function Brief({
     result.current?.focus({ preventScroll: true })
   }, [showing])
   const { direction, origin } = resolveDirection(library.settings, project)
-  const items = referenceScope(
-    library.references,
-    project,
-    resolveDirection(library.settings, project, override).direction,
-  )
+  const applied = resolveDirection(library.settings, project, override).direction
+  const scope = referenceScope(library.references, project, applied)
+  const items = automaticScope(library.references, project, applied)
+  const shared = scope.filter((item) => !items.includes(item))
   const gallery = items.filter((item) => !excluded.includes(item.id))
   function choices(ids: string[], skips: string[]) {
     select(ids)
@@ -1436,6 +1458,8 @@ export function Brief({
           <ReferencePicker
             key={JSON.stringify([project, override])}
             items={items}
+            shared={shared}
+            direction={applied.name}
             selected={selected}
             excluded={excluded}
             onChange={choices}

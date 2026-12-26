@@ -1483,6 +1483,11 @@ code {
   color: var(--on-accent);
   background: var(--ink);
 }
+.shared-picks {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
 .reference-picker .text-link {
   margin-top: 12px;
 }

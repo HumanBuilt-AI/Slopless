@@ -1,9 +1,8 @@
 import { gutPreferences, gutSummary } from './gut-check'
 import { preferences } from './preferences'
-import { referenceScope } from './selection'
 import { initialSettings, resolveDirection, type Settings } from './directions'
 import { purposeLines, type Reference } from './model'
-import { selectReferences, type Selection } from './selection'
+import { automaticScope, referenceScope, selectReferences, type Selection } from './selection'
 
 export const guidelines = [
   {
@@ -107,13 +106,14 @@ export function makeBrief(
   const { matches, project_candidates: candidates } = result
   const blocked = new Set(result.exclude_reference_ids)
   const allowed = new Set(result.reference_ids)
+  const automatic = new Set(automaticScope(refs, project, direction).map((r) => r.id))
   const patterns = includeAnalysis
     ? preferences(
         referenceScope(refs, project, direction).filter(
           (r) =>
             !r.id.startsWith('starter-') &&
             !blocked.has(r.id) &&
-            (result.reference_mode !== 'only' || allowed.has(r.id)) &&
+            (allowed.has(r.id) || (result.reference_mode !== 'only' && automatic.has(r.id))) &&
             !r.purpose?.inspirationOnly &&
             !r.purpose?.avoid &&
             !r.purpose?.focus.length,

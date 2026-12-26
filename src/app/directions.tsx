@@ -570,7 +570,10 @@ export function DirectionFlow({
         {step === 'refine' && (
           <div className="refine-page">
             <h1>What should your agent borrow?</h1>
-            <p>Your agent can use these images and notes in any project with this direction.</p>
+            <p>
+              These images stay available in every project with this direction. A project with its
+              own references uses those first, and you can add any of these to a brief.
+            </p>
             <div className="refine-body">
               <div className="picks">
                 <div className="line">
