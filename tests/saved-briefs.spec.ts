@@ -26,6 +26,27 @@ async function setUp(page: Page, project: string) {
   await page.goto('/')
   await page.getByRole('navigation').getByRole('button', { name: project }).click()
 }
+// The local library is shared by every test file, so leave nothing behind.
+test.afterEach(async ({ page }) => {
+  const headers = { 'X-Slopless': '1' }
+  const { projects, references, briefs } = await (
+    await page.request.get('/api/library', { headers })
+  ).json()
+  for (const project of ['Third Slice', 'Retry project', 'Closing project', 'Next project']) {
+    if (!projects.includes(project)) continue
+    const inside = (rows: { id: string; project: string }[]) =>
+      rows.filter((row) => row.project === project).map((row) => row.id)
+    const confirmedIds = inside(references)
+    const removed = await post(page, {
+      action: 'delete-project',
+      project,
+      mode: confirmedIds.length ? 'purge' : 'empty',
+      confirmedIds,
+      confirmedBriefs: inside(briefs),
+    })
+    expect(removed.ok()).toBe(true)
+  }
+})
 async function generate(page: Page, text = task) {
   await page.getByRole('button', { name: 'Build brief', exact: true }).click()
   await page.getByLabel('What are you designing?').fill(text)
@@ -116,6 +137,7 @@ test('a failed save says so and can be retried', async ({ page }) => {
 })
 
 test('deleting a project asks about its briefs and can move them', async ({ page }) => {
+  expect((await post(page, { action: 'project', name: 'Next project' })).ok()).toBe(true)
   await setUp(page, 'Closing project')
   await generate(page)
   await expect(page.getByText('Saved in')).toBeVisible()
@@ -131,9 +153,9 @@ test('deleting a project asks about its briefs and can move them', async ({ page
   await page.getByRole('button', { name: 'Delete project' }).click()
   await expect(page.getByText('these 2 references and 1 brief?')).toBeVisible()
   await page.getByLabel('Move references and briefs').check()
-  await page.getByLabel(/^Move 2 references and 1 brief to/).selectOption('Studio site')
+  await page.getByLabel(/^Move 2 references and 1 brief to/).selectOption('Next project')
   await page.getByRole('button', { name: 'Move and delete project' }).click()
-  await page.getByRole('navigation').getByRole('button', { name: 'Studio site' }).click()
+  await page.getByRole('navigation').getByRole('button', { name: 'Next project' }).click()
   await page.getByRole('button', { name: 'Briefs1' }).click()
   await expect(page.getByRole('button', { name: 'Open brief ' + task })).toBeVisible()
 })
