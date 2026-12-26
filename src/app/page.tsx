@@ -45,7 +45,7 @@ import { setupProgress } from '@/lib/setup'
 import { useSetup } from './use-setup'
 import { Discover } from './discover'
 import { currentSettings, resolveDirection, type Direction, type Settings } from '@/lib/directions'
-import { guidelines, printGuidelines } from '@/lib/brief'
+import { guidelines, printGuidelines, socialGuidelines } from '@/lib/brief'
 import { ActionButton, Brand, Modal, Artwork, ProjectDot } from './shared'
 import { AccountSettings, Avatar, useProfile } from './account'
 import { Invitations, leaveGuest } from './guest'
@@ -802,7 +802,7 @@ function Workspace({ user }: { user: string }) {
               Each brief includes up to three checks based on the task. Your project requirements
               and design system take priority.
             </p>
-            {[...guidelines, ...printGuidelines].map((g, i) => (
+            {[...guidelines, ...printGuidelines, ...socialGuidelines].map((g, i) => (
               <article key={g.name}>
                 <small>{String(i + 1).padStart(2, '0')}</small>
                 <div>

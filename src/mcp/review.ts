@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { designChecks, guidelines, printMedium } from '../lib/brief'
+import { designChecks, guidelines, printMedium, socialMedium } from '../lib/brief'
 import { auditState, instructions } from './guardrails'
 
 const baseline = [
@@ -25,13 +25,15 @@ const baseline = [
   },
 ]
 
+const wholePiece = {
+  id: 'hierarchy',
+  advice:
+    'Inspect the whole piece at its real proportions. Name the first thing people see, the second, and one detail specific to this subject.',
+}
+
 // Paper has no keyboard, breakpoints or failed saves.
 const printPlan = [
-  {
-    id: 'hierarchy',
-    advice:
-      'Inspect the whole piece at its real proportions. Name the first thing people see, the second, and one detail specific to this subject.',
-  },
+  wholePiece,
   {
     id: 'distance',
     advice:
@@ -49,7 +51,28 @@ const printPlan = [
   },
 ]
 
+// Neither does a finished image. The app around it supplies the controls.
+const socialPlan = [
+  wholePiece,
+  {
+    id: 'feed',
+    advice:
+      'View the exported image at about 390px wide, with other posts around it if possible. Record whether the main message reads at a glance and which line is hardest to read.',
+  },
+  {
+    id: 'placement',
+    advice:
+      'Open the exported file. Record its pixel size and the placement it is for. Check that words, logos and faces clear the profile grid crop and any app controls over the edges. For a carousel, check every slide.',
+  },
+  {
+    id: 'facts',
+    advice:
+      'Compare the offer, dates, prices, names and handles word for word with the task and references. Report any changed condition and remove invented terms, codes or links.',
+  },
+]
+
 export function reviewPlan(task: string) {
+  if (socialMedium(task)) return socialPlan
   if (printMedium(task)) return printPlan
   const contextual = designChecks(task).filter(
     (g) => !['hierarchy', 'content', 'composition'].includes(g.id),
