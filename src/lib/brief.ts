@@ -270,7 +270,7 @@ export function makeBrief(
     prompt(library: 'hosted' | 'local', mode: 'build' | 'test' = 'build') {
       const connection =
         library === 'hosted'
-          ? 'Use only the slopless_cloud MCP server for this hosted Slopless brief. If unavailable, ask me to connect it through Connect MCP and stop.'
+          ? 'Use only my hosted Slopless MCP server for this brief. It is usually named slopless_cloud but may be saved as slopless or another name. Recognize it by its get_design_brief tool, and keep expected_library in the call because it makes a server with the wrong library refuse. If one refuses, try another connected Slopless server. If none is hosted, ask me to connect it through Connect MCP and stop.'
           : 'Use the local Slopless MCP server (slopless or slopless_http).'
       if (mode === 'test')
         return (
