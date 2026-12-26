@@ -83,8 +83,8 @@ Only you can add to it. Agents, reviews and stars never write to memory. To forg
   {
     id: 'brief',
     title: 'Briefs',
-    also: 'brief write good build task generate copy prompt preview references chosen matches expected saved save find old earlier previous history',
-    text: `A brief is the written guidance your agent reads before it designs. It combines your task, the Direction, the best matching references with your notes, and a few design checks.
+    also: 'format code html image brief write good build task generate copy prompt preview references chosen matches expected saved save find old earlier previous history',
+    text: `A brief is the written guidance your agent reads before it designs. It combines your task, the Direction, the best matching references with your notes, and a few design checks. It also names the best way to make the piece, such as code for a website or an image for a hand-painted sign, and asks the agent to tell you if it can’t. To choose yourself, say it in the task, like "make one image, not a web page".
 
 Choose **Build brief** and describe the task. With **Slopless picks**, you get up to three matching references from the project, and you can tap any image you want left out. With **I’ll pick**, only the images you tap go in, in that order. Images from your Direction are listed there too. They join only if you pick them, or if the project has no references yet. **Copy prompt** gives you a request to paste into a connected agent. **Copy brief** gives you plain text to use anywhere, even without a connection. The references, the Direction and a test prompt for your agent are folded below the brief. If you change your references or Direction, copy a fresh prompt.
 
