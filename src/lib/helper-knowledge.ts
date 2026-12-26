@@ -118,9 +118,9 @@ Press **/** to search titles, notes and tags. Use the controls beside the search
     id: 'rules',
     title: 'Design rules and reviews',
     also: 'design rules checks guidelines review_design evidence incomplete guardrails captures verify finished page',
-    text: `**Design rules** lists the checks Slopless can add to a brief. Each brief gets up to three, based on the task. Print pieces such as posters and signs get their own three, and so do social images such as Instagram posts. Your own requirements come first.
+    text: `**Design rules** lists the checks Slopless can add to a brief. Each brief gets a few, based on the task. Print pieces such as posters and signs get their own set. So do digital posters and social images such as Instagram posts. If a poster will be printed, say "for print" in the task. Slopless then also shows how large each reference can print. Your own requirements come first.
 
-After building, ask your agent to review the page with Slopless. The agent has to supply evidence, such as an observation or a screenshot. A review that says **incomplete** is missing evidence for some checks. It doesn't mean the design failed.`,
+After building, ask your agent to review the page with Slopless. The agent has to supply evidence, such as an observation or a screenshot. A review that says **incomplete** is missing evidence for some checks. It doesn't mean the design failed. Your agent can mark a check as not applicable, with a reason, when the design has nothing for it to test.`,
   },
   {
     id: 'account',

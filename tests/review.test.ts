@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { z } from 'zod'
-import { makeBrief, printMedium, socialMedium } from '../src/lib/brief'
+import {
+  digitalMedium,
+  likelyLogo,
+  makeBrief,
+  printMedium,
+  printSize,
+  socialMedium,
+} from '../src/lib/brief'
+import type { Reference } from '../src/lib/model'
 import { reviewDesign, reviewInput, reviewPlan } from '../src/mcp/review'
 
 const task = 'Polish the mobile toolbar'
@@ -64,10 +72,10 @@ test('absent, unavailable or invalid evidence cannot clear findings', () => {
 test('print pieces get print checks and screens keep theirs', () => {
   const poster = 'A street poster/sign that says "OPEN LATE - 3AM"'
   const ids = reviewPlan(poster).map((g) => g.id)
-  assert.deepEqual(ids, ['hierarchy', 'distance', 'production', 'facts'])
+  assert.deepEqual(ids, ['hierarchy', 'distance', 'overlap', 'production', 'facts'])
   assert.deepEqual(
     makeBrief([], '', poster).checks.map((g) => g.id),
-    ['distance', 'production', 'facts'],
+    ['message', 'distance', 'overlap', 'production', 'facts'],
   )
   for (const task of ['Poster for our app launch', 'Menu flyer', 'Shop sign', 'Printed menu'])
     assert.ok(printMedium(task), task)
@@ -149,4 +157,148 @@ test('every brief limits added copy without banning brand voice', () => {
   const facts = reviewPlan('A street sign that says "OPEN LATE"').find((g) => g.id === 'facts')
   assert.match(facts!.advice, /conflicts between sources, including any with quoted copy/)
   assert.match(facts!.advice, /no other text was added/)
+})
+
+const poster =
+  'Design a digital poster for print that says "Subscriptions up to 40% off through January 2027"'
+
+test('digital artwork for print is print, and a digital poster is a still image', () => {
+  assert.ok(reviewPlan(poster).some((g) => g.id === 'production'))
+  for (const task of [
+    poster,
+    'Printable digital flyer',
+    'Print-ready digital 18x24 poster',
+    'Digital poster to be printed at A3',
+  ]) {
+    assert.ok(printMedium(task), task)
+    assert.equal(digitalMedium(task), null, task)
+  }
+  for (const task of [
+    'A digital poster',
+    'Digital event poster for our app',
+    'Digital signage for the lobby',
+    'Digital poster, not for print',
+    "A digital poster that won't be printed",
+  ]) {
+    assert.ok(digitalMedium(task), task)
+    assert.deepEqual(
+      reviewPlan(task).map((g) => g.id),
+      ['hierarchy', 'overlap', 'export', 'facts'],
+      task,
+    )
+  }
+  assert.ok(socialMedium('Digital poster for Instagram'))
+  for (const task of [
+    'Digital poster gallery',
+    'Digital signage dashboard',
+    'Animated digital poster',
+    'Digital agency website',
+    'Landing page with a digital poster',
+    'Digital dashboard for printed reports',
+  ])
+    assert.ok(
+      reviewPlan(task).some((g) => g.id === 'keyboard'),
+      task,
+    )
+})
+
+test('exact copy, percentages and prices become required facts', () => {
+  const facts = (task: string) => makeBrief([], '', task).required_facts
+  assert.deepEqual(facts(poster), [
+    'Subscriptions up to 40% off through January 2027',
+    'up to 40% off',
+    'January 2027',
+  ])
+  assert.deepEqual(facts('Flyer, 18" x 24", that says “Half price”. $5 or 20-30% off'), [
+    'Half price',
+    '$5',
+    '20-30% off',
+  ])
+  assert.deepEqual(facts('Poster that does not say "cheap", with a 50% opacity photo'), [])
+  assert.match(makeBrief([], '', poster).text, /Keep these exact — "Subscriptions up to 40% off/)
+})
+
+test('print briefs show how large a reference can print', () => {
+  const photo = { width: 720, height: 724 }
+  assert.match(printSize(photo, poster)!, /2\.4 × 2\.4 in at 300 ppi, or 4\.8 × 4\.8 in at 150 ppi/)
+  assert.doesNotMatch(printSize(photo, poster)!, /whole sheet/)
+  for (const size of ['18x24', '24 x 18 in', '18" x 24"', '45.72 x 60.96 cm'])
+    assert.match(printSize(photo, size + ' poster')!, /about 30 ppi/, size)
+  assert.doesNotMatch(printSize(photo, '1080x1350 poster')!, /whole sheet/)
+  assert.doesNotMatch(printSize({ width: 1800, height: 2400 }, '8x10 poster')!, /whole sheet/)
+  assert.match(
+    printSize({ width: 5400, height: 7200 }, '18x24 poster')!,
+    /^1800 × 2400 px.*about 100 ppi.*original upload was larger/,
+  )
+  assert.equal(printSize(photo, 'Portfolio homepage'), null)
+})
+
+test('finished images drop interface and motion advice', () => {
+  const still = makeBrief([], '', poster).text
+  assert.match(still, /Deliver only the piece, with no page, toolbar/)
+  assert.doesNotMatch(still, /clear controls in every style/)
+  const screen = makeBrief([], '', 'Portfolio homepage').text
+  assert.doesNotMatch(screen, /Deliver only the piece/)
+  assert.match(screen, /clear controls in every style/)
+})
+
+test('a brief points out the logo and asks agents to admit missing images', () => {
+  const ref = (id: string, title: string, tags: string[] = []): Reference => ({
+    id,
+    title,
+    tags,
+    project: 'Half Acre Club',
+    created: '2026-01-01',
+    note: '',
+    description: '',
+    source: '',
+    colors: [],
+    width: 720,
+    height: 724,
+    starred: false,
+    method: 'local',
+  })
+  const refs = [ref('a', 'Half_Acre_Club'), ref('b', 'photo-01-box-opened')]
+  const { text } = makeBrief(refs, 'Half Acre Club', poster)
+  assert.equal(text.match(/Possible logo/g)?.length, 1)
+  assert.match(text, /Half_Acre_Club\nPossible logo/)
+  assert.match(text, /If you cannot see one, name it and say so first/)
+  assert.equal(text.match(/Print size — /g)?.length, 2)
+  assert.equal(likelyLogo([ref('c', 'Box', ['Logo'])], '', poster), 'c')
+  assert.equal(likelyLogo([ref('c', 'Logo A'), ref('d', 'Logo B')], '', poster), null)
+  assert.equal(likelyLogo([ref('c', 'Catalogong')], '', poster), null)
+  assert.equal(likelyLogo(refs, 'Half Acre Club', 'Design a new logo'), null)
+})
+
+test('a check that does not apply needs a reason and cannot hide a finding', () => {
+  const evidence = passes.map((row) =>
+    row.id === 'keyboard' ? { ...row, status: 'not_applicable' } : row,
+  )
+  const done = review({ task, revision, evidence })
+  assert.equal(done.status, 'checked')
+  assert.deepEqual(
+    done.not_applicable.map((r) => r.id),
+    ['keyboard'],
+  )
+  assert.ok(!done.passed.includes('keyboard'))
+  const first = review({ task, revision, evidence: [issue] })
+  const skipped = passes.map((row) =>
+    row.id === 'phone' ? { ...row, status: 'not_applicable' } : row,
+  )
+  const again = review({ task, revision: 'second', previous: first.snapshot, evidence: skipped })
+  assert.equal(again.status, 'issues')
+  for (const [name, id] of [
+    [task, 'desktop'],
+    [poster, 'hierarchy'],
+    [poster, 'facts'],
+  ])
+    assert.throws(
+      () =>
+        review({
+          task: name,
+          revision,
+          evidence: [{ id, status: 'not_applicable', observation: 'Skipped' }],
+        }),
+      /always apply/,
+    )
 })

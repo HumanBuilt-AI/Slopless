@@ -45,7 +45,7 @@ import { setupProgress } from '@/lib/setup'
 import { useSetup } from './use-setup'
 import { Discover } from './discover'
 import { currentSettings, resolveDirection, type Direction, type Settings } from '@/lib/directions'
-import { guidelines, printGuidelines, socialGuidelines } from '@/lib/brief'
+import { digitalGuidelines, guidelines, printGuidelines, socialGuidelines } from '@/lib/brief'
 import { ActionButton, Brand, Modal, Artwork, ProjectDot } from './shared'
 import { AccountSettings, Avatar, useProfile } from './account'
 import { Invitations, leaveGuest } from './guest'
@@ -799,18 +799,20 @@ function Workspace({ user }: { user: string }) {
         ) : view === 'rules' ? (
           <div className="rules">
             <p>
-              Each brief includes up to three checks based on the task. Your project requirements
+              Each brief includes a short set of checks based on the task. Your project requirements
               and design system take priority.
             </p>
-            {[...guidelines, ...printGuidelines, ...socialGuidelines].map((g, i) => (
-              <article key={g.name}>
-                <small>{String(i + 1).padStart(2, '0')}</small>
-                <div>
-                  <h3>{g.name}</h3>
-                  <p>{g.advice}</p>
-                </div>
-              </article>
-            ))}
+            {[...guidelines, ...printGuidelines, ...socialGuidelines, ...digitalGuidelines].map(
+              (g, i) => (
+                <article key={g.name}>
+                  <small>{String(i + 1).padStart(2, '0')}</small>
+                  <div>
+                    <h3>{g.name}</h3>
+                    <p>{g.advice}</p>
+                  </div>
+                </article>
+              ),
+            )}
           </div>
         ) : (
           <>

@@ -52,6 +52,17 @@ export const guardrails = {
 }
 export const instructions =
   'Check for repeated templates, decorative effects, flat type, default palettes and generic promises. Use the brief, approved decisions and reference focus to protect intentional choices. With permission, supply captures to review_design for measured checks. For local previews use npm run review:page in the Slopless checkout. Recheck the same widths after fixes.'
+// Posters and posts have no hero section, card grid or idle animation.
+export const stillGuardrails = {
+  rhythm:
+    'Compose the whole sheet as one picture. Replace web page sections, card grids and captioned panels with one dominant idea.',
+  effects: guardrails.effects,
+  type: 'Separate the main message from supporting lines with a large jump in scale. Preserve the approved type family.',
+  palette: guardrails.palette,
+  copy: guardrails.copy,
+}
+export const stillInstructions =
+  'Check for web page layouts, decorative effects, flat type, default palettes and generic promises. Use the brief, approved decisions and reference focus to protect intentional choices. Recheck the exported file after fixes.'
 const styleRule = z.enum(
   Object.keys(guardrails) as [keyof typeof guardrails, ...(keyof typeof guardrails)[]],
 )
