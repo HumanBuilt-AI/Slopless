@@ -193,7 +193,7 @@ These choices stay with the saved image, including when it is explicitly shared 
 
 ### Choosing references
 
-In **Build brief**, drag the image gallery in any direction, then tap the centered image to select it. The arrow keys step through every reference and Enter selects. For a list, open **Choose references** and click images in the order you want them used. **Use only my selections** is on by default. Turn it off to let Slopless fill any remaining places and include other project previews. You can also exclude individual images. Changing project or direction clears the choices.
+In **Build brief**, drag the image gallery in any direction, then tap the centered image to pick it. The arrow keys step through every reference and Enter picks. The **References** switch sets who chooses. **Slopless picks** finds the best matches, and tapping an image in the list leaves it out. **I’ll pick** uses only the images you tap, in that order. Each side keeps its own list when you switch. Changing project or direction clears both. Agents can still combine the two with `reference_mode: "prefer"`.
 
 **Copy prompt** keeps the original task separate from the rendered brief. It includes the chosen IDs and an `expected_selection` check for the direction ID, how it was chosen, and the ordered match and preview IDs. A changed selection requires a fresh prompt. An inherited direction stays inherited. Edits to notes with the same IDs appear on the next lookup.
 

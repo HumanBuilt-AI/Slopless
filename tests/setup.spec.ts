@@ -86,7 +86,7 @@ test('setup credits saved work, opens the current default and hands off the same
   await button('Get started').click()
   await page.screenshot({ path: 'test-results/setup-desktop.jpg' })
   await button('Preview brief').click()
-  await expect(page.getByLabel('Use only my selections')).not.toBeChecked()
+  await expect(button('I’ll pick')).toHaveAttribute('aria-pressed', 'true')
   await page.getByLabel('What are you designing?').fill('Exclude Studio index')
   await button('Generate brief').click()
   await expect(page.locator('dialog [role=alert]')).toContainText('also excluded')

@@ -1,8 +1,9 @@
 import './infinite-menu.css'
+import { GooeyNav } from './GooeyNav'
 import SpecularButton from './SpecularButton'
 import { track } from './analytics'
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Upload, Trash2, ArrowUpRight, ArrowRight, ChevronDown, Plus } from 'lucide-react'
+import { Upload, Trash2, ArrowUpRight, ArrowRight, Check, ChevronDown, Plus } from 'lucide-react'
 import {
   type Invite,
   type Reference,
@@ -836,7 +837,7 @@ function BriefGallery({
     return (
       <section className="brief-gallery" aria-label="Brief references">
         <p className="helper pad">
-          This browser can’t show the image gallery. Use Choose references instead.
+          This browser can’t show the image gallery. Use the References list instead.
         </p>
       </section>
     )
@@ -879,10 +880,10 @@ function BriefGallery({
       <div className="gallery-caption">
         <span>
           {selected.length
-            ? selected.length + ' selected' + (full ? ' · Limit reached' : '')
+            ? selected.length + ' picked' + (full ? ' · Limit reached' : '')
             : single
-              ? 'Tap to select'
-              : 'Drag to explore · Tap the center to select'}
+              ? 'Tap to pick'
+              : 'Drag to explore · Tap the center to pick'}
         </span>
         {!single && (
           <button
@@ -899,131 +900,162 @@ function BriefGallery({
   )
 }
 
+type PickMode = 'auto' | 'pick'
+
 function ReferencePicker({
   items,
   shared,
   direction,
+  mode,
   selected,
   excluded,
-  onChange,
+  setMode,
+  select,
+  exclude,
 }: {
   items: Reference[]
   shared: Reference[]
   direction: string
+  mode: PickMode
   selected: string[]
   excluded: string[]
-  onChange: (selected: string[], excluded: string[]) => void
+  setMode: (mode: PickMode) => void
+  select: (ids: string[]) => void
+  exclude: (ids: string[]) => void
 }) {
   const [filter, search] = useState('')
-  const [open, expand] = useState(false)
+  const [open, expand] = useState(mode === 'pick')
   const [offset, move] = useState(0)
+  const auto = mode === 'auto'
+  const chosen = auto ? excluded : selected
+  const full = chosen.length >= selectionLimit
   const matching = (r: Reference) =>
     [r.title, r.note, ...purposeLines(r.purpose), ...r.tags]
       .join(' ')
       .toLowerCase()
       .includes(filter.toLowerCase().trim())
   const filtered = items.filter(matching)
-  const extras = shared.filter(matching)
-  function toggle(id: string, omit: boolean) {
-    const picks = selected.filter((v) => v !== id)
-    const skips = excluded.filter((v) => v !== id)
-    if (omit && !excluded.includes(id)) skips.push(id)
-    if (!omit && !selected.includes(id)) picks.push(id)
-    onChange(picks, skips)
+  const extras = auto ? [] : shared.filter(matching)
+  const count = items.length + (auto ? 0 : shared.length)
+  function change(next: PickMode) {
+    if (next === mode) return
+    setMode(next)
+    search('')
+    move(0)
+    if (next === 'pick') expand(true)
   }
-  function row(item: Reference, skippable: boolean) {
-    const position = selected.indexOf(item.id)
-    const omitted = excluded.includes(item.id)
+  function toggle(id: string) {
+    const next = chosen.includes(id) ? chosen.filter((v) => v !== id) : [...chosen, id]
+    if (auto) exclude(next)
+    else select(next)
+  }
+  function row(item: Reference) {
+    const position = chosen.indexOf(item.id)
+    const listed = position !== -1
+    const used = auto ? !listed : listed
     return (
-      <div key={item.id} className="pick-row" data-excluded={omitted}>
-        <button
-          type="button"
-          aria-label={'Select ' + item.title}
-          aria-pressed={position !== -1}
-          disabled={omitted || (position === -1 && selected.length >= selectionLimit)}
-          onClick={() => toggle(item.id, false)}
-        >
-          <span className="sample">
-            <Artwork item={item} />
-          </span>
-          <span>
-            <strong>{item.title}</strong>
-            <small>{item.project}</small>
-          </span>
-          <span className="pick-number">{position === -1 ? '' : position + 1}</span>
-        </button>
-        {skippable && (
-          <button
-            type="button"
-            aria-label={'Exclude ' + item.title}
-            aria-pressed={omitted}
-            disabled={!omitted && excluded.length >= selectionLimit}
-            onClick={() => toggle(item.id, true)}
-          >
-            {omitted ? 'Excluded' : 'Exclude'}
-          </button>
-        )}
-      </div>
+      <button
+        key={item.id}
+        type="button"
+        className="pick-row"
+        aria-label={(auto ? 'Use ' : 'Select ') + item.title}
+        aria-pressed={used}
+        data-picked={!auto && listed}
+        data-left-out={auto && listed}
+        disabled={!listed && full}
+        onClick={() => toggle(item.id)}
+      >
+        <span className="sample">
+          <Artwork item={item} />
+        </span>
+        <span>
+          <strong>{item.title}</strong>
+          <small>{auto && listed ? 'Left out' : item.project}</small>
+        </span>
+        <span className="pick-number">
+          {auto ? used && <Check size={14} strokeWidth={3} /> : listed && position + 1}
+        </span>
+      </button>
     )
   }
   return (
-    <details
-      className="extra-fields reference-picker"
-      onToggle={(e) => expand(e.currentTarget.open)}
-    >
-      <summary>
-        Choose references{' '}
-        <span>
-          {selected.length || excluded.length
-            ? selected.length + ' selected · ' + excluded.length + ' excluded'
-            : items.length + ' available'}
-        </span>
-      </summary>
-      <p className="helper">Select images in order, or leave the choice to Slopless.</p>
-      {items.length + shared.length > previewLimit && (
-        <input
-          type="search"
-          aria-label="Filter available references"
-          placeholder="Find by name, note or tag"
-          value={filter}
-          onChange={(e) => {
-            search(e.target.value)
-            move(0)
-          }}
-        />
-      )}
-      {!filtered.length && !extras.length && (
-        <p role="status">No references found. Try another search.</p>
-      )}
-      {open && filtered.slice(offset, offset + previewLimit).map((item) => row(item, true))}
-      {filtered.length > previewLimit && (
-        <PreviewPages total={filtered.length} offset={offset} move={move} />
-      )}
-      {open && extras.length > 0 && (
-        <div
-          className="shared-picks"
-          role="group"
-          aria-label={'From your ' + direction + ' direction'}
-        >
-          <h4>From your {direction} direction</h4>
-          <p className="helper">
-            Every project that uses {direction} can borrow these. They’re only in this brief if you
-            select them.
-          </p>
-          {extras.map((item) => row(item, false))}
-        </div>
-      )}
-      {(selected.length >= selectionLimit || excluded.length >= selectionLimit) && (
-        <p role="status">
-          Up to {selectionLimit} selections and {selectionLimit} exclusions per brief.
-        </p>
-      )}
-      {(selected.length > 0 || excluded.length > 0) && (
-        <button type="button" className="text-link" onClick={() => onChange([], [])}>
-          Clear choices
+    <section className="reference-picker" aria-label="References">
+      <h4>References</h4>
+      <GooeyNav className="pick-mode" label="Who picks the references" active={mode}>
+        <button type="button" aria-pressed={auto} onClick={() => change('auto')}>
+          Slopless picks
         </button>
-      )}
-    </details>
+        <button type="button" aria-pressed={!auto} onClick={() => change('pick')}>
+          I’ll pick
+        </button>
+      </GooeyNav>
+      <p className="helper">
+        {auto
+          ? 'Slopless finds the best matches for your task. Tap any image you want left out.'
+          : 'Tap the images you want, in order. Only these go in the brief.'}
+      </p>
+      <details open={open} onToggle={(e) => expand(e.currentTarget.open)}>
+        <summary>
+          {auto
+            ? items.length -
+              excluded.length +
+              ' to choose from' +
+              (excluded.length ? ' · ' + excluded.length + ' left out' : '')
+            : selected.length
+              ? selected.length + ' picked'
+              : 'None picked yet'}
+        </summary>
+        {count > previewLimit && (
+          <input
+            type="search"
+            aria-label="Filter available references"
+            placeholder="Find by name, note or tag"
+            value={filter}
+            onChange={(e) => {
+              search(e.target.value)
+              move(0)
+            }}
+          />
+        )}
+        {!filtered.length && !extras.length && (
+          <p role="status">No references found. Try another search.</p>
+        )}
+        {open && filtered.slice(offset, offset + previewLimit).map(row)}
+        {filtered.length > previewLimit && (
+          <PreviewPages total={filtered.length} offset={offset} move={move} />
+        )}
+        {open && extras.length > 0 && (
+          <div
+            className="shared-picks"
+            role="group"
+            aria-label={'From your ' + direction + ' direction'}
+          >
+            <h4>From your {direction} direction</h4>
+            <p className="helper">
+              Every project that uses {direction} can borrow these. They’re only in this brief if
+              you pick them.
+            </p>
+            {extras.map(row)}
+          </div>
+        )}
+        {full && (
+          <p role="status">
+            {auto
+              ? 'You can leave out up to ' + selectionLimit + ' images per brief.'
+              : 'You can pick up to ' + selectionLimit + ' images per brief.'}
+          </p>
+        )}
+        {chosen.length > 0 && (
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => (auto ? exclude([]) : select([]))}
+          >
+            {auto ? 'Put them all back' : 'Clear my picks'}
+          </button>
+        )}
+      </details>
+    </section>
   )
 }
 
@@ -1102,7 +1134,7 @@ export type BriefChoices = {
   override: string
   selected: string[]
   excluded: string[]
-  only: boolean
+  mode: PickMode
 }
 
 // Choices survive closing the window, but not another starting point or a missing project.
@@ -1115,12 +1147,10 @@ function restoreChoices(library: State, start: string, initial: string, saved?: 
   const ids = new Set(
     referenceScope(library.references, saved.project, direction).map((item) => item.id),
   )
-  const selected = saved.selected.filter((id) => ids.has(id))
   return {
     ...saved,
-    selected,
+    selected: saved.selected.filter((id) => ids.has(id)),
     excluded: saved.excluded.filter((id) => ids.has(id)),
-    only: saved.only || !selected.length,
   }
 }
 
@@ -1155,7 +1185,7 @@ export function Brief({
     restored?.selected ?? (reference ? [reference.id] : []),
   )
   const [excluded, exclude] = useState<string[]>(restored?.excluded ?? [])
-  const [only, setOnly] = useState(restored?.only ?? !reference)
+  const [mode, setMode] = useState<PickMode>(restored?.mode ?? (reference ? 'pick' : 'auto'))
   const [problem, fail] = useState('')
   const result = useRef<HTMLHeadingElement>(null)
   const previews = useRef<HTMLDivElement>(null)
@@ -1163,11 +1193,11 @@ export function Brief({
   useEffect(() => {
     if (reference) return
     onChoices(
-      selected.length || excluded.length
-        ? { start, initial, project, override, selected, excluded, only }
+      selected.length || excluded.length || mode === 'pick'
+        ? { start, initial, project, override, selected, excluded, mode }
         : undefined,
     )
-  }, [reference, onChoices, start, initial, project, override, selected, excluded, only])
+  }, [reference, onChoices, start, initial, project, override, selected, excluded, mode])
   const showing = !!brief
   useEffect(() => {
     if (!showing) return
@@ -1179,12 +1209,17 @@ export function Brief({
   const scope = referenceScope(library.references, project, applied)
   const items = automaticScope(library.references, project, applied)
   const shared = scope.filter((item) => !items.includes(item))
-  const gallery = items.filter((item) => !excluded.includes(item.id))
-  function choices(ids: string[], skips: string[]) {
-    select(ids)
-    exclude(skips)
+  const gallery = mode === 'pick' ? items : items.filter((item) => !excluded.includes(item.id))
+  const missing = !task.trim()
+    ? 'Say what you’re designing first.'
+    : mode === 'pick' && scope.length > 0 && !selected.length
+      ? 'Pick at least one image, or switch to Slopless picks.'
+      : ''
+  function reset() {
+    select([])
+    exclude([])
+    setMode('auto')
     fail('')
-    if (!ids.length) setOnly(true)
   }
   function generate(offset = 0, observations = analysis) {
     try {
@@ -1196,10 +1231,10 @@ export function Brief({
         override,
         observations,
         {
-          ...(selected.length
-            ? { reference_ids: selected, reference_mode: only ? 'only' : 'prefer' }
+          ...(mode === 'pick' && selected.length
+            ? { reference_ids: selected, reference_mode: 'only' }
             : {}),
-          ...(excluded.length ? { exclude_reference_ids: excluded } : {}),
+          ...(mode === 'auto' && excluded.length ? { exclude_reference_ids: excluded } : {}),
           offset,
         },
       )
@@ -1401,7 +1436,7 @@ export function Brief({
         className="stack pad"
         onSubmit={(e) => {
           e.preventDefault()
-          if (task.trim()) generate()
+          if (!missing) generate()
         }}
       >
         {library.projects.length > 1 && (
@@ -1411,7 +1446,7 @@ export function Brief({
               value={project}
               onChange={(e) => {
                 choose(e.target.value)
-                choices([], [])
+                reset()
               }}
             >
               <option value="">None · Direction only</option>
@@ -1429,7 +1464,7 @@ export function Brief({
                 value={override}
                 onChange={(e) => {
                   prefer(e.target.value)
-                  choices([], [])
+                  reset()
                 }}
               >
                 <option value="">
@@ -1460,40 +1495,53 @@ export function Brief({
             items={items}
             shared={shared}
             direction={applied.name}
+            mode={mode}
             selected={selected}
             excluded={excluded}
-            onChange={choices}
+            setMode={(next) => {
+              setMode(next)
+              fail('')
+            }}
+            select={(ids) => {
+              select(ids)
+              fail('')
+            }}
+            exclude={(ids) => {
+              exclude(ids)
+              fail('')
+            }}
           />
         )}
-        {selected.length > 0 && (
-          <label className="opt">
-            <input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} />
-            Use only my selections
-          </label>
-        )}
-        {selected.length > 0 && (
-          <p className="helper">
-            {only
-              ? 'Your picks are the only references in this brief.'
-              : 'Your picks come first. Slopless can add other references you haven’t excluded.'}
-          </p>
-        )}
         {problem && <p role="alert">{problem}</p>}
-        <SpecularButton type="submit" className="btn primary" disabled={!task.trim()}>
+        <SpecularButton
+          type="submit"
+          className="btn primary"
+          disabled={!!missing}
+          aria-describedby={missing ? 'brief-missing' : undefined}
+        >
           Generate brief <ArrowRight />
         </SpecularButton>
+        {missing && (
+          <p id="brief-missing" className="helper brief-missing">
+            {missing}
+          </p>
+        )}
       </form>
       {gallery.length > 0 && (
         <BriefGallery
           key={JSON.stringify(gallery.map((item) => item.id))}
           items={gallery}
-          selected={selected}
-          toggle={(id) =>
-            choices(
-              selected.includes(id) ? selected.filter((v) => v !== id) : [...selected, id],
-              excluded,
+          selected={mode === 'pick' ? selected : []}
+          toggle={(id) => {
+            // Picking an image here is choosing for yourself.
+            select(
+              mode === 'pick' && selected.includes(id)
+                ? selected.filter((v) => v !== id)
+                : [...selected.filter((v) => v !== id), id],
             )
-          }
+            setMode('pick')
+            fail('')
+          }}
         />
       )}
     </div>
