@@ -77,8 +77,8 @@ export function Consent({ id }: { id: string }) {
                   Replace my {earlier.length === 1 ? 'earlier' : earlier.length + ' earlier'}{' '}
                   {info.client.name} {earlier.length === 1 ? 'sign-in' : 'sign-ins'}
                   <small>
-                    Leave this off if you also use {info.client.name} in another app or on another
-                    computer.
+                    Leave this off unless you’re cleaning up. Any app, terminal or open chat still
+                    using an earlier sign-in will lose access.
                   </small>
                 </span>
               </label>
