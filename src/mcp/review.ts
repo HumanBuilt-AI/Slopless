@@ -1,6 +1,13 @@
 import { z } from 'zod'
-import { designChecks, guidelines, printMedium, socialMedium } from '../lib/brief'
-import { auditState, instructions } from './guardrails'
+import {
+  designChecks,
+  digitalMedium,
+  guidelines,
+  isStill,
+  printMedium,
+  socialMedium,
+} from '../lib/brief'
+import { auditState, instructions, stillInstructions } from './guardrails'
 
 const baseline = [
   {
@@ -30,24 +37,55 @@ const wholePiece = {
   advice:
     'Inspect the whole piece at its real proportions. Name the first thing people see, the second, and one detail specific to this subject.',
 }
+const posterHierarchy = {
+  id: 'hierarchy',
+  advice:
+    wholePiece.advice +
+    ' Record how much of the width the main message fills. Raise an issue if photos, empty space or supporting text outweigh it, or if the piece reads as a web page with cards, captioned panels or a numbered row.',
+}
+const overlap = {
+  id: 'overlap',
+  advice:
+    'Zoom in on every circle, underline, stamp, picture edge and line of type. Name anything that touches or cuts through a letter, and whether the word still reads at once.',
+}
+const claims =
+  ' List every line on the piece that is not in the task. Raise an issue for each claim about the product, the business or who an offer is for that neither the task nor a reference supports. If the brand’s logo was supplied, confirm that the piece uses that file and not a redrawing.'
 
 // Paper has no keyboard, breakpoints or failed saves.
 const printPlan = [
-  wholePiece,
+  posterHierarchy,
   {
     id: 'distance',
     advice:
       'State the expected viewing distance. View the piece at a matching reduced size, in color and in grayscale. Record whether the main message still reads and which line is lost first.',
   },
+  overlap,
   {
     id: 'production',
     advice:
-      'Open the print file. Record its trim size, bleed, distance from the words to the trim edge, and image resolution at full size. Note missing fonts and colors that will shift in CMYK.',
+      'Open the print file. Record its trim size, bleed, and distance from the words to the trim edge. Crop marks without bleed are an issue. Record the pixels per inch of each placed image at its printed size, and raise an issue for any that will look soft. Check that type kept its scale in the PDF. Note missing fonts and colors that will shift in CMYK.',
   },
   {
     id: 'facts',
     advice:
-      'Compare every name, date, time, price and address with the task and references. Report conflicts between sources, including any with quoted copy, and remove any fact they do not support. A tagline is not a fact. If the task quotes exact copy, confirm that the wording matches and that no other text was added unless the task asked for it.',
+      'Compare every name, date, time, price and address with the task and references. Report conflicts between sources, including any with quoted copy, and remove any fact they do not support. A tagline is not a fact. If the task quotes exact copy, confirm that the wording matches and that no other text was added unless the task asked for it.' +
+      claims,
+  },
+]
+
+const digitalPlan = [
+  posterHierarchy,
+  overlap,
+  {
+    id: 'export',
+    advice:
+      'Open the exported file. Record its pixel size and the screen it is for. View it at the size people will see and name the line that is hardest to read.',
+  },
+  {
+    id: 'facts',
+    advice:
+      'Compare the wording, offer, dates, prices and names with the task and references. If the task quotes exact copy, confirm that it matches and that no other text was added unless the task asked for it.' +
+      claims,
   },
 ]
 
@@ -74,6 +112,7 @@ const socialPlan = [
 export function reviewPlan(task: string) {
   if (socialMedium(task)) return socialPlan
   if (printMedium(task)) return printPlan
+  if (digitalMedium(task)) return digitalPlan
   const contextual = designChecks(task).filter(
     (g) => !['hierarchy', 'content', 'composition'].includes(g.id),
   )
@@ -83,12 +122,16 @@ export function reviewPlan(task: string) {
   return [...baseline, ...contextual.map(({ id, advice }) => ({ id, advice }))]
 }
 
-export const reviewInstructions =
-  instructions +
-  ' ' +
+const reviewSteps =
   'Inspect the rendered result when possible. Preserve deliberate choices and the user’s requirements. ' +
-  'Report concrete observations against each ID with review_design. Mark unavailable checks honestly. ' +
+  'Report concrete observations against each ID with review_design. Mark a check unavailable if you could not do it, and not_applicable with a reason if the piece has nothing for it to test. ' +
   'Only fix issues within the requested scope. After a change inspect again with a new revision and the prior snapshot.'
+export const reviewInstructions = instructions + ' ' + reviewSteps
+export const instructionsFor = (task: string) =>
+  isStill(task) ? stillInstructions + ' ' + reviewSteps : reviewInstructions
+
+// Every design has something to look at and wording to check, so these can't be skipped.
+const required = ['desktop', 'hierarchy', 'facts']
 
 const checkId = z.string().trim().min(1).max(32)
 const revision = z.string().trim().min(1).max(120)
@@ -115,12 +158,14 @@ export const reviewInput = {
     .array(
       z.discriminatedUnion('status', [
         finding.extend({ status: z.literal('issue') }),
-        finding.omit({ fix: true }).extend({ status: z.enum(['pass', 'unavailable']) }),
+        finding
+          .omit({ fix: true })
+          .extend({ status: z.enum(['pass', 'unavailable', 'not_applicable']) }),
       ]),
     )
     .max(8)
     .describe(
-      'One row per check with the observed result or reason inspection was unavailable. Each issue requires a proposed fix.',
+      'One row per check with the observed result or reason inspection was unavailable. Use not_applicable only when the design has nothing for the check to test, and say why. Each issue requires a proposed fix.',
     ),
   preserve: choices
     .optional()
@@ -145,6 +190,10 @@ export function reviewDesign(
     )
       throw Error('Use each check ID from the task review plan at most once.')
   }
+  if (evidence.some((r) => r.status === 'not_applicable' && required.includes(r.id)))
+    throw Error(
+      'These checks always apply: ' + required.filter((id) => ids.includes(id)).join(', '),
+    )
   const open = new Map(previous?.open.map((issue) => [issue.id, issue]))
   const resolved: string[] = []
   const missing = ids.filter((id) => !evidence.some((r) => r.id === id))
@@ -167,6 +216,7 @@ export function reviewDesign(
     passed: evidence.filter((r) => r.status === 'pass').map((r) => r.id),
     missing,
     unavailable,
+    not_applicable: evidence.filter((r) => r.status === 'not_applicable'),
     resolved,
     snapshot: { task, revision, preserve, open: [...open.values()], ...(audit && { audit }) },
   }

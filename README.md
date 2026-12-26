@@ -220,7 +220,7 @@ For example, an MCP client can call `get_design_brief` with these arguments in t
 - Automatic selection ranks direction picks by focus and text overlap, but only picks saved in the named project once that project has references of its own. Picks from other projects are then used only when named in `reference_ids` or `reference_titles`. Project matches use notes, tags, titles and observations in descending priority, with stars breaking ties. The selector reserves an open place for a relevant project match and tries to cover different requested aspects. Simple negative phrases such as “avoid bright colors” are removed from positive scoring. Use exact exclusions to keep an image out of all results.
 - `matches` holds the focused references. `project_candidates` holds additional previews, including when there is no direct match. `project_count` counts all saves in the project. `candidate_count` counts remaining eligible previews across pages. Pass `next_offset` as `offset` until it is null. Keep the same selection arguments, omit the previous page’s `expected_selection` and optionally set `limit` from 1 to 6.
 - `image_index` starts at one and counts only attached images. Missing files and deliberately omitted images have a null index and distinct `image_status` values. `include_images: false` skips image reads. To inspect a preview at up to 2400 px, pass its ID alone in `reference_ids` with `image_detail: "full"` and `reference_mode: "only"`.
-- The original task is authoritative. `medium`, `required_facts` and `exclusions` are hints extracted from recognizable phrases, prices, dates and dimensions. `include_analysis: false` hides observations and palettes while preserving the same ranking.
+- The original task is authoritative. `medium`, `required_facts` and `exclusions` are hints extracted from recognizable phrases, quoted copy, prices, percentages, dates and dimensions. For print tasks, each reference has a `print_size` that says how large it can print. `include_analysis: false` hides observations and palettes while preserving the same ranking.
 - To credit references from different pages, request one final brief using their ordered IDs and `only` before reporting usage.
 
 ### Explain what influenced the result
@@ -233,7 +233,7 @@ Slopless rebuilds the brief to check the selection. If it changes, request a fre
 
 Ask the agent to inspect the actual design at wide and narrow widths, try the keyboard flow and exercise a difficult state. The plan adds checks for the task, including reduced motion for animated UI. Use the brief and the designer’s intent to decide whether a pattern is a problem. A review alone gives no permission to edit.
 
-Posters, flyers, shop signs and other print pieces get their own plan: hierarchy, viewing distance, production and facts. Slopless chooses it from the first medium named in the task, so “poster for our app” is print and “landing page for a poster shop” is not.
+Posters, flyers, shop signs and other print pieces get their own plan: hierarchy, viewing distance, overlap, production and facts. Slopless chooses it from the first medium named in the task, so “poster for our app” is print and “landing page for a poster shop” is not. “Digital poster for print” is print too. A “digital poster” with no mention of print is treated as a finished image for a screen, with its own plan: hierarchy, overlap, export and facts.
 
 Instagram posts, stories, ads and other still social images also get their own plan: hierarchy, feed, placement and facts. An interface that shows or makes posts, such as “Instagram post scheduler”, keeps the screen checks. So do videos and reels.
 
@@ -260,7 +260,7 @@ For example, a partial call to `review_design` might include the following obser
 }
 ```
 
-After an authorized change, pass the returned `snapshot` as `previous` with the same task, a new revision and fresh evidence. Only an explicit `pass` with an observation clears an agent finding. Missing or unavailable checks prevent a `checked` result. Leave private content out of observations.
+After an authorized change, pass the returned `snapshot` as `previous` with the same task, a new revision and fresh evidence. Only an explicit `pass` with an observation clears an agent finding. Missing or unavailable checks prevent a `checked` result. Use `not_applicable` with a reason when the design has nothing for a check to test. It doesn’t hold back the result or clear an earlier finding, and the main visual check and facts can’t be skipped this way. Leave private content out of observations.
 
 ### Advanced guardrails
 

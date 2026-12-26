@@ -218,6 +218,13 @@ test('MCP preserves handoff, attachment numbering, full detail and attribution a
     return (await sharp(Buffer.from(image.data, 'base64')).metadata()).width
   }
   assert.equal(await width(result.content[1]), 360)
+  assert.equal(entries[0].print_size, undefined)
+  const poster = await call({ project, task: 'Digital 18x24 poster for print', limit: 1 })
+  const print = poster.structuredContent!
+  const [row] = print.project_candidates as Record<string, unknown>[]
+  assert.match(String(row.print_size), /1450 × 900 px.*about 50 ppi/)
+  assert.ok(!('motion' in (print.guardrails as object)))
+  assert.doesNotMatch(String(print.brief_text), /reduced-motion|keyboard|review:page/)
   const exact = copied(
     makeBrief(refs, project, task, settings, 'Master', false, { reference_titles: ['csms-050'] }),
   )
