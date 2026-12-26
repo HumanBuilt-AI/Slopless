@@ -3,7 +3,7 @@ import { z } from 'zod'
 import sharp from 'sharp'
 import { currentSettings, resolveDirection } from '../lib/directions'
 import { digest, invite, demoImage, linkMinutes, type Store } from '../lib/store'
-import { projectName, noteText, sourceUrl, same, type Reference } from '../lib/model'
+import { isLogo, projectName, noteText, sourceUrl, same, type Reference } from '../lib/model'
 import { isStill, makeBrief, printSize } from '../lib/brief'
 import { previewLimit, selectionLimit } from '../lib/selection'
 import {
@@ -146,7 +146,7 @@ async function loadBrief(
   const overview = name
     ? ''
     : 'Projects: ' + JSON.stringify(projects) + '\nDirections: ' + available + '\n\n'
-  return { brief, briefId, offered, overview, rows }
+  return { brief, briefId, name, offered, overview, rows }
 }
 
 async function readImage(store: Store, r: Reference, size: number) {
@@ -199,7 +199,7 @@ async function deliver(
   include: boolean,
   full: boolean,
 ) {
-  const { brief, rows } = loaded
+  const { brief, name, rows } = loaded
   if (full && !(brief.reference_ids.length === 1 && brief.reference_mode === 'only'))
     throw Error('For full detail, select a single reference ID or title in only mode.')
   // Limit concurrent downloads and decoded originals on larger, hand-picked briefs.
@@ -227,6 +227,7 @@ async function deliver(
       reason: row.reason,
       focus: row.focus,
       note: row.note,
+      ...(isLogo(row, name) ? { logo: true } : {}),
       ...(row.purpose ? { purpose: row.purpose } : {}),
       source: row.source,
       ...(row.description ? { observation: row.description } : {}),
@@ -353,7 +354,7 @@ export function createSloplessServer(store: Store, origin: string) {
     {
       ...toolMetadata('Get design brief', { readOnlyHint: true, openWorldHint: false }),
       description:
-        'Builds a task-specific design brief with up to three automatic matches, optional images and paginated project previews. Selections and exclusions accept IDs or unique titles. Without a project, only direction picks are eligible. A new preview page uses next_offset as offset without the previous expected_selection.',
+        'Builds a task-specific design brief with up to three automatic matches, any logo the designer marked for the project, optional images and paginated project previews. Selections and exclusions accept IDs or unique titles. Without a project, only direction picks are eligible. A new preview page uses next_offset as offset without the previous expected_selection.',
       inputSchema: {
         ...briefInput,
         include_images: z.boolean().optional(),

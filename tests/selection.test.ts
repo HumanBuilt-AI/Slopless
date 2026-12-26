@@ -141,6 +141,53 @@ test('paging keeps chosen items, covers different aspects and offers each remain
   assert.throws(() => page(10), /offset/)
 })
 
+test('a marked logo joins its own project’s automatic briefs without taking a match’s place', () => {
+  const refs = samples(8)
+  const poster = 'A typography poster'
+  const plain = makeBrief(refs, project, poster)
+  refs[7] = { ...refs[7], note: '', logo: true }
+  const brief = makeBrief(refs, project, poster)
+  assert.equal(plain.matches.length, 3)
+  assert.deepEqual(ids(brief.matches), [...ids(plain.matches), 'ref-7'])
+  assert.equal(brief.matches[3].reason, 'Brand logo · ' + project)
+  assert.ok(!ids(brief.project_candidates).includes('ref-7'))
+  assert.equal(brief.text.match(/Brand logo — /g)?.length, 1)
+  assert.match(brief.text, /approved logo[^\n]*Do not use any other version you find/)
+  // The mark beats a title that only looks like a logo.
+  refs[1].title = 'Old logo'
+  assert.doesNotMatch(makeBrief(refs, project, poster).text, /Possible logo/)
+  // A logo still needs previews beside it when nothing else matches.
+  assert.match(makeBrief(refs, project, 'Zebra').text, /No direct matches besides the logo/)
+
+  const chosen = (selection: Parameters<typeof makeBrief>[6]) =>
+    ids(makeBrief(refs, project, poster, undefined, undefined, true, selection).matches)
+  assert.deepEqual(chosen({ reference_ids: ['ref-2'] }), ['ref-2'])
+  assert.ok(!chosen({ exclude_reference_ids: ['ref-7'] }).includes('ref-7'))
+  const preferred = chosen({ reference_ids: ['ref-7'], reference_mode: 'prefer' })
+  assert.equal(preferred.filter((id) => id === 'ref-7').length, 1)
+
+  // Another project can borrow the image through a direction, but it is not that brand's logo.
+  const settings = initialSettings()
+  settings.directions[0].picks = [{ id: 'ref-7', focus: [] }]
+  const other = makeBrief(refs, 'Other', poster, settings)
+  assert.deepEqual(ids(other.matches), ['ref-7'])
+  assert.doesNotMatch(other.text, /(?:Brand|Possible) logo — /)
+  // Pinning the logo in its own project does not list it twice or cost a match.
+  assert.deepEqual(ids(makeBrief(refs, project, poster, settings).matches), ids(brief.matches))
+})
+
+test('a brief holds the newest three logos and stays within the selection limit', () => {
+  const refs = samples(16).map((r, i) =>
+    i < 4 ? { ...r, note: '', logo: true, created: '2026-01-0' + (i + 1) } : r,
+  )
+  assert.deepEqual(ids(makeBrief(refs, project, 'Zebra').matches), ['ref-3', 'ref-2', 'ref-1'])
+  const full = makeBrief(refs, project, 'Zebra', undefined, undefined, true, {
+    reference_ids: ids(refs.slice(4)),
+    reference_mode: 'prefer',
+  })
+  assert.equal(full.matches.length, 12)
+})
+
 test('MCP preserves handoff, attachment numbering, full detail and attribution across previews', async (t) => {
   const refs = samples()
   const settings = initialSettings()
@@ -208,6 +255,7 @@ test('MCP preserves handoff, attachment numbering, full detail and attribution a
   assert.equal(entries[1].image_status, 'missing')
   assert.deepEqual(entries[0].purpose, refs[0].purpose)
   assert.equal(entries[0].note, refs[0].note)
+  assert.equal('logo' in entries[0], false)
   assert.equal(entries[0].observation, refs[0].description)
   assert.match(
     (result.content[0] as { text: string }).text,
@@ -245,6 +293,13 @@ test('MCP preserves handoff, attachment numbering, full detail and attribution a
   const invalid = await call({ project, task, reference_ids: ['ghost'] })
   assert.equal(invalid.isError, true)
   assert.equal(invalid.content.length, 1)
+  refs[3].logo = true
+  const marked = await call({ project, task, include_images: false })
+  assert.deepEqual(
+    (marked.structuredContent!.matches as Record<string, unknown>[]).map((r) => [r.id, r.logo]),
+    [['ref-3', true]],
+  )
+  delete refs[3].logo
   // A comparison is scoped to the current brief, including the image's purpose.
   const compareRender = async (referenceId: string, id: string, briefId?: unknown) => {
     const selection = { project, reference_ids: [referenceId] }

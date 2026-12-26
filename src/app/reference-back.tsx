@@ -22,6 +22,12 @@ export function ReferenceBack({ item, open }: { item: Reference; open: () => voi
         {lines.length ? lines.map((line, i) => <p key={i}>{line}</p>) : <p>No notes yet.</p>}
       </div>
       <dl>
+        {item.logo && (
+          <>
+            <dt>Logo</dt>
+            <dd>Added to {item.project} briefs</dd>
+          </>
+        )}
         {item.tags.length > 0 && (
           <>
             <dt>Tags</dt>
