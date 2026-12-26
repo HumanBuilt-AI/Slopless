@@ -2,7 +2,7 @@ import { formatLines, pieceFormat } from './format'
 import { gutPreferences, gutSummary } from './gut-check'
 import { preferences } from './preferences'
 import { initialSettings, resolveDirection, type Settings } from './directions'
-import { purposeLines, type Reference } from './model'
+import { measuredOnly, purposeLines, type Reference } from './model'
 import { automaticScope, referenceScope, selectReferences, type Selection } from './selection'
 
 // The first medium named decides. "Poster for our app" is print, "landing page for a poster shop" is not.
@@ -376,6 +376,10 @@ export function makeBrief(
     const print = printSize(r, task)
     return print && 'Print size — ' + print
   }
+  const observationLine = (r: Reference) =>
+    measuredOnly(r)
+      ? 'Observation — None yet. Only its colors were measured, so study the image itself.'
+      : r.description && 'Observation — ' + r.description.replace(/\s*\n\s*/g, ' ')
   const renderText = (captions: string[] = []) =>
     [
       'Design brief · ' + (project || 'General'),
@@ -431,7 +435,7 @@ export function makeBrief(
           r.reason,
           ...purposeLines(r.purpose),
           r.note && 'Designer note — ' + r.note,
-          r.description && 'Observation — ' + r.description,
+          observationLine(r),
           r.colors.length && 'Palette — ' + r.colors.join(' '),
           logoLine(r),
           size(r),
@@ -455,6 +459,7 @@ export function makeBrief(
                 captions[matches.length + i] ?? matches.length + i + 1 + '. ' + r.title,
                 ...purposeLines(r.purpose),
                 r.note && 'Designer note — ' + r.note,
+                observationLine(r),
                 logoLine(r),
                 size(r),
                 r.source,

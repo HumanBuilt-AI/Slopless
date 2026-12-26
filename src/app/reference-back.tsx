@@ -1,5 +1,5 @@
 import { Maximize2, Play } from 'lucide-react'
-import { purposeLines, type Reference } from '@/lib/model'
+import { measuredOnly, purposeLines, type Reference } from '@/lib/model'
 
 const kinds = { gif: 'GIF', mp4: 'Video' }
 const site = (source: string) => new URL(source).hostname.replace(/^www\./, '')
@@ -7,7 +7,10 @@ const site = (source: string) => new URL(source).hostname.replace(/^www\./, '')
 // What Slopless already knows about a reference, shown on the back of its card.
 export function ReferenceBack({ item, open }: { item: Reference; open: () => void }) {
   const purpose = purposeLines(item.purpose)
-  const words = item.note || purpose.length ? [item.note, ...purpose] : [item.description]
+  const words =
+    item.note || purpose.length
+      ? [item.note, ...purpose]
+      : [measuredOnly(item) ? '' : item.description]
   const lines = words.filter(Boolean)
   return (
     <div className="reference-back">
@@ -19,7 +22,19 @@ export function ReferenceBack({ item, open }: { item: Reference; open: () => voi
         </div>
       )}
       <div className="words">
-        {lines.length ? lines.map((line, i) => <p key={i}>{line}</p>) : <p>No notes yet.</p>}
+        {lines.length ? (
+          lines.map((line, i) => (
+            <p key={i} className="whitespace-pre-line">
+              {line}
+            </p>
+          ))
+        ) : (
+          <p>
+            {measuredOnly(item)
+              ? 'Only colors measured so far. Open it to add a description.'
+              : 'No notes yet.'}
+          </p>
+        )}
       </div>
       <dl>
         {item.tags.length > 0 && (
