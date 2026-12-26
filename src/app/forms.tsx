@@ -13,6 +13,7 @@ import {
   fileTitle,
   uploadName,
   aspects,
+  isLogo,
   purposeLines,
   unfiledProject,
 } from '@/lib/model'
@@ -20,7 +21,13 @@ import { resolveDirection } from '@/lib/directions'
 import { gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
 import { titleFor, type BriefSummary, type SavedBrief } from '@/lib/briefs'
-import { automaticScope, referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
+import {
+  automaticScope,
+  logoLimit,
+  referenceScope,
+  selectionLimit,
+  previewLimit,
+} from '@/lib/selection'
 import { api, mcpLibrary, message, referenceImage, saveReference, type State } from './client'
 import { clipKind } from './clip'
 import { createInfiniteMenu, type InfiniteMenu } from './infinite-menu'
@@ -96,6 +103,8 @@ export function Editor({
 }) {
   const [creating, setCreating] = useState(false)
   const [focus, setFocus] = useState(item?.purpose?.focus ?? [])
+  const [logo, markLogo] = useState(!!item?.logo)
+  const [concept, setConcept] = useState(!!item?.purpose?.inspirationOnly)
   const [project, choose] = useState(item?.project || draft.project)
   const [{ files: chosen, warning }, setSelection] = useState(() => selection(draft.files ?? []))
   // Checked again whenever the project changes.
@@ -107,6 +116,7 @@ export function Editor({
   const notice = [repeatNotice(repeats, project), warning].filter(Boolean).join(' ')
   const file = files[0]
   const batch = files.length > 1
+  const otherLogos = library.references.filter((r) => r.id !== item?.id && isLogo(r, project))
   const kind = file && clipKind(file)
   const [preview, url] = useState<{ file: File; src: string }>()
   // Follow the file until the designer types a title.
@@ -164,7 +174,8 @@ export function Editor({
           focus,
           borrow: String(data.get('borrow') ?? '').trim(),
           avoid: String(data.get('avoid') ?? '').trim(),
-          inspirationOnly: data.has('inspirationOnly'),
+          // A logo is placed exactly as it is, never used as a loose idea.
+          inspirationOnly: concept && (batch || !logo),
         }
         const tags = cleanTags(String(data.get('tags')))
         run(async () => {
@@ -181,6 +192,7 @@ export function Editor({
                 source: data.get('source'),
                 note: data.get('note'),
                 purpose,
+                logo,
                 description: data.get('description'),
               },
             })
@@ -190,6 +202,7 @@ export function Editor({
             if (purposeLines(purpose).length) data.set('purpose', JSON.stringify(purpose))
             data.set('project', project)
             data.set('tags', JSON.stringify(tags))
+            data.set('logo', String(logo && !batch))
             if (draft.token) data.set('upload', draft.token)
             // Keep each request within the per-image limit, even for Select All.
             const saved: Reference[] = []
@@ -326,6 +339,25 @@ export function Editor({
             onCreate={() => setCreating(true)}
             locked={!!draft.token}
           />
+          {!batch && (
+            <div className="logo-mark">
+              <label className="opt">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={logo}
+                  aria-describedby="logo-help"
+                  onClick={() => markLogo(!logo)}
+                />
+                This is our logo
+              </label>
+              <p className="helper" id="logo-help">
+                {logo && otherLogos.length
+                  ? `${otherLogos.length === 1 ? otherLogos[0].title + ' is' : otherLogos.length + ' others are'} also marked in ${project}. A brief includes up to ${logoLimit}, newest first.`
+                  : `Slopless adds it to ${project} briefs and tells your agent to use this exact file. If you pick the images yourself, pick it too.`}
+              </p>
+            </div>
+          )}
           <label>
             Designer note
             <textarea
@@ -379,8 +411,9 @@ export function Editor({
               <label className="opt">
                 <input
                   type="checkbox"
-                  name="inspirationOnly"
-                  defaultChecked={item?.purpose?.inspirationOnly}
+                  disabled={logo && !batch}
+                  checked={concept && (batch || !logo)}
+                  onChange={(e) => setConcept(e.target.checked)}
                 />
                 Inspiration only
               </label>
@@ -983,7 +1016,7 @@ function ReferencePicker({
         </span>
         <span>
           <strong>{item.title}</strong>
-          <small>{auto && listed ? 'Left out' : item.project}</small>
+          <small>{auto && listed ? 'Left out' : (item.logo ? 'Logo · ' : '') + item.project}</small>
         </span>
         <span className="pick-number">
           {auto ? used && <Check size={14} strokeWidth={3} /> : listed && position + 1}
@@ -1108,7 +1141,7 @@ function PreviewPages({
 
 // Shows exactly what “Copy for any AI chat” copies, with the task and section titles picked out.
 const briefSection =
-  /^(Best format — .*|Direction — .*|References|Project previews · .*|Using the images|Design checks|No direct matches\..*|No matching references\..*)$/
+  /^(Best format — .*|Direction — .*|References|Project previews · .*|Using the images|Design checks|No direct matches.*|No matching references\..*)$/
 export function BriefText({ text, task }: { text: string; task: string }) {
   const [open, expand] = useState(false)
   const start = text.indexOf('\n') + 1

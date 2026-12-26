@@ -91,6 +91,16 @@ Choose **Build brief** and describe the task. With **Slopless picks**, you get u
 Every brief you generate for a project is saved there, under **Briefs** beside **References**. Open one to copy, rename or delete it. It stays exactly as it was generated. **Use as a starting point** fills in the form again so you can change it and make a new one. A brief without a project isn't saved.`,
   },
   {
+    id: 'logo',
+    title: 'Your logo',
+    also: 'logo brand mark wordmark switch this is our logo possible guess use my logo',
+    text: `Open a reference and turn on **This is our logo**, then save. You can also turn it on while adding one. Slopless then adds that image to briefs for its project, beside the three matches, and tells your agent to place that exact file. A small **Logo** label shows on its card.
+
+You can mark more than one, such as a light and a dark version. A brief includes up to three, newest first. With **I’ll pick**, the logo goes in only if you pick it. If nothing is marked, Slopless guesses from titles and tags and calls it a possible logo.
+
+Slopless keeps a JPEG copy, so a clear background becomes white. Keep the original file for your agent when that matters.`,
+  },
+  {
     id: 'gut',
     title: 'Gut Check',
     also: 'gut check quiz rate swipe vote preferences taste test pairs reactions',
