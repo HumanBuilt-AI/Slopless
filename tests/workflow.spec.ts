@@ -351,10 +351,16 @@ test('Save, reload, search, star, edit, preview brief, delete', async ({ page })
   await button('Delete').click()
   await expect(button('Open Wildflowers')).toHaveCount(0)
 
-  // The local library is shared across tests. Remove only this now-empty project.
+  // The local library is shared across tests. Remove only this project, which now
+  // holds nothing but the brief made above.
+  const headers = { 'X-Slopless': '1' }
+  const { briefs } = await (await page.request.get('/api/library', { headers })).json()
+  const confirmedBriefs = briefs
+    .filter((b: { project: string }) => b.project === 'Garden')
+    .map((b: { id: string }) => b.id)
   const cleanup = await page.request.post('/api/library', {
-    headers: { 'X-Slopless': '1' },
-    data: { action: 'delete-project', project: 'Garden', mode: 'empty' },
+    headers,
+    data: { action: 'delete-project', project: 'Garden', mode: 'empty', confirmedBriefs },
   })
   await expect(cleanup).toBeOK()
 })
@@ -507,6 +513,11 @@ test('phone navigation, layout and sample details', async ({ page }) => {
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 test('workspace removes only starter content and works with an empty library', async ({ page }) => {
+  // Starter projects that hold a saved brief stay, so remove the briefs earlier tests made.
+  const headers = { 'X-Slopless': '1' }
+  const { briefs } = await (await page.request.get('/api/library', { headers })).json()
+  for (const { id } of briefs)
+    await page.request.post('/api/library', { headers, data: { action: 'delete-brief', id } })
   await page.goto('/')
   await page.getByText('Skip to library').click()
   await page.getByRole('button', { name: 'New project' }).click()

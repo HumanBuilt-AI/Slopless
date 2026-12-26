@@ -17,8 +17,10 @@ grant select,insert,delete on storage.objects to authenticated;
 \ir ../supabase/migrations/20261216161841_slopless_directions.sql
 \ir ../supabase/migrations/20261217140500_project_changes.sql
 \ir ../supabase/migrations/20261218221151_account_settings.sql
+\ir ../supabase/migrations/20261221000000_guest_invites.sql
 \ir ../supabase/migrations/20261224120000_reference_clips.sql
 \ir ../supabase/migrations/20261225120000_agent_use.sql
+\ir ../supabase/migrations/20261226120000_saved_briefs.sql
 insert into auth.users values ('10000000-0000-0000-0000-000000000001'),('20000000-0000-0000-0000-000000000002');
 set role authenticated;
 set test.uid='10000000-0000-0000-0000-000000000001';
@@ -105,6 +107,47 @@ set test.uid='20000000-0000-0000-0000-000000000002';
 do $$begin
  assert not exists(select 1 from public.slo_pending_images);
 end$$;
+
+-- Saved briefs belong to one account, follow their project and stay out of reach of agents.
+set test.uid='10000000-0000-0000-0000-000000000001';
+insert into public.slo_projects(name) values('Pizza'),('Bakery');
+insert into public.slo_briefs(id,project,title,body)
+ values('30000000-0000-0000-0000-000000000003','Pizza','Menu','{"text":"First"}');
+insert into public.slo_briefs(owner,id,project,title,body)
+ values(auth.uid(),'30000000-0000-0000-0000-000000000003','Pizza','Menu','{"text":"Second"}')
+ on conflict(owner,id) do update set owner=excluded.owner,id=excluded.id,project=excluded.project,
+   title=excluded.title,body=excluded.body;
+set test.claims='{"client_id":"tool"}';
+do $$begin
+ assert not exists(select 1 from public.slo_briefs);
+ update public.slo_briefs set title='Changed';
+ assert not found;
+ begin
+   insert into public.slo_briefs(id,project,title,body) values(gen_random_uuid(),'Pizza','Agent','{}');
+   raise exception 'OAuth brief accepted';
+ exception when insufficient_privilege then null;
+ end;
+end$$;
+set test.claims='{"is_anonymous":true}';
+do $$begin
+ assert not exists(select 1 from public.slo_briefs);
+end$$;
+set test.claims='{}';
+set test.uid='20000000-0000-0000-0000-000000000002';
+do $$begin
+ assert not exists(select 1 from public.slo_briefs);
+end$$;
+set test.uid='10000000-0000-0000-0000-000000000001';
+do $$begin
+ assert (select body->>'text' from public.slo_briefs)='Second';
+ perform public.slo_change_project('Pizza','Pizzeria',null);
+ assert (select project from public.slo_briefs)='Pizzeria';
+ perform public.slo_change_project('Pizzeria',null,'Bakery');
+ assert (select project from public.slo_briefs)='Bakery';
+ perform public.slo_change_project('Bakery',null,null);
+ assert not exists(select 1 from public.slo_briefs);
+end$$;
+set test.uid='20000000-0000-0000-0000-000000000002';
 
 insert into public.slo_profiles(display_name) values ('Designer');
 insert into public.slo_profiles(display_name) values ('Updated')

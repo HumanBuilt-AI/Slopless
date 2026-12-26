@@ -37,6 +37,8 @@ import { SidebarMenu } from './sidebar-menu'
 import { SidebarProjects, useProjectsOpen } from './sidebar-projects'
 import { SidebarResize, useSidebarWidth } from './sidebar-resize'
 import { GooeyNav } from './GooeyNav'
+import { SavedBriefs, SavedBriefView } from './saved-briefs'
+import type { BriefSummary, SavedBrief } from '@/lib/briefs'
 import { GutCheck } from './gut-check'
 import { GetStarted, SetupReminder, SidebarReplay, useSetupReplay } from './get-started'
 import { setupProgress } from '@/lib/setup'
@@ -54,7 +56,16 @@ import { Connection, Consent } from './connection'
 import { Helper } from './helper'
 
 type Panel =
-  'gut' | 'manage' | 'upload' | 'edit' | 'project' | 'brief' | 'connect' | 'settings' | 'menu'
+  | 'gut'
+  | 'manage'
+  | 'upload'
+  | 'edit'
+  | 'project'
+  | 'brief'
+  | 'saved-brief'
+  | 'connect'
+  | 'settings'
+  | 'menu'
 const titles = {
   gut: 'Gut Check',
   upload: 'Add reference',
@@ -62,6 +73,7 @@ const titles = {
   project: 'New project',
   manage: 'Edit project',
   brief: 'Build a brief',
+  'saved-brief': 'Saved brief',
   connect: 'Connect MCP',
   settings: cloud ? 'Settings' : 'Workspace',
   menu: 'Navigation',
@@ -73,6 +85,7 @@ const icons: Partial<Record<Panel, AppIconName>> = {
   project: 'folder',
   manage: 'folder',
   brief: 'brief',
+  'saved-brief': 'brief',
   connect: 'plug',
   settings: 'gear',
 }
@@ -108,6 +121,9 @@ function Workspace({ user }: { user: string }) {
   const setup = useSetup(lib?.setupScope ?? user)
   const [briefReference, setBriefReference] = useState<Reference>()
   const [briefChoices, setBriefChoices] = useState<BriefChoices>()
+  const [tab, switchTab] = useState<'references' | 'briefs'>('references')
+  const [openBrief, setOpenBrief] = useState<BriefSummary>()
+  const [startingPoint, startFrom] = useState<SavedBrief>()
   const [view, show] = useState<View>('all'),
     [project, choose] = useState(''),
     [query, search] = useState(''),
@@ -230,14 +246,17 @@ function Workspace({ user }: { user: string }) {
   function close() {
     prefer('')
     setBriefReference(undefined)
+    setOpenBrief(undefined)
+    startFrom(undefined)
     askClear(false)
     if (draft.token) history.replaceState(null, '', location.pathname)
     open(undefined)
     select(undefined)
     prepare({ project: '', note: '', source: '' })
   }
-  function go(v: View, p = '') {
+  function go(v: View, p = '', tab: 'references' | 'briefs' = 'references') {
     show(v)
+    switchTab(tab)
     choose(p)
     search('')
     close()
@@ -377,6 +396,7 @@ function Workspace({ user }: { user: string }) {
               : view === 'rules'
                 ? 'Design rules'
                 : 'All references'
+  const projectBriefs = view === 'project' ? lib.briefs?.filter((b) => b.project === project) : null
   const folders = view === 'all' && projects.length > 1 && !query.trim()
   const refs = references.filter((r) =>
     view === 'starred' ? r.starred : view === 'project' ? r.project === project : true,
@@ -431,6 +451,9 @@ function Workspace({ user }: { user: string }) {
             ? `${refs.length} references saved`
             : 'Reference saved',
     )
+  }
+  function updateBriefs(change: (briefs: BriefSummary[]) => BriefSummary[]) {
+    save((prev) => prev && { ...prev, briefs: change(prev.briefs ?? []) })
   }
   async function star(r: Reference) {
     try {
@@ -724,6 +747,16 @@ function Workspace({ user }: { user: string }) {
             }}
           />
         )}
+        {projectBriefs && (
+          <GooeyNav className="project-tabs" label="Project contents" active={tab}>
+            <button aria-pressed={tab === 'references'} onClick={() => switchTab('references')}>
+              References<span>{refs.length}</span>
+            </button>
+            <button aria-pressed={tab === 'briefs'} onClick={() => switchTab('briefs')}>
+              Briefs<span>{projectBriefs.length}</span>
+            </button>
+          </GooeyNav>
+        )}
         {view === 'guide' ? (
           <GetStarted
             replay={replay}
@@ -752,6 +785,16 @@ function Workspace({ user }: { user: string }) {
           <Discover
             references={lib.references}
             add={(file, source, title) => add(file ? [file] : undefined, source, title)}
+          />
+        ) : projectBriefs && tab === 'briefs' ? (
+          <SavedBriefs
+            briefs={projectBriefs}
+            library={lib}
+            open={(brief) => {
+              setOpenBrief(brief)
+              open('saved-brief')
+            }}
+            build={() => open('brief')}
           />
         ) : view === 'rules' ? (
           <div className="rules">
@@ -1071,8 +1114,36 @@ function Workspace({ user }: { user: string }) {
               initial={override}
               reference={briefReference}
               saved={briefChoices}
+              from={startingPoint}
               onChoices={setBriefChoices}
               onBrief={setup.onBrief}
+              onSaved={(brief) =>
+                updateBriefs((all) =>
+                  all.some((b) => b.id === brief.id)
+                    ? all.map((b) => (b.id === brief.id ? brief : b))
+                    : [brief, ...all],
+                )
+              }
+              openProject={(name) => go('project', name, 'briefs')}
+            />
+          )}
+          {panel === 'saved-brief' && openBrief && (
+            <SavedBriefView
+              summary={openBrief}
+              library={lib}
+              renamed={(title) => {
+                setOpenBrief({ ...openBrief, title })
+                updateBriefs((all) => all.map((b) => (b.id === openBrief.id ? { ...b, title } : b)))
+              }}
+              removed={() => {
+                updateBriefs((all) => all.filter((b) => b.id !== openBrief.id))
+                close()
+                say('Brief deleted')
+              }}
+              reuse={(brief) => {
+                startFrom(brief)
+                open('brief')
+              }}
             />
           )}
           {panel === 'connect' && !guest && (

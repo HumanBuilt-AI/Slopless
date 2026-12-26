@@ -1,3 +1,4 @@
+import { summarize, type SavedBrief } from './briefs'
 import { conflict, settingsSchema } from './directions'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
@@ -17,6 +18,7 @@ function database(folder: string) {
  CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY, value TEXT);
  CREATE TABLE IF NOT EXISTS projects(name TEXT COLLATE NOCASE PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS refs(id TEXT PRIMARY KEY,meta TEXT, image BLOB);
+ CREATE TABLE IF NOT EXISTS briefs(id TEXT PRIMARY KEY,json TEXT);
  CREATE TABLE IF NOT EXISTS tickets(hash TEXT PRIMARY KEY,json TEXT, expires INTEGER);
  BEGIN IMMEDIATE;`)
   try {
@@ -124,12 +126,18 @@ export function localStore(
           )
             throw new Problem(409, 'Choose where to move the references first.')
           db.prepare("DELETE FROM tickets WHERE json_extract(json,'$.project')=?").run(project)
+          if (!moveTo)
+            db.prepare("DELETE FROM briefs WHERE json_extract(json,'$.project')=?").run(project)
           db.prepare('DELETE FROM projects WHERE name=?').run(project)
         }
-        if (rename || moveTo)
+        if (rename || moveTo) {
           db.prepare(
             "UPDATE refs SET meta=json_set(meta,'$.project',?) WHERE json_extract(meta,'$.project')=?",
           ).run(rename || moveTo, project)
+          db.prepare(
+            "UPDATE briefs SET json=json_set(json,'$.project',?) WHERE json_extract(json,'$.project')=?",
+          ).run(rename || moveTo, project)
+        }
         const row = db.prepare("SELECT value FROM settings WHERE name='directions'").get()
         if (row) {
           const settings = settingsSchema.parse(JSON.parse(String(row.value)))
@@ -176,6 +184,42 @@ export function localStore(
       if (!(bytes instanceof Uint8Array)) throw new Problem(404, 'Image unavailable.')
       return Buffer.from(bytes)
     },
+    async briefs() {
+      return db
+        .prepare("SELECT json FROM briefs ORDER BY json_extract(json,'$.created') DESC")
+        .all()
+        .map((row) => summarize(JSON.parse(String(row.json))))
+    },
+    async brief(id) {
+      const row = db.prepare('SELECT json FROM briefs WHERE id=?').get(id)
+      if (!row) throw new Problem(404, 'This brief no longer exists.')
+      return JSON.parse(String(row.json)) as SavedBrief
+    },
+    async saveBrief(brief) {
+      const row = db
+        .prepare(
+          `INSERT INTO briefs SELECT ?,? WHERE EXISTS (SELECT 1 FROM projects WHERE name=? COLLATE BINARY)
+ ON CONFLICT(id) DO UPDATE SET json=json_set(excluded.json,'$.created',json_extract(briefs.json,'$.created'))
+ RETURNING json`,
+        )
+        .get(
+          brief.id,
+          JSON.stringify({ ...brief, created: new Date().toISOString() }),
+          brief.project,
+        )
+      if (!row) throw conflict()
+      return JSON.parse(String(row.json)) as SavedBrief
+    },
+    async renameBrief(id, title) {
+      if (
+        !db.prepare("UPDATE briefs SET json=json_set(json,'$.title',?) WHERE id=?").run(title, id)
+          .changes
+      )
+        throw new Problem(404, 'This brief no longer exists.')
+    },
+    async removeBrief(id) {
+      db.prepare('DELETE FROM briefs WHERE id=?').run(id)
+    },
     async clip(r) {
       const bytes = db.prepare('SELECT clip FROM refs WHERE id=?').get(r.id)?.clip
       if (!(bytes instanceof Uint8Array)) throw new Problem(404, 'Video unavailable.')
@@ -200,7 +244,7 @@ export function localStore(
       try {
         db.exec("DELETE FROM refs WHERE id LIKE 'example-%'")
         const prune = db.prepare(
-          "DELETE FROM projects WHERE name=? AND NOT EXISTS (SELECT 1 FROM refs WHERE json_extract(meta,'$.project')=projects.name) AND NOT EXISTS (SELECT 1 FROM tickets WHERE json_extract(json,'$.project')=projects.name AND expires>?)",
+          "DELETE FROM projects WHERE name=? AND NOT EXISTS (SELECT 1 FROM refs WHERE json_extract(meta,'$.project')=projects.name) AND NOT EXISTS (SELECT 1 FROM briefs WHERE json_extract(json,'$.project')=projects.name) AND NOT EXISTS (SELECT 1 FROM tickets WHERE json_extract(json,'$.project')=projects.name AND expires>?)",
         )
         for (const name of examples().projects) prune.run(name, Date.now())
         db.exec('COMMIT')

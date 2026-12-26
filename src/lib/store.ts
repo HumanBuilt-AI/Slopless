@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { type Invite, type Library, type Reference, Problem } from './model'
+import type { BriefInput, BriefSummary, SavedBrief } from './briefs'
 import type { Settings } from './directions'
 export type Ticket = Invite & { expires: number }
 export interface Store {
@@ -22,6 +23,13 @@ export interface Store {
   update(ref: Reference): Promise<void>
   remove(ref: Reference): Promise<void>
   image(ref: Reference): Promise<Buffer>
+  // Null until the hosted database has the slo_briefs migration.
+  briefs(): Promise<BriefSummary[] | null>
+  brief(id: string): Promise<SavedBrief>
+  // Saving the same ID again replaces the text and keeps the original date.
+  saveBrief(brief: BriefInput): Promise<SavedBrief>
+  renameBrief(id: string, title: string): Promise<void>
+  removeBrief(id: string): Promise<void>
   // Local libraries only. Hosted clips go straight between the browser and private storage.
   clip?(ref: Reference): Promise<Buffer>
   // Hosted libraries only. Temporary addresses for the stored images, by reference ID.
