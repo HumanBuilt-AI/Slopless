@@ -59,10 +59,11 @@ export default function Privacy() {
         sign-in provider, it handles that sign-in.
       </p>
       <p>
-        <strong>OpenAI.</strong> Where optional visual analysis is available, choosing it sends the
-        image and analysis instructions to OpenAI. Slopless requests that the response not be stored
-        by the API. Provider safety logs may still apply. Basic palette extraction runs on the
-        Slopless server.
+        <strong>OpenAI.</strong> Where optional image descriptions are available, choosing one sends
+        the image and analysis instructions to OpenAI. If you choose it during an upload, that
+        browser keeps it on for later uploads until you turn it off. Slopless requests that the
+        response not be stored by the API. Provider safety logs may still apply. Basic palette
+        extraction runs on the Slopless server.
       </p>
       <p>
         <strong>The paintbrush helper.</strong> When you ask the paintbrush a question in a

@@ -7,13 +7,14 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { access, failure } from '@/lib/server'
 import { ticket } from '@/lib/store'
-import { describe } from '@/lib/images'
+import { describe, describeSaved } from '@/lib/images'
 import {
   alreadySaved,
   clipLimit,
   clips,
   clipTypes,
   fields,
+  measuredOnly,
   projectName,
   requireProject,
   same,
@@ -256,6 +257,22 @@ export async function POST(req: Request) {
     if (body.action === 'delete') {
       await store.remove(ref)
       return json({ ok: true })
+    }
+    if (body.action === 'describe') {
+      if (store.guest) throw new Problem(403, 'Sign in to describe images.')
+      if (!measuredOnly(ref)) throw new Problem(409, 'This image already has a description.')
+      const seen = await describeSaved(await store.image(ref))
+      // The description takes a while. Keep any edit made elsewhere in the meantime.
+      const latest = find((await store.list()).references, ref.id)
+      if (!measuredOnly(latest)) throw new Problem(409, 'This image already has a description.')
+      const next: Reference = {
+        ...latest,
+        description: seen.description,
+        tags: [...new Set([...latest.tags, ...seen.tags])].slice(0, 12),
+        method: 'visual',
+      }
+      await store.update(next)
+      return json(next)
     }
     if (body.action === 'edit') {
       const input = fields.partial().parse(body.changes)

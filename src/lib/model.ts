@@ -45,6 +45,11 @@ export const fields = z.object({
   description: z.string().trim().max(1600),
   starred: z.boolean(),
 })
+// The text saved when only colors were measured. It says nothing a designer can act on.
+export const measuredOnly = (r: { description: string }) =>
+  /^(Landscape|Portrait|Square) composition with a \w+ base and a \w+ palette\. \d+% light areas and \d+% dark areas\.$/.test(
+    r.description.trim(),
+  )
 export type Fields = z.infer<typeof fields>
 export type Reference = Fields & {
   id: string
