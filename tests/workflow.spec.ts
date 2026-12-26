@@ -957,6 +957,35 @@ test('closing the brief keeps its choices until the project changes or the page 
   await expect(summary).toContainText('available')
 })
 
+test('direction images are listed apart and join a brief only when selected', async ({ page }) => {
+  const settings = initialSettings()
+  settings.revision = 1
+  settings.directions[0].picks = [{ id: 'example-wilder', focus: ['Typography'] }]
+  await page.route('**/api/library', (route) =>
+    route.fulfill({ json: { ...examples(), settings } }),
+  )
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Build brief').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: 'Project', exact: true }).selectOption('Studio site')
+  await dialog.locator('.reference-picker summary').click()
+  const shared = dialog.getByRole('group', { name: 'From your Master direction' })
+  await expect(shared.locator('.pick-row')).toHaveCount(1)
+  await expect(shared).toContainText('Wildland Journal')
+  await expect(shared.getByRole('button', { name: /^Exclude/ })).toHaveCount(0)
+  await shared.scrollIntoViewIfNeeded()
+  await dialog.screenshot({ path: 'test-results/shared-picks.png' })
+  await dialog.getByLabel('What are you designing?').fill('Editorial typography')
+  await button('Generate brief').click()
+  await expect(dialog.locator('#brief-text')).not.toContainText('Wildland Journal')
+  await button('Edit task').click()
+  await dialog.locator('.reference-picker summary').click()
+  await button('Select Wildland Journal').click()
+  await button('Generate brief').click()
+  await expect(dialog.locator('#brief-text')).toContainText('Wildland Journal')
+})
+
 test('the brief still works when the browser cannot draw the gallery', async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null

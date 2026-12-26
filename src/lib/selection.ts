@@ -21,6 +21,14 @@ export function referenceScope(refs: Reference[], project: string, direction: Di
   ]
 }
 
+// Direction picks from elsewhere stay available, but they only join a brief by themselves
+// when the project has no references of its own.
+export function automaticScope(refs: Reference[], project: string, direction: Direction) {
+  const scope = referenceScope(refs, project, direction)
+  const own = scope.filter((r) => project && same(r.project, project))
+  return own.length ? own : scope
+}
+
 const tokenize = (text: string) =>
   new Set(
     text
@@ -154,7 +162,8 @@ export function selectReferences(
       [...tokenize(str)].filter((t) => keys.has(t) && !avoid.has(t)).length
     return { score, positive }
   }
-  const pins = (mode === 'only' ? [] : direction.picks)
+  const automatic = new Set(automaticScope(refs, project, direction).map((r) => r.id))
+  const pins = (mode === 'only' ? [] : direction.picks.filter((p) => automatic.has(p.id)))
     .flatMap(({ id, focus }) => {
       const r = byId.get(id)
       if (!r || exact.has(id)) return []

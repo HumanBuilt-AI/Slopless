@@ -358,3 +358,27 @@ test('copied briefs and reports reject the wrong library before any project look
     assert.equal(lookups, before)
   }
 })
+
+test('direction picks from other projects stay out of a brief unless they are chosen', () => {
+  const refs = samples()
+  refs.push({ ...refs[0], id: 'borrowed', title: 'Dials', project: 'Other', starred: true })
+  const settings = initialSettings()
+  settings.directions[0].picks = [{ id: 'borrowed', focus: ['Typography'] }]
+  const brief = (name: string, options = {}) =>
+    makeBrief(refs, name, 'Typography and small details', settings, undefined, true, options)
+  const automatic = brief(project)
+  assert.ok(automatic.matches.length)
+  assert.doesNotMatch(automatic.text, /Dials/)
+  assert.ok(!ids(automatic.project_candidates).includes('borrowed'))
+  // Excluding everything the project has does not bring them back.
+  const skipped = brief(project, { exclude_reference_ids: refs.slice(0, 4).map((r) => r.id) })
+  assert.deepEqual(skipped.matches, [])
+  const chosen = brief(project, { reference_ids: ['borrowed'], reference_mode: 'prefer' })
+  assert.equal(chosen.matches[0].id, 'borrowed')
+  assert.ok(chosen.matches.length > 1)
+  // A project without references, or no project, still starts from the direction.
+  assert.deepEqual(ids(brief('Empty').matches), ['borrowed'])
+  assert.deepEqual(ids(brief('').matches), ['borrowed'])
+  // A pick saved in this project still leads.
+  assert.equal(brief('Other').matches[0].id, 'borrowed')
+})

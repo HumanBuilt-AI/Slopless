@@ -86,7 +86,7 @@ Only you can add to it. Agents, reviews and stars never write to memory. To forg
     also: 'brief write good build task generate copy prompt preview references chosen matches expected',
     text: `A brief is the written guidance your agent reads before it designs. It combines your task, the Direction, the best matching references with your notes, and a few design checks.
 
-Choose **Build brief** and describe the task. Slopless picks up to three references, or you can choose your own in order. **Copy prompt** gives you a request to paste into a connected agent. **Copy brief** gives you plain text to use anywhere, even without a connection. The references, the Direction and a test prompt for your agent are folded below the brief. If you change your references or Direction, copy a fresh prompt.`,
+Choose **Build brief** and describe the task. Slopless picks up to three references from the project, or you can choose your own in order. Images from your Direction are listed separately. They join only if you select them, or if the project has no references yet. **Copy prompt** gives you a request to paste into a connected agent. **Copy brief** gives you plain text to use anywhere, even without a connection. The references, the Direction and a test prompt for your agent are folded below the brief. If you change your references or Direction, copy a fresh prompt.`,
   },
   {
     id: 'gut',
