@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { z } from 'zod'
-import { makeBrief, printMedium } from '../src/lib/brief'
+import { makeBrief, printMedium, socialMedium } from '../src/lib/brief'
 import { reviewDesign, reviewInput, reviewPlan } from '../src/mcp/review'
 
 const task = 'Polish the mobile toolbar'
@@ -85,6 +85,52 @@ test('print pieces get print checks and screens keep theirs', () => {
   assert.equal(review({ task: poster, revision, evidence }).status, 'checked')
   assert.throws(() =>
     review({ task: poster, revision, evidence: [{ ...evidence[0], id: 'keyboard' }] }),
+  )
+})
+
+test('social images get social checks and interfaces around them do not', () => {
+  const post =
+    'An instagram post that offers "A free starter kit and 50% off subscriptions through January 2027"'
+  const ids = reviewPlan(post).map((g) => g.id)
+  assert.deepEqual(ids, ['hierarchy', 'feed', 'placement', 'facts'])
+  const brief = makeBrief([], '', post)
+  assert.deepEqual(
+    brief.checks.map((g) => g.id),
+    ['feed', 'placement', 'facts'],
+  )
+  assert.equal(brief.medium, 'Instagram post')
+  assert.equal(makeBrief([], '', 'Facebook post for our website').medium, 'Facebook post')
+  for (const task of [
+    'Instagram poster',
+    'Instagram story for our app launch',
+    'Instagram carousel',
+    'Instagram 4:5 post',
+    'Square image for our Instagram',
+    'LinkedIn banner',
+    'YouTube thumbnail',
+    'Social media graphics',
+    'Poster for Instagram',
+    'Open graph image for the homepage',
+  ])
+    assert.ok(socialMedium(task), task)
+  for (const task of [
+    'Poster for our Instagram post launch party',
+    'Landing page with an Instagram post',
+    'Instagram post scheduler',
+    'Instagram posts on our homepage',
+    'Section with our latest Instagram posts',
+    'Instagram login button',
+    'Social proof cards',
+    'Instagram video',
+    'Instagram reel',
+    'Animated Instagram story',
+    'Big image grid',
+  ])
+    assert.equal(socialMedium(task), null, task)
+  const evidence = ids.map((id) => ({ id, status: 'pass', observation: 'Inspected ' + id }))
+  assert.equal(review({ task: post, revision, evidence }).status, 'checked')
+  assert.throws(() =>
+    review({ task: post, revision, evidence: [{ ...evidence[0], id: 'keyboard' }] }),
   )
 })
 

@@ -236,6 +236,8 @@ Ask the agent to inspect the actual design at wide and narrow widths, try the ke
 
 Posters, flyers, shop signs and other print pieces get their own plan: hierarchy, viewing distance, production and facts. Slopless chooses it from the first medium named in the task, so “poster for our app” is print and “landing page for a poster shop” is not.
 
+Instagram posts, stories, ads and other still social images also get their own plan: hierarchy, feed, placement and facts. An interface that shows or makes posts, such as “Instagram post scheduler”, keeps the screen checks. So do videos and reels.
+
 For example, a partial call to `review_design` might include the following observations.
 
 ```json
