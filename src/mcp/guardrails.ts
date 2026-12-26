@@ -47,7 +47,7 @@ export const guardrails = {
     'Remove the competing pills, shadows, glass or gradients that do least to explain the hierarchy.',
   type: 'Separate heading levels with scale, spacing or weight. Preserve the approved type family.',
   palette: 'Check the blue and violet treatment against the brand or selected color reference.',
-  copy: 'Replace interchangeable promises with the actual task, object and outcome.',
+  copy: 'Replace interchangeable promises with the actual task, object and outcome. Cut any added line that could sit on any other business’s design.',
   motion: 'Stop decorative loops when idle and check the reduced-motion experience.',
 }
 export const instructions =

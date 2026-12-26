@@ -360,6 +360,8 @@ Use stdio for something that runs on your own machine and Streamable HTTP for so
 4. Build, then ask for a review at desktop and phone widths.
 5. Change one thing at a time.
 
+If the wording is final, put it in quotes, like: A street sign that says "OPEN LATE". The brief tells the agent to use only that copy and suggest any extra line separately.
+
 When you like a decision, add it to Design memory so you only have to make it once.`,
   },
 ]
