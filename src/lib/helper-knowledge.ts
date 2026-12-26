@@ -224,7 +224,7 @@ Briefs with images include private links to the originals for agents that can't 
   {
     id: 'trouble',
     title: 'When Slopless won’t connect',
-    also: 'troubleshoot problem broken error not working missing fails wrong library expired cannot find project unauthorized 401',
+    also: 'troubleshoot problem broken error not working missing fails wrong library expired cannot find project unauthorized 401 oauth token refresh failed parse server response resources/list startup replace earlier sign-in',
     text: `Try these in order:
 
 1. Start a new chat. Most agents load their tools when a session begins.
@@ -233,6 +233,7 @@ Briefs with images include private links to the originals for agents that can't 
 4. If the sign-in link expired, start over from the agent instead of reusing the old tab.
 5. Check that the address ends in \`/mcp\`.
 6. If the agent says **slopless_cloud** is missing but Slopless is connected under another name, copy a fresh prompt from **Build brief**. Older prompts asked for that exact name.
+7. If Codex says **OAuth token refresh failed: Failed to parse server response**, its saved sign-in may have ended. Run \`codex mcp logout slopless_cloud\`, then \`codex mcp login slopless_cloud\`, using your own server name if it differs. Leave **Replace my earlier Codex sign-ins** off, then quit Codex and start a new chat.
 
 A local copy of Slopless keeps its own library, so it won't show hosted references. If you're still stuck, see [support](/support).`,
   },
