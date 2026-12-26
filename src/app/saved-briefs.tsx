@@ -5,7 +5,7 @@ import type { BriefSummary, SavedBrief } from '@/lib/briefs'
 import { optionsFor } from '@/lib/directions'
 import { api, message, type State } from './client'
 import { BriefText } from './forms'
-import { ActionButton, Artwork, CopyButton, useAction } from './shared'
+import { ActionButton, Artwork, BriefCopyButton, useAction } from './shared'
 
 const day = (created: string) =>
   new Date(created).toLocaleDateString(undefined, {
@@ -159,13 +159,13 @@ export function SavedBriefView({
         <>
           <BriefText text={brief.text} task={brief.task} />
           <div className="brief-copy">
-            <CopyButton primary value={brief.text} label="Copy brief" />
+            <BriefCopyButton primary kind="chat" value={brief.text} />
             <button className="btn" onClick={() => reuse(brief)}>
               Use as a starting point <ArrowRight />
             </button>
             <p className="helper">
               This is the brief as it was generated. To use your current references and Direction,
-              or to get a prompt for a connected agent, use it as a starting point.
+              or to copy it for a connected agent, use it as a starting point.
             </p>
           </div>
         </>

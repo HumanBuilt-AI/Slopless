@@ -172,7 +172,7 @@ test('a signed-in brief points Codex to the hosted library', async ({ page, cont
   const task = 'A quiet product photograph'
   await dialog.getByLabel('What are you designing?').fill(task)
   await dialog.getByRole('button', { name: 'Generate brief' }).click()
-  await dialog.getByRole('button', { name: 'Copy prompt' }).click()
+  await dialog.getByRole('button', { name: 'Copy for connected agent' }).click()
   await expect(dialog.getByRole('button', { name: 'Copied' })).toBeVisible()
   const prompt = await page.evaluate(() => navigator.clipboard.readText())
   expect(prompt).toContain('slopless_cloud')

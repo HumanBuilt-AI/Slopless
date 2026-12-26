@@ -1560,6 +1560,56 @@ code {
 .brief-copy > .helper {
   flex-basis: 100%;
 }
+.copy-choice {
+  position: relative;
+}
+.copy-choice [role='tooltip'] {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+@media (hover: none), (max-width: 640px) {
+  .copy-choice {
+    flex: 1 1 260px;
+  }
+  .copy-choice .btn {
+    width: 100%;
+  }
+  .brief-copy {
+    gap: 18px;
+  }
+}
+@media (hover: hover) and (min-width: 640.02px) {
+  .copy-choice [role='tooltip'] {
+    position: absolute;
+    z-index: 3;
+    top: 100%;
+    left: 0;
+    width: 290px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #40372f;
+    box-shadow:
+      var(--edge),
+      0 12px 32px rgb(0 0 0 / 45%);
+    color: var(--ink);
+  }
+  .brief-copy .copy-choice + .copy-choice [role='tooltip'] {
+    left: auto;
+    right: 0;
+  }
+  /* Keep the tooltip open while the mouse crosses the gap. */
+  .copy-choice [role='tooltip']::before {
+    content: '';
+    position: absolute;
+    inset: -8px 0 100%;
+  }
+  .copy-choice [role='tooltip']:not([data-open='true']) {
+    visibility: hidden;
+  }
+}
 .brief-more {
   border-top: 1px solid var(--line);
 }
