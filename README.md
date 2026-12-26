@@ -229,6 +229,8 @@ Slopless rebuilds the brief to check the selection. If it changes, request a fre
 
 Ask the agent to inspect the actual design at wide and narrow widths, try the keyboard flow and exercise a difficult state. The plan adds checks for the task, including reduced motion for animated UI. Use the brief and the designer’s intent to decide whether a pattern is a problem. A review alone gives no permission to edit.
 
+Posters, flyers, shop signs and other print pieces get their own plan: hierarchy, viewing distance, production and facts. Slopless chooses it from the first medium named in the task, so “poster for our app” is print and “landing page for a poster shop” is not.
+
 For example, a partial call to `review_design` might include the following observations.
 
 ```json

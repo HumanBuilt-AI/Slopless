@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { designChecks, guidelines } from '../lib/brief'
+import { designChecks, guidelines, printMedium } from '../lib/brief'
 import { auditState, instructions } from './guardrails'
 
 const baseline = [
@@ -25,7 +25,32 @@ const baseline = [
   },
 ]
 
+// Paper has no keyboard, breakpoints or failed saves.
+const printPlan = [
+  {
+    id: 'hierarchy',
+    advice:
+      'Inspect the whole piece at its real proportions. Name the first thing people see, the second, and one detail specific to this subject.',
+  },
+  {
+    id: 'distance',
+    advice:
+      'State the expected viewing distance. View the piece at a matching reduced size, in color and in grayscale. Record whether the main message still reads and which line is lost first.',
+  },
+  {
+    id: 'production',
+    advice:
+      'Open the print file. Record its trim size, bleed, distance from the words to the trim edge, and image resolution at full size. Note missing fonts and colors that will shift in CMYK.',
+  },
+  {
+    id: 'facts',
+    advice:
+      'Compare every name, date, time, price and address with the task and references. Report conflicts between sources and remove invented details.',
+  },
+]
+
 export function reviewPlan(task: string) {
+  if (printMedium(task)) return printPlan
   const contextual = designChecks(task).filter(
     (g) => !['hierarchy', 'content', 'composition'].includes(g.id),
   )
@@ -72,7 +97,7 @@ export const reviewInput = {
     )
     .max(8)
     .describe(
-      'One row per check with the observed UI or reason inspection was unavailable. Each issue requires a proposed fix.',
+      'One row per check with the observed result or reason inspection was unavailable. Each issue requires a proposed fix.',
     ),
   preserve: choices
     .optional()

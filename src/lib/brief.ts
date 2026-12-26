@@ -4,6 +4,38 @@ import { initialSettings, resolveDirection, type Settings } from './directions'
 import { purposeLines, type Reference } from './model'
 import { automaticScope, referenceScope, selectReferences, type Selection } from './selection'
 
+// The first medium named decides. "Poster for our app" is print, "landing page for a poster shop" is not.
+const printPiece =
+  /\b(posters?|flyers?|leaflets?|brochures?|billboards?|postcards?|business cards?|booklets?|zines?|signage|packaging|letterheads?|(?:street|shop|store|storefront|window|door|yard|sidewalk) signs?(?![ -]?(?:up|in|on|out|off)\b)|print[ -]ready|printed|for print)\b(?! (?:page|site|website|app|shop|store|gallery|editor|maker|generator|builder|component|carousel|grid|image|frame)s?\b)/i
+const screenPiece =
+  /\b(web|websites?|web ?pages?|home ?pages?|landing|apps?|dashboards?|mobile|desktop|digital|screens?|ui|interface|insta+gram|social|emails?|videos?|animated|online|gallery|portfolio|forms?|settings|toolbar|buttons?)\b/i
+export function printMedium(task: string) {
+  const print = printPiece.exec(task)
+  const screen = screenPiece.exec(task)
+  return print && (!screen || print.index < screen.index) ? print[0].toLowerCase() : null
+}
+
+export const printGuidelines = [
+  {
+    id: 'distance',
+    name: 'Read it from where people stand',
+    advice:
+      'For posters, signs and other print, decide how far away the reader is. Shrink the piece until it looks that far off and check that the main message still reads in color and in grayscale.',
+  },
+  {
+    id: 'production',
+    name: 'Prepare it for the printer',
+    advice:
+      'Set the final trim size first. Add bleed, keep words inside a safe margin, and check image resolution at full size. Note any color that will shift in CMYK.',
+  },
+  {
+    id: 'facts',
+    name: 'Check every fact before it prints',
+    advice:
+      'Match names, dates, hours, prices and addresses to the supplied material. If two sources disagree, ask before choosing one.',
+  },
+]
+
 export const guidelines = [
   {
     id: 'portfolio',
@@ -77,7 +109,7 @@ export const guidelines = [
   },
 ]
 export const designChecks = (task: string) =>
-  guidelines.filter((g) => g.when.test(task)).slice(0, 3)
+  printMedium(task) ? printGuidelines : guidelines.filter((g) => g.when.test(task)).slice(0, 3)
 // Only surface literal evidence in task metadata. The original task remains authoritative.
 function taskDetails(task: string) {
   const medium = task.match(
@@ -87,7 +119,7 @@ function taskDetails(task: string) {
     /[$€£]\s?\d+(?:,\d{3})*(?:\.\d+)?|\b(?:january|february|march|april|may|june|july|august|september|october|november|december)\s+(?:\d{1,2},?\s+)?\d{4}\b|\b\d+\s*[×x:]\s*\d+\b/gi,
   )
   return {
-    medium: medium?.replace(/^insta+gram/i, 'Instagram') ?? null,
+    medium: medium?.replace(/^insta+gram/i, 'Instagram') ?? printMedium(task),
     required_facts: [...new Set(facts)],
   }
 }
