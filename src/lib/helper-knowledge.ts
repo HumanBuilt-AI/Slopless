@@ -83,8 +83,8 @@ Only you can add to it. Agents, reviews and stars never write to memory. To forg
   {
     id: 'brief',
     title: 'Briefs',
-    also: 'brief write good build task generate copy prompt any ai chat connected agent preview references chosen matches expected saved save find old earlier previous history',
-    text: `A brief is the written guidance your agent reads before it designs. It combines your task, the Direction, the best matching references with your notes, and a few design checks.
+    also: 'format code html image brief write good build task generate copy prompt any ai chat connected agent preview references chosen matches expected saved save find old earlier previous history',
+    text: `A brief is the written guidance your agent reads before it designs. It combines your task, the Direction, the best matching references with your notes, and a few design checks. It also names the best way to make the piece, such as code for a website or an image for a hand-painted sign, and asks the agent to tell you if it can’t. To choose yourself, say it in the task, like "make one image, not a web page".
 
 Choose **Build brief** and describe the task. With **Slopless picks**, you get up to three matching references from the project, and you can tap any image you want left out. With **I’ll pick**, only the images you tap go in, in that order. Images from your Direction are listed there too. They join only if you pick them, or if the project has no references yet. **Copy for connected agent** gives you a short request to paste into an agent connected to Slopless, which then gets the brief and the images itself. **Copy for any AI chat** gives you the whole brief as plain text to use anywhere, even without a connection. It doesn't include the images. The references, the Direction and a test prompt for your agent are folded below the brief. If you change your references or Direction, copy a fresh prompt.
 
@@ -118,7 +118,7 @@ Press **/** to search titles, notes and tags. Use the controls beside the search
     id: 'rules',
     title: 'Design rules and reviews',
     also: 'design rules checks guidelines review_design evidence incomplete guardrails captures verify finished page',
-    text: `**Design rules** lists the checks Slopless can add to a brief. Each brief gets up to three, based on the task. Print pieces such as posters and signs get their own three. Your own requirements come first.
+    text: `**Design rules** lists the checks Slopless can add to a brief. Each brief gets up to three, based on the task. Print pieces such as posters and signs get their own three, and so do social images such as Instagram posts. Your own requirements come first.
 
 After building, ask your agent to review the page with Slopless. The agent has to supply evidence, such as an observation or a screenshot. A review that says **incomplete** is missing evidence for some checks. It doesn't mean the design failed.`,
   },

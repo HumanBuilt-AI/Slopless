@@ -400,6 +400,7 @@ export function createSloplessServer(store: Store, origin: string) {
           direction: brief.direction.name,
           direction_origin: brief.origin,
           medium: brief.medium,
+          format: brief.format,
           required_facts: brief.required_facts,
           exclusions: brief.exclusions,
           reference_mode: brief.reference_mode,
