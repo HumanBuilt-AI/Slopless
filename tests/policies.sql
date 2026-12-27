@@ -1,6 +1,7 @@
 -- Only run against an empty, disposable Postgres database.
 -- Stand-ins for the parts of Supabase Auth and Storage used in the migration.
 create role anon;
+create role service_role bypassrls;
 create role authenticated;
 create schema auth;
 create table auth.users(id uuid primary key);
@@ -21,6 +22,7 @@ grant select,insert,delete on storage.objects to authenticated;
 \ir ../supabase/migrations/20261224120000_reference_clips.sql
 \ir ../supabase/migrations/20261225120000_agent_use.sql
 \ir ../supabase/migrations/20261226120000_saved_briefs.sql
+\ir creative-loop.sql
 insert into auth.users values ('10000000-0000-0000-0000-000000000001'),('20000000-0000-0000-0000-000000000002');
 set role authenticated;
 set test.uid='10000000-0000-0000-0000-000000000001';
@@ -210,9 +212,25 @@ do $$begin
  assert not exists(select 1 from public.slo_agent_use);
 end$$;
 set test.uid='20000000-0000-0000-0000-000000000002';
+do $$begin
+  assert not has_table_privilege('anon','public.slo_creative_loops','select');
+  assert not has_table_privilege('authenticated','public.slo_creative_loops','select,insert,update,delete');
+end$$;
+reset role;
+set role service_role;
+insert into public.slo_creative_loops values ('20000000-0000-0000-0000-000000000002',gen_random_uuid(),'{}');
+do $$declare old_id uuid;
+begin
+  select revision into strict old_id from public.slo_creative_loops;
+  update public.slo_creative_loops set revision=gen_random_uuid() where revision=old_id;
+  assert found;
+  update public.slo_creative_loops set state='{"spent":1}' where revision=old_id;
+  assert not found;
+end$$;
 reset role;
 delete from auth.users where id=auth.uid();
 do $$begin
+ assert not exists(select 1 from public.slo_creative_loops);
  assert not exists(select 1 from public.slo_profiles);
  assert not exists(select 1 from public.slo_feedback);
  assert not exists(select 1 from public.slo_agent_use);
