@@ -152,7 +152,10 @@ function summary(s: State) {
           kind: s.used < s.concepts ? 'new concept' : 'refinement',
           refine_from:
             s.used >= s.concepts ? (best(s)?.attempt ?? 'correct disqualifying issues') : null,
-          confirm_now: s.checkpoint === 'each',
+          confirmation:
+            s.checkpoint === 'each'
+              ? 'Ask the user to approve this attempt before passing confirmed_now true.'
+              : 'Within the approved batch. Stop if the user withdraws approval.',
         }
       : s.phase === 'review'
         ? { tool: 'review_creative_round', attempt: s.used }
@@ -184,6 +187,8 @@ export async function startLoop(db: LoopStore, p: Plan) {
   const total = Math.min(max_calls, concepts + refinements)
   const preview = {
     plan,
+    initial_concepts: concepts,
+    available_refinements: total - concepts,
     maximum_attempts: total,
     budget: amount,
     ...criteria,

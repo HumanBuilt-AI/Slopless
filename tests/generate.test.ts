@@ -155,6 +155,7 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   const preview = await tool('start_creative_loop', plan)
   assert.equal(preview.preview, true)
   assert.equal(preview.maximum_attempts, 3)
+  assert.equal(preview.available_refinements, 1)
   assert.equal(await db.loops!.current(), null)
   await tool('start_creative_loop', { ...start, approved: false }, false)
   await tool('start_creative_loop', { ...start, style_ids: ['example-offset'] }, false)
@@ -170,6 +171,12 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   const pair = await Promise.all([call(step), call(step)])
   assert.equal(pair.filter((r) => !r.isError).length, 1)
   assert.equal(calls, 2)
+  const fresh = await connect('owner')
+  const resumed = CallToolResultSchema.parse(
+    await fresh.callTool({ name: 'creative_loop_status', arguments: {} }),
+  )
+  assert.equal(resumed.structuredContent?.phase, 'review')
+  assert.equal(resumed.structuredContent?.loop_id, loop_id)
   assert.ok((await call({ ...step, attempt: 2 })).isError)
   const review = {
     loop_id,
@@ -224,7 +231,13 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
     'stopped',
   )
   assert.ok((await call({ ...step, loop_id: last.loop_id })).isError)
+  const expiring = await tool('start_creative_loop', start)
+  const clock = t.mock.method(Date, 'now', () => Date.parse(String(expiring.expires)) + 1)
+  assert.equal((await tool('creative_loop_status', {})).phase, 'expired')
+  assert.ok((await call({ ...step, loop_id: expiring.loop_id })).isError)
+  assert.equal(calls, 5)
   const interrupted = await tool('start_creative_loop', start)
+  clock.mock.restore()
   t.mock.method(globalThis, 'fetch', async () => new Response('denied', { status: 429 }))
   assert.ok((await call({ ...step, loop_id: interrupted.loop_id })).isError)
   const after = await tool('creative_loop_status', {})
