@@ -136,4 +136,112 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   const image = result.content[1]
   assert.ok(image.type === 'image')
   assert.equal((await sharp(Buffer.from(image.data, 'base64')).metadata()).format, 'webp')
+
+  const tool = async (name: string, args: Record<string, unknown>, ok = true) => {
+    const r = CallToolResultSchema.parse(await client.callTool({ name, arguments: args }))
+    assert.equal(!r.isError, ok, JSON.stringify(r.content[0]))
+    return r.structuredContent ?? {}
+  }
+  const plan = {
+    ...selection,
+    brief_id: request.brief_id,
+    style_ids: request.style_ids,
+    provider: 'openai',
+    concepts: 2,
+    refinements: 2,
+    max_calls: 3,
+  }
+  const start = { ...plan, action: 'start', approved: true }
+  const preview = await tool('start_creative_loop', plan)
+  assert.equal(preview.preview, true)
+  assert.equal(preview.maximum_attempts, 3)
+  assert.equal(preview.available_refinements, 1)
+  assert.equal(await db.loops!.current(), null)
+  await tool('start_creative_loop', { ...start, approved: false }, false)
+  await tool('start_creative_loop', { ...start, style_ids: ['example-offset'] }, false)
+  await tool('start_creative_loop', { ...start, max_calls: 1 }, false)
+  const { loop_id } = await tool('start_creative_loop', start)
+  assert.equal(typeof loop_id, 'string')
+  await tool('start_creative_loop', start, false)
+  const step = { loop_id, attempt: 1, confirmed_now: true }
+  assert.ok((await call({})).isError)
+  assert.ok((await call({ ...step, confirmed_now: false })).isError)
+  assert.ok((await call({ ...step, attempt: 2 })).isError)
+  assert.equal(calls, 1)
+  const pair = await Promise.all([call(step), call(step)])
+  assert.equal(pair.filter((r) => !r.isError).length, 1)
+  assert.equal(calls, 2)
+  const fresh = await connect('owner')
+  const resumed = CallToolResultSchema.parse(
+    await fresh.callTool({ name: 'creative_loop_status', arguments: {} }),
+  )
+  assert.equal(resumed.structuredContent?.phase, 'review')
+  assert.equal(resumed.structuredContent?.loop_id, loop_id)
+  assert.ok((await call({ ...step, attempt: 2 })).isError)
+  const review = {
+    loop_id,
+    attempt: 1,
+    scores: {
+      taste: 98,
+      direction: 98,
+      composition: 98,
+      originality: 98,
+      typography: null,
+      craft: 98,
+      specificity: 98,
+    },
+    hard_failures: ['facts'],
+    observation: 'Incorrect date',
+    preserve: 'Rough edges',
+    change: 'Correct date',
+  }
+  const first = await tool('review_creative_round', review)
+  assert.equal(first.winner, null)
+  await tool('review_creative_round', review, false)
+  assert.ok(!(await call({ ...step, attempt: 2 })).isError)
+  const second = await tool('review_creative_round', {
+    ...review,
+    attempt: 2,
+    hard_failures: [],
+    scores: { ...review.scores, taste: 50 },
+  })
+  assert.equal(second.winner, 2)
+  assert.equal((second.next as { refine_from: number }).refine_from, 2)
+  assert.ok(!(await call({ ...step, attempt: 3 })).isError)
+  const end = await tool('review_creative_round', { ...review, attempt: 3 })
+  assert.equal(end.phase, 'budget_reached')
+  assert.equal(end.winner, 2)
+  assert.equal(end.remaining, 0)
+  assert.ok((await call({ ...step, attempt: 4 })).isError)
+  assert.equal(calls, 4)
+  const next = await tool('start_creative_loop', { ...start, concepts: 1, checkpoint: 'final' })
+  assert.ok(!(await call({ loop_id: next.loop_id, attempt: 1 })).isError)
+  const early = await tool('review_creative_round', {
+    ...review,
+    loop_id: next.loop_id,
+    hard_failures: [],
+  })
+  assert.equal(early.phase, 'target_met')
+  assert.equal(early.used, 1)
+  assert.ok(!JSON.stringify(await db.loops!.current()).includes('Rough edges'))
+  const last = await tool('start_creative_loop', start)
+  await tool('creative_loop_status', { stop_loop_id: loop_id }, false)
+  assert.equal(
+    (await tool('creative_loop_status', { stop_loop_id: last.loop_id })).phase,
+    'stopped',
+  )
+  assert.ok((await call({ ...step, loop_id: last.loop_id })).isError)
+  const expiring = await tool('start_creative_loop', start)
+  const clock = t.mock.method(Date, 'now', () => Date.parse(String(expiring.expires)) + 1)
+  assert.equal((await tool('creative_loop_status', {})).phase, 'expired')
+  assert.ok((await call({ ...step, loop_id: expiring.loop_id })).isError)
+  assert.equal(calls, 5)
+  const interrupted = await tool('start_creative_loop', start)
+  clock.mock.restore()
+  t.mock.method(globalThis, 'fetch', async () => new Response('denied', { status: 429 }))
+  assert.ok((await call({ ...step, loop_id: interrupted.loop_id })).isError)
+  const after = await tool('creative_loop_status', {})
+  assert.equal(after.phase, 'interrupted')
+  assert.equal(after.used, 1)
+  assert.equal(after.remaining, 0)
 })

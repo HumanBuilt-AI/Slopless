@@ -3,7 +3,7 @@ import { conflict } from './directions'
 import { createClient, isAuthApiError, isAuthSessionMissingError } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { Problem, clips, fields, type Clip } from './model'
-import { linkMinutes, type Store } from './store'
+import { linkMinutes, type Store, type LoopStore } from './store'
 
 const metadata = fields.omit({ project: true }).extend({
   width: z.number(),
@@ -69,6 +69,40 @@ export async function verifiedSession(url: string, key: string, token: string, m
   }
   return { db, user, claims }
 }
+// The authenticated library client cannot edit budget records. Bind this narrow
+// server-side adapter to the verified owner, never an ID from tool arguments.
+function loopStore(url: string, key: string, owner: string): LoopStore {
+  const admin = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  const table = () => admin.from('slo_creative_loops')
+  return {
+    async current() {
+      const { data, error } = await table()
+        .select('revision,state')
+        .eq('owner', owner)
+        .maybeSingle()
+      check(error)
+      return data
+    },
+    async swap(expected, revision, state) {
+      if (expected === null) {
+        const { error } = await table().insert({ owner, revision, state })
+        if (error?.code === '23505') return false
+        check(error)
+        return true
+      }
+      const { data, error } = await table()
+        .update({ revision, state })
+        .eq('owner', owner)
+        .eq('revision', expected)
+        .select('revision')
+        .maybeSingle()
+      check(error)
+      return !!data
+    },
+  }
+}
 export async function cloudStore(
   url: string,
   key: string,
@@ -94,6 +128,10 @@ export async function cloudStore(
     cleanImages,
     kind: 'hosted',
     generationOwner: mcp && !user.is_anonymous ? user.id : undefined,
+    loops:
+      mcp && !user.is_anonymous && process.env.SUPABASE_SECRET_KEY
+        ? loopStore(url, process.env.SUPABASE_SECRET_KEY, user.id)
+        : undefined,
     guest: !!user.is_anonymous,
     setupScope: 'hosted-' + user.id,
     async list() {

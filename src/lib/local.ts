@@ -19,6 +19,7 @@ function database(folder: string) {
  CREATE TABLE IF NOT EXISTS projects(name TEXT COLLATE NOCASE PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS refs(id TEXT PRIMARY KEY,meta TEXT, image BLOB);
  CREATE TABLE IF NOT EXISTS briefs(id TEXT PRIMARY KEY,json TEXT);
+ CREATE TABLE IF NOT EXISTS creative_loop(id INTEGER PRIMARY KEY CHECK(id=1), revision TEXT NOT NULL, state TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS tickets(hash TEXT PRIMARY KEY,json TEXT, expires INTEGER);
  BEGIN IMMEDIATE;`)
   try {
@@ -54,6 +55,22 @@ export function localStore(
   return {
     kind: 'local',
     generationOwner: 'local',
+    loops: {
+      async current() {
+        const row = db.prepare('SELECT revision,state FROM creative_loop WHERE id=1').get()
+        return row ? { revision: String(row.revision), state: JSON.parse(String(row.state)) } : null
+      },
+      async swap(expected, revision, state) {
+        const body = JSON.stringify(state)
+        const change =
+          expected === null
+            ? db.prepare('INSERT OR IGNORE INTO creative_loop VALUES(1,?,?)').run(revision, body)
+            : db
+                .prepare('UPDATE creative_loop SET revision=?,state=? WHERE id=1 AND revision=?')
+                .run(revision, body, expected)
+        return change.changes === 1
+      },
+    },
     setupScope:
       'local-' + db.prepare("SELECT value FROM settings WHERE name='setup_scope'").get()!.value,
     async list(): Promise<Library> {

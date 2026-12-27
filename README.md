@@ -111,6 +111,23 @@ Set the server-only `SLOPLESS_IMAGE_USERS` to a comma-separated list of approved
 
 In Claude Desktop, ask for a hosted brief, inspect the images and approve a specific provider and selection before generation. The client passes `approved: true` for that call. The server rechecks the brief and sends the prompt and selected JPEGs to the provider. Both `generate` and `hybrid` return one inline WebP without saving it. For hybrid designs the client composites approved assets separately. Allow 180 seconds. Check provider usage before retrying any interruption.
 
+### Creative Loop in Claude Desktop
+
+Refresh Slopless’s tools in Claude Desktop. Try this free prompt in a new chat.
+
+> Use the hosted Slopless connector for Half Acre Club. Preview a creative loop for a pea shoot poster. Inspect the references, choose one botanical image and propose three distinct concepts. Use OpenAI, three concepts, one refinement, max_calls 4 and a target of 90. Call start_creative_loop with action preview only. Show me the references, plan and stop rules. Do not start a run or generate images.
+
+A preview neither saves a run nor calls an image provider. For a real run, review the exact plan, references and provider. Approve a specific number of **attempts**. The default checkpoint is `each`, requiring fresh confirmation before each generation. Choose `final` to authorize the batch. Claude asserts those approvals. Keep connector confirmations on for an independent prompt. If the budget is strictly in dollars, do not start a run. Provider fees vary.
+
+1. Call `get_design_brief`, inspect the images and reuse its selection, task, `brief_id` and ordered `style_ids`. Preview `start_creative_loop` before using `action: start` and `approved: true`.
+2. Use `generate_artwork` once for the next numbered attempt, including `loop_id` and `attempt`. For individual checkpoints pass `confirmed_now: true` only after the user confirms. Inspect the returned image. No automatic retries.
+3. Submit evidence, scores, hard failures and keep/change notes with `review_creative_round`. Use its returned ranking and next action. Disqualified images cannot win. After the initial concepts, a passing target ends the run early. Otherwise write a revised prompt for the best eligible concept, using the same original references. This does not edit a previous output in place.
+4. Show the best eligible image and explain the tradeoffs. Use `creative_loop_status` to check progress, or supply `stop_loop_id` to stop between calls. If the chat lost the images or the brief changed, stop and request a fresh plan.
+
+One loop can be active per account for one hour. Each reservation consumes a slot before contacting the provider, even on timeout. A lost connection never authorizes a retry. The newest run replaces the previous closed run. Storage keeps limits, IDs, status and numeric rankings only. The agent retains the artwork and critiques in the conversation. There is no background worker.
+
+Hosted setup requires the creative loop migration and the server-only `SUPABASE_SECRET_KEY`. The database denies direct access to agent and browser roles. Local mode uses the library SQLite database. Both modes use the existing image allowlist.
+
 ## Connect Claude Desktop
 
 In Claude Desktop, open **Plugins → Your plugins → Add custom connector**. Paste `https://slopless.humanbuiltai.work/mcp` and continue. Check the detected name **Slopless** and OAuth, then choose **Add → Connect**. Review access and sign in. See the [setup guide](https://slopless.humanbuiltai.work/docs), [privacy policy](https://slopless.humanbuiltai.work/privacy) and [support](https://slopless.humanbuiltai.work/support).
