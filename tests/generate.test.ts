@@ -66,7 +66,6 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
         generationOwner,
         guest,
         list: async () => library,
-        settings: async () => ({}),
         image: async () => jpeg,
       },
       'https://example.org',
@@ -96,6 +95,7 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   const brief = CallToolResultSchema.parse(
     await client.callTool({ name: 'get_design_brief', arguments: selection }),
   )
+  assert.ok(!brief.isError, JSON.stringify(brief.content[0]))
   assert.ok(brief.structuredContent?.brief_id)
   const request = {
     ...selection,
