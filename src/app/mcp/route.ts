@@ -4,7 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import { access, failure, originFor } from '@/lib/server'
 import { createSloplessServer } from '@/mcp/server'
 export const runtime = 'nodejs'
-export const maxDuration = 60
+export const maxDuration = 180
 
 export async function POST(req: Request) {
   try {

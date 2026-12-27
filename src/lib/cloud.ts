@@ -93,6 +93,7 @@ export async function cloudStore(
   return {
     cleanImages,
     kind: 'hosted',
+    generationOwner: mcp && !user.is_anonymous ? user.id : undefined,
     guest: !!user.is_anonymous,
     setupScope: 'hosted-' + user.id,
     async list() {
