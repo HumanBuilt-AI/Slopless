@@ -105,6 +105,12 @@ node --import tsx scripts/intro-frames.mts
 
 Local mode assumes a trusted, single-user machine. Only bind it to loopback. Other programs on the Mac can access the browser API. Do not expose this mode through a tunnel or proxy.
 
+## Artwork
+
+Set the server-only `SLOPLESS_IMAGE_USERS` to a comma-separated list of approved Supabase user UUIDs (or `local` for a trusted local library). Configure `OPENAI_API_KEY` for GPT Image 2 or `GEMINI_API_KEY` for Nano Banana 3. Redeploy and refresh the MCP connection. Only enabled accounts see the tool. All connected clients for an enabled account can incur charges. Set provider spending limits. The client asserts approval, so keep tool confirmation enabled.
+
+In Claude Desktop, ask for a hosted brief, inspect the images and approve a specific provider and selection before generation. The client passes `approved: true` for that call. The server rechecks the brief and sends the prompt and selected JPEGs to the provider. Both `generate` and `hybrid` return one inline WebP without saving it. For hybrid designs the client composites approved assets separately. Allow 180 seconds. Check provider usage before retrying any interruption.
+
 ## Connect Claude Desktop
 
 In Claude Desktop, open **Plugins → Your plugins → Add custom connector**. Paste `https://slopless.humanbuiltai.work/mcp` and continue. Check the detected name **Slopless** and OAuth, then choose **Add → Connect**. Review access and sign in. See the [setup guide](https://slopless.humanbuiltai.work/docs), [privacy policy](https://slopless.humanbuiltai.work/privacy) and [support](https://slopless.humanbuiltai.work/support).
@@ -183,6 +189,7 @@ Try “Use Slopless with my Master direction to design a portfolio homepage.” 
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `list_library`           | No arguments. Returns project names, reference counts, direction names, the default and project assignments without notes or images.                                                                                               |
 | `get_design_brief`       | Supply `task` and optional `project` and `direction`. Omit `project` for available names and a direction-only brief. Set `include_images` to false for text only. Set `include_analysis` to false to omit observations and colors. |
+| `generate_artwork`       | Optional paid tool. Repeat the brief selection and task, then provide `brief_id`, 1–4 inspected `style_ids`, `prompt`, `provider`, `mode` and explicit user approval. See [Artwork](#artwork). |
 | `review_design`          | Supply the same `task`, a render `revision` and `evidence` using the brief’s `review_plan` IDs. Add `captures` for [measured checks](#advanced-guardrails), `preserve` for design intent and `previous` for a recheck.             |
 | `report_reference_usage` | Repeat the task, project, direction, selection, page and analysis settings from the brief. Pass its `brief_id` and a `used` array of reference IDs and influences. Returns the agent’s account of what shaped the design.          |
 | `add_reference`          | Supply `project` and optional `note` and `source_url`. The designer completes the upload using a 15-minute single-use link.                                                                                                        |

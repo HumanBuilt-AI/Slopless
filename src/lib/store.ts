@@ -6,6 +6,7 @@ import type { BriefInput, BriefSummary, SavedBrief } from './briefs'
 import type { Settings } from './directions'
 export type Ticket = Invite & { expires: number }
 export interface Store {
+  readonly generationOwner?: string
   readonly guest?: boolean
   readonly kind: 'local' | 'hosted'
   readonly setupScope?: string

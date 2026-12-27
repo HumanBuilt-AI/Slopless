@@ -53,6 +53,7 @@ export function localStore(
     throw new Problem(401, 'Connect an MCP key in Slopless.')
   return {
     kind: 'local',
+    generationOwner: 'local',
     setupScope:
       'local-' + db.prepare("SELECT value FROM settings WHERE name='setup_scope'").get()!.value,
     async list(): Promise<Library> {

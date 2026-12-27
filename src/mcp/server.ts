@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { generate, providers } from './generate'
 import { z } from 'zod'
 import sharp from 'sharp'
 import { currentSettings, resolveDirection } from '../lib/directions'
@@ -269,7 +270,7 @@ export function createSloplessServer(store: Store, origin: string) {
     {
       name: 'slopless',
       title: 'Slopless',
-      version: '0.3.2',
+      version: '0.4.0',
       websiteUrl: 'https://slopless.humanbuiltai.work',
       icons: [{ src: 'https://slopless.humanbuiltai.work/icon.svg', mimeType: 'image/svg+xml' }],
       description:
@@ -286,6 +287,60 @@ export function createSloplessServer(store: Store, origin: string) {
         reportInstructions,
     },
   )
+  const available = providers(store.guest ? undefined : store.generationOwner)
+  const guidance =
+    'Use references as inspiration by default. In hybrid work assemble approved assets separately. ' +
+    (available.length
+      ? 'For original artwork use generate_artwork after approval for paid generation and sharing selected images with ' +
+        available.join(' or ') +
+        '. Inspect for similarity before use.'
+      : 'Slopless generation is disabled. Never silently substitute source artwork.')
+  if (available.length)
+    server.registerTool(
+      'generate_artwork',
+      {
+        title: 'Generate original artwork',
+        description:
+          'One paid external request. Obtain user approval for the charge and sharing the prompt and selected references with the provider. Never retry automatically. Repeat the brief selection and task from get_design_brief with its brief_id. Set style_ids to 1–4 inspected reference IDs from that brief. Describe the new subject, format and visual traits in prompt. Returns one image. Available: ' +
+          available.join(', '),
+        inputSchema: {
+          ...briefInput,
+          brief_id: z.string().length(64),
+          style_ids: z.array(refId).min(1).max(4),
+          prompt: z.string().trim().min(1).max(4000),
+          provider: z.enum(available),
+          mode: z.enum(['generate', 'hybrid']),
+          approved: z
+            .literal(true)
+            .describe('User authorized cost and sharing these references with provider'),
+        },
+        annotations: {
+          title: 'Generate original artwork',
+          destructiveHint: false,
+          readOnlyHint: false,
+          idempotentHint: false,
+          openWorldHint: true,
+        },
+      },
+      async ({ provider, style_ids, prompt, brief_id, mode, approved, ...args }) => {
+        if (!approved || !available.includes(provider))
+          throw Error('Provider unavailable or missing approval.')
+        const { rows, briefId } = await loadBrief(store, args)
+        if (brief_id !== briefId || new Set(style_ids).size !== style_ids.length)
+          throw Error('Refresh brief and select distinct references.')
+        const images = await Promise.all(
+          style_ids.map(async (id) => {
+            const row = rows.find((r) => r.id === id)
+            if (!row) throw Error('Choose only references in this brief.')
+            const image = await readImage(store, row, 1024)
+            if (!image) throw Error('Selected image unavailable.')
+            return image.data
+          }),
+        )
+        const { model, image } = await generate(provider, prompt, images)
+        return { content: [text(JSON.stringify({ model, mode, style_ids, brief_id })), image] }
+      },
+    )
   // Use the tool to retrieve private material, keeping stored content out of the user's prompt.
   server.registerPrompt(
     'slopless',
@@ -390,6 +445,7 @@ export function createSloplessServer(store: Store, origin: string) {
           'Style guidance · keep designer-approved choices. Use only the review plan IDs for manual evidence.',
           ...Object.entries(style).map(([id, advice]) => id + ' — ' + advice),
           '',
+          guidance,
           reportInstructions,
           'brief_id: ' + briefId,
         ].join('\n')
