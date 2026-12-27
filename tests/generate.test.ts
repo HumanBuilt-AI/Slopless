@@ -5,7 +5,10 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
 import { examples } from '../src/lib/examples'
-import type { Store } from '../src/lib/store'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { localStore } from '../src/lib/local'
 import { createSloplessServer } from '../src/mcp/server'
 import { generate, providers } from '../src/mcp/generate'
 
@@ -47,6 +50,9 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   process.env.SLOPLESS_IMAGE_USERS = 'owner'
   process.env.OPENAI_API_KEY = 'fake'
   delete process.env.GEMINI_API_KEY
+  const dir = mkdtempSync(join(tmpdir(), 'slopless-artwork-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const db = localStore(dir)
   const library = examples()
   const jpeg = await sharp({ create: { width: 16, height: 16, channels: 3, background: 'green' } })
     .jpeg()
@@ -55,13 +61,14 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   const connect = async (generationOwner: string, guest = false) => {
     const server = createSloplessServer(
       {
+        ...db,
         kind: 'hosted',
         generationOwner,
         guest,
         list: async () => library,
         settings: async () => ({}),
         image: async () => jpeg,
-      } as Store,
+      },
       'https://example.org',
     )
     const [left, right] = InMemoryTransport.createLinkedPair()
