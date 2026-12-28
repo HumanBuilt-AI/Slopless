@@ -490,14 +490,15 @@ export function Editor({
                   defaultValue={item.description}
                 />
               </label>
-              {measuredOnly(item) && (
+              {(measuredOnly(item) || (library.vision && item.method === 'visual')) && (
                 <div className="stack">
                   <p className="helper">
-                    Slopless has only measured this image’s colors, so briefs say it has no
-                    description.{' '}
-                    {library.vision
-                      ? 'Describe it to add light, materials, type, mood and what to borrow. This sends the image to OpenAI.'
-                      : 'Write what matters about it here.'}
+                    {measuredOnly(item)
+                      ? 'Slopless has only measured this image’s colors, so briefs say it has no description. ' +
+                        (library.vision
+                          ? 'Describe it to add light, materials, type, mood and what to borrow. This sends the image to OpenAI.'
+                          : 'Write what matters about it here.')
+                      : 'Describing it again replaces the saved observations and sends the image to OpenAI.'}
                   </p>
                   {library.vision && (
                     <button
@@ -508,14 +509,24 @@ export function Editor({
                         run(async () => {
                           setDescribing(true)
                           try {
-                            described?.(await api({ action: 'describe', id: item.id }))
+                            described?.(
+                              await api({
+                                action: 'describe',
+                                id: item.id,
+                                ...(!measuredOnly(item) && { replace: item.description }),
+                              }),
+                            )
                           } finally {
                             setDescribing(false)
                           }
                         })
                       }
                     >
-                      {describing ? 'Describing…' : 'Describe this image'}
+                      {describing
+                        ? 'Describing…'
+                        : measuredOnly(item)
+                          ? 'Describe this image'
+                          : 'Describe again'}
                     </button>
                   )}
                 </div>
