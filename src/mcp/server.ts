@@ -1,4 +1,5 @@
 import { parentSchema, hasImage } from '../lib/creative-history'
+import { checkParent, finishedFields, finishedLimit, uploadMinutes } from '../lib/finished'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   planFields,
@@ -858,5 +859,58 @@ export function createSloplessServer(store: Store, origin: string) {
       }
     },
   )
+  const { history, finishedPass } = store
+  if (history && finishedPass && !store.guest)
+    server.registerTool(
+      'add_finished_piece',
+      {
+        ...toolMetadata('Save a finished piece to Creative history', {
+          readOnlyHint: false,
+          destructiveHint: false,
+          openWorldHint: false,
+        }),
+        description:
+          'Only when the user asks to keep a finished piece in private Creative history, such as artwork with its type and logo set, or a design made without a loop. Returns an upload address and a pass that saves one image within ' +
+          uploadMinutes +
+          ' minutes. Nothing is saved until the image is uploaded. Never upload anything the user has not seen.',
+        inputSchema: {
+          task: finishedFields.shape.task.describe(
+            'What the piece is. Shown as its title in Creative history.',
+          ),
+          project: projectName.optional(),
+          note: noteText.optional().describe('How it was made or what changed.'),
+          made_from: parentSchema
+            .optional()
+            .describe('The saved loop attempt this piece was built on, if any.'),
+        },
+      },
+      async ({ task, project, note, made_from }) => {
+        const { projects } = await store.list()
+        const name = project ? projects.find((p) => same(p, project)) : ''
+        if (name === undefined) return unknown(projects)
+        await checkParent(history, made_from)
+        const result = {
+          upload_url: origin + '/api/finished',
+          method: 'POST',
+          headers: {
+            'X-Upload-Pass': finishedPass({
+              task,
+              project: name,
+              note: note ?? '',
+              parent: made_from,
+            }),
+          },
+          body: 'The raw bytes of one PNG, JPEG or WebP',
+          max_bytes: finishedLimit,
+          expires_in_minutes: uploadMinutes,
+          example:
+            'curl --fail-with-body -X POST -H "X-Upload-Pass: PASS" --data-binary @piece.png ' +
+            origin +
+            '/api/finished',
+          next: 'Upload the file yourself, then confirm the response says saved. Resize or convert it if it is too large. Keep the pass private. If you cannot send files, ask the user to open Creative history and choose Add finished piece.',
+        }
+        return output(result)
+      },
+    )
   return server
 }

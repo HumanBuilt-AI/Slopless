@@ -79,3 +79,30 @@ test('compare a refinement, save a human pick and revisit it on mobile', async (
     true,
   )
 })
+
+test('add a finished piece from the app and delete it', async ({ page }) => {
+  await page.goto('/')
+  await page
+    .getByRole('button', { name: 'Skip' })
+    .click({ timeout: 3000 })
+    .catch(() => {})
+  await page.getByRole('button', { name: 'Creative history' }).click()
+  await page.getByRole('button', { name: 'Add finished piece' }).click()
+  await page.getByLabel('Image').setInputFiles('public/examples/offset.jpg')
+  await page.getByLabel('What is it?').fill('Listening party post')
+  await page.locator('.ch select').selectOption('Studio site')
+  await page.getByLabel('Note (optional)').fill('Real type over the artwork')
+  await page.getByRole('button', { name: 'Save to history' }).click()
+  await expect(page.getByRole('heading', { name: 'Listening party post' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Listening party post' })).toBeVisible()
+  await expect(page.getByText('Real type over the artwork')).toBeVisible()
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await page.locator('.ch').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(
+    true,
+  )
+  await page.getByRole('button', { name: 'All sessions' }).click()
+  await page.getByRole('button', { name: /Listening party post.*Finished piece/ }).click()
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Delete piece' }).click()
+  await expect(page.getByText('Keep the ideas you almost chose.')).toBeVisible()
+})

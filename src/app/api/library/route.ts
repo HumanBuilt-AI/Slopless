@@ -1,4 +1,5 @@
 import { historyRequest } from '@/lib/creative-history'
+import { finishedFields, saveFinished } from '@/lib/finished'
 import { searchImages, webPreview } from '@/lib/web-images'
 import { searchArt, artwork } from '@/lib/discovery'
 import { addGutChanges, gutChangesSchema, gutCheckSchema } from '@/lib/gut-check'
@@ -100,6 +101,13 @@ export async function POST(req: Request) {
     if (new URL(req.url).searchParams.has('history')) {
       if (store.guest || !store.history)
         throw new Problem(403, 'Creative history is unavailable for this account.')
+      if (req.headers.get('content-type')?.startsWith('multipart/form-data')) {
+        const data = await req.formData()
+        const file = data.get('image')
+        if (!(file instanceof File)) throw new Problem(422, 'Choose an image.')
+        const piece = finishedFields.parse(JSON.parse(String(data.get('piece'))))
+        return json(await saveFinished(store.history, piece, Buffer.from(await file.arrayBuffer())))
+      }
       const result = await historyRequest(store.history, await req.json())
       return result instanceof Response ? result : json(result)
     }

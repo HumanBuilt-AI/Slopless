@@ -37,6 +37,19 @@ export async function still(file: File, type: Clip) {
   }
 }
 
+// Finished posters can be larger than a hosted request allows.
+export async function smaller(file: File) {
+  if (file.size <= 4_000_000) return file
+  const image = await createImageBitmap(file).catch(() => {
+    throw Error('This image could not be read. Choose a PNG, JPEG or WebP.')
+  })
+  try {
+    return await draw(image, image.width, image.height)
+  } finally {
+    image.close()
+  }
+}
+
 function ready(video: HTMLVideoElement, event: string, start: () => void) {
   return new Promise<void>((resolve, reject) => {
     const fail = () =>

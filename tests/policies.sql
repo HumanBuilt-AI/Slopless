@@ -241,6 +241,14 @@ begin
   update public.slo_creative_loops set history_write='{}' where revision=old_id;
   assert not found;
 end$$;
+-- A finished piece is written without a loop, and losing it takes its image along.
+insert into public.slo_creative_history(owner,id,project,task,created,phase,brief,events)
+values('20000000-0000-0000-0000-000000000002','aaaaaaaa-1111-4444-8888-000000000002','','Post',2,'finished','{}','[{"kind":"image","attempt":1}]');
+insert into public.slo_creative_art values('20000000-0000-0000-0000-000000000002','aaaaaaaa-1111-4444-8888-000000000002',1,'abcd');
+delete from public.slo_creative_history where id='aaaaaaaa-1111-4444-8888-000000000002';
+do $$begin
+  assert (select count(*)=1 from public.slo_creative_art);
+end$$;
 reset role;
 delete from auth.users where id=auth.uid();
 do $$begin

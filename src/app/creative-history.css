@@ -190,6 +190,29 @@
 .ch input {
   width: 110px;
 }
+.ch-form {
+  display: grid;
+  gap: 18px;
+  max-width: 560px;
+  margin-top: 22px;
+}
+.ch-form input,
+.ch-form select {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.ch-form small {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+}
+.ch-form .btn {
+  justify-self: start;
+}
+.ch-note {
+  white-space: pre-wrap;
+}
 .ch button.btn.primary {
   background: var(--primary);
   color: var(--on-primary);

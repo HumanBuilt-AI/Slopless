@@ -20,6 +20,8 @@ export type HistoryStart = HistoryBrief & {
   brief_id: string
   created: number
   expires: number
+  // Only on a finished piece added from outside a loop.
+  note?: string
 }
 export type HistoryEvent =
   | {
@@ -83,7 +85,13 @@ export interface CreativeHistory {
   get(id: string): Promise<Session | null>
   image(id: string, attempt: number): Promise<string | null>
   update(id: string, version: number, choice: Choice | null): Promise<boolean>
+  // Saves a finished piece as its own session. False when that ID was already used.
+  add(id: string, brief: HistoryStart, image: string): Promise<boolean>
 }
+export const finishedPhase = 'finished'
+export const finishedEvents: HistoryEvent[] = [
+  { kind: 'image', attempt: 1, model: 'upload', estimate: null, tokens: null },
+]
 export const historyAction = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('list'),

@@ -1,5 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { CreativeHistory, HistoryUpdate } from './creative-history'
+import {
+  finishedEvents,
+  finishedPhase,
+  type CreativeHistory,
+  type HistoryUpdate,
+} from './creative-history'
 
 export function localHistory(db: DatabaseSync): CreativeHistory {
   return {
@@ -36,6 +41,30 @@ export function localHistory(db: DatabaseSync): CreativeHistory {
           : db.prepare('DELETE FROM creative_history WHERE id=? AND version=?').run(id, version)
         ).changes === 1
       )
+    },
+    async add(id, brief, image) {
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        const { changes } = db
+          .prepare(
+            'INSERT OR IGNORE INTO creative_history(id,project,task,created,brief,phase,events) VALUES(?,?,?,?,?,?,?)',
+          )
+          .run(
+            id,
+            brief.project,
+            brief.task,
+            brief.created,
+            JSON.stringify(brief),
+            finishedPhase,
+            JSON.stringify(finishedEvents),
+          )
+        if (changes) db.prepare('INSERT INTO creative_art VALUES(?,1,?)').run(id, image)
+        db.exec('COMMIT')
+        return changes === 1
+      } catch (error) {
+        db.exec('ROLLBACK')
+        throw error
+      }
     },
   }
 }
