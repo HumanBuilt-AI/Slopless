@@ -257,7 +257,7 @@
 .helper-starters button {
   padding: 8px 14px;
   border: 0;
-  border-radius: 18px;
+  border-radius: var(--control);
   background: var(--tint);
   box-shadow: var(--edge);
   text-align: left;
@@ -274,7 +274,7 @@
   gap: 8px;
   margin: 0 12px;
   padding: 6px 6px 6px 16px;
-  border-radius: 22px;
+  border-radius: 18px;
   background: rgb(13 11 9 / 30%);
   box-shadow: var(--edge);
 }

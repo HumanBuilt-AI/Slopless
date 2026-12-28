@@ -8,13 +8,12 @@
   max-width: 100%;
   padding: 6px;
   overflow: hidden;
-  border-radius: 26px;
+  border-radius: 18px;
   background: var(--surface);
   box-shadow: var(--edge);
 }
 .source-stack[data-open] {
   width: calc(100% + 0px);
-  border-radius: 20px;
 }
 .source-bar {
   position: relative;
@@ -29,7 +28,7 @@
   position: absolute;
   inset: 0;
   width: 100%;
-  border-radius: 20px;
+  border-radius: var(--control);
   outline-offset: -3px;
 }
 .source-bar .source-toggle {
@@ -80,7 +79,7 @@
 .source-arrows button {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--control);
   outline-offset: -3px;
 }
 .source-arrows button:hover {
@@ -177,9 +176,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .source-stack {
     --ease: cubic-bezier(0.25, 0.9, 0.3, 1);
-    transition:
-      width 380ms var(--ease),
-      border-radius 380ms var(--ease);
+    transition: width 380ms var(--ease);
   }
   .source-mark,
   .source-mark::after,

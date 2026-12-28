@@ -21,6 +21,7 @@
   --primary-hover: #ff7a2b;
   --primary-active: #e96717;
   --selected: #f2ede4;
+  /* The corner of every button, icon buttons included. Highlights inside a tab bar are tighter to fit it. */
   --control: 12px;
   --tint: rgb(242 226 205 / 11%);
   --hover: rgb(242 226 205 / 18%);
@@ -332,7 +333,7 @@ nav button:not(.icon) {
   gap: 12px;
   min-height: 44px;
   padding: 9px 14px;
-  border-radius: 14px;
+  border-radius: var(--control);
   text-align: left;
   font-weight: 400;
   letter-spacing: -0.012em;
@@ -395,7 +396,7 @@ nav .group-title .group-toggle {
   min-height: 36px;
   padding: 0 10px;
   margin-left: -10px;
-  border-radius: 10px;
+  border-radius: var(--control);
   font-weight: inherit;
   letter-spacing: inherit;
 }
@@ -433,7 +434,7 @@ nav .active-key {
 }
 nav button.account {
   background: rgb(242 226 205 / 6%);
-  border-radius: 12px;
+  border-radius: var(--control);
   padding: 10px 12px;
   margin-top: 8px;
   gap: 10px;
@@ -557,10 +558,6 @@ footer,
 .btn:not(:disabled):hover {
   background-color: var(--hover);
 }
-/* Every primary button, delete confirmations included, has squarer corners than the rest. */
-.btn.primary {
-  border-radius: 6px;
-}
 .btn.primary:not(.danger-bg) {
   position: relative;
   color: var(--on-primary);
@@ -636,7 +633,7 @@ footer,
   justify-content: center;
   width: 36px;
   height: 36px;
-  border-radius: 50%;
+  border-radius: var(--control);
   flex: none;
 }
 .controls {
@@ -1456,7 +1453,7 @@ code {
   gap: 10px;
   overflow-wrap: anywhere;
   padding: 5px;
-  border-radius: 9px;
+  border-radius: var(--control);
 }
 .pick-row:hover,
 .pick-row[data-picked='true'] {

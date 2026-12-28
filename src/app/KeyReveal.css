@@ -42,7 +42,7 @@
   height: 44px;
   display: grid;
   place-items: center;
-  border-radius: 12px;
+  border-radius: var(--control);
   flex: none;
 }
 .key-reveal button {

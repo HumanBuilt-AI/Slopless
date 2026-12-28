@@ -11,7 +11,7 @@ nav .setup-reminder button:not(.icon) {
   font-size: 13px;
   line-height: 1.3;
   min-height: 38px;
-  border-radius: 10px;
+  border-radius: var(--control);
 }
 nav .setup-reminder button:first-child {
   font-weight: 620;

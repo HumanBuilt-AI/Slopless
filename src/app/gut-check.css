@@ -112,7 +112,7 @@ dialog:has(.gut) > section {
   width: min(31%, 135px);
   font-size: clamp(12px, 3vw, 15px);
   padding: 6px 0;
-  border-radius: 16px;
+  border-radius: var(--control);
   line-height: 1.4;
 }
 .gut-buttons button:hover {
