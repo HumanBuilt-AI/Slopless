@@ -12,11 +12,11 @@ import {
   reviewRound,
   status,
 } from './creative-loop'
-import { blocked, preflight, profile } from '../lib/spending'
+import { blocked, preflight } from '../lib/spending'
 import { generate, providers, imageProfile } from './generate'
 import { z } from 'zod'
 import { styleImage } from './style-image'
-import { director } from './autonomy'
+import { director, directorChoice, directorProfile } from './autonomy'
 import { currentSettings, resolveDirection } from '../lib/directions'
 import { digest, invite, demoImage, linkMinutes, type Store } from '../lib/store'
 import {
@@ -345,11 +345,16 @@ export function createSloplessServer(store: Store, origin: string) {
         inputSchema: {
           ...selectionFields,
           ...planFields,
+          director_provider: directorChoice
+            .optional()
+            .describe(
+              'Autonomous only. Choose claude or gemini for planning and all reviews, independently of the image provider. Omit to use the server default.',
+            ),
           execution: z
             .enum(['agent', 'autonomous'])
             .default('agent')
             .describe(
-              'Autonomous runs in the background with separate paid Claude planning and visual reviews. Requires opt-in saving, final checkpoint, preview and explicit approval of both providers.',
+              'Autonomous runs in the background with separate paid planning and visual reviews. Requires opt-in saving, final checkpoint, preview and explicit approval of both providers.',
             ),
           preview_id: z
             .string()
@@ -374,6 +379,7 @@ export function createSloplessServer(store: Store, origin: string) {
       async ({
         action,
         execution,
+        director_provider,
         preview_id,
         save_history,
         branch_from,
@@ -405,9 +411,9 @@ export function createSloplessServer(store: Store, origin: string) {
         let background
         if (execution === 'autonomous') {
           const owner = store.generationOwner
-          const model = director(owner)
+          const model = director(owner, director_provider)
           if (!owner || !model)
-            throw Error('Autonomous generation is not enabled for this account.')
+            throw Error('The selected director is unavailable for this account.')
           if (Buffer.byteLength(brief.text) > 32000)
             throw Error('Shorten the brief for autonomous generation.')
           const hashes = await Promise.all(
@@ -420,14 +426,15 @@ export function createSloplessServer(store: Store, origin: string) {
             }),
           )
           background = { owner, model, hashes, preview_id }
-        } else if (preview_id) throw Error('Use execution autonomous with a background preview ID.')
+        } else if (preview_id || director_provider)
+          throw Error('Use execution autonomous with a director or preview ID.')
         const attempts = Math.min(max_calls, concepts + refinements)
         const spending = await preflight([
           ...Array<string>(attempts).fill(imageProfile(provider)),
           ...(background
             ? [
-                profile('claude-plan', background.model),
-                ...Array<string>(attempts).fill(profile('claude-review', background.model)),
+                directorProfile(background.model, 'plan'),
+                ...Array<string>(attempts).fill(directorProfile(background.model, 'review')),
               ]
             : []),
         ])

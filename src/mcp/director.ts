@@ -1,7 +1,7 @@
-import { profile, reserveSpend } from '../lib/spending'
+import { reserveSpend } from '../lib/spending'
 import { getVercelOidcTokenSync } from '@vercel/oidc'
 import { z } from 'zod'
-import { concept } from './autonomy'
+import { concept, directorProfile, directorProvider } from './autonomy'
 import { reviewFields, weights } from './creative-loop'
 
 const critique = z.strictObject({
@@ -13,13 +13,35 @@ const critique = z.strictObject({
 })
 export const directions = (count: number) =>
   z.strictObject({ concepts: z.array(concept).length(count) })
-export async function askClaude(
+const tokenCount = z.number().int().nonnegative()
+const geminiResponse = z.object({
+  candidates: z
+    .array(
+      z.object({
+        finishReason: z.literal('STOP'),
+        content: z.object({
+          parts: z.array(z.object({ text: z.string(), thought: z.boolean().optional() })),
+        }),
+      }),
+    )
+    .length(1),
+  usageMetadata: z.object({
+    promptTokenCount: tokenCount,
+    candidatesTokenCount: tokenCount,
+    thoughtsTokenCount: tokenCount.optional(),
+  }),
+})
+
+export async function askDirector(
   model: string,
   brief: string,
   references: string[],
   task: { kind: 'plan'; count: number } | { kind: 'review'; image: string; prompt: string },
 ) {
   const planning = task.kind === 'plan'
+  const gemini = directorProvider(model) === 'gemini'
+  const instructions = JSON.stringify({ brief, style_reference_count: references.length })
+  const maxTokens = planning ? 4096 : 1500
   const schema = planning ? directions(task.count) : critique
   const name = planning ? 'submit_concepts' : 'submit_review'
   const image = (data: string, media_type: string) => ({
@@ -35,13 +57,75 @@ export async function askClaude(
       : 'Visually judge ONLY the final image against the brief and preceding style references. Use concrete visual evidence. Give each criterion an integer 0–100. Typography is null only when lettering is out of scope. Weights: ' +
         JSON.stringify(weights) +
         '. Flag incorrect copy, facts, missing assets, distorted forms, copying or prohibited patterns as hard failures. Specify what to preserve and one actionable correction. Never claim to see absent details.',
-    'Return the requested tool result only.',
+    gemini
+      ? 'Return only JSON matching the requested schema.'
+      : 'Return the requested tool result only.',
   ].join(' ')
+  await reserveSpend(directorProfile(model, task.kind))
+  if (gemini) {
+    const key = process.env.GEMINI_API_KEY
+    if (!key) throw Error('Gemini director unavailable.')
+    const inline = (data: string, mimeType: string) => ({ inlineData: { data, mimeType } })
+    const responseJsonSchema = z.toJSONSchema(schema, {
+      target: 'draft-7',
+      override({ jsonSchema }) {
+        // Gemini accepts a subset of JSON Schema. Validate text lengths locally.
+        delete jsonSchema.minLength
+        delete jsonSchema.maxLength
+      },
+    })
+    delete responseJsonSchema.$schema
+    const response = await fetch(
+      'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent',
+      {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(90000),
+        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: instructions },
+                ...references.map((data) => inline(data, 'image/jpeg')),
+                ...(planning
+                  ? []
+                  : [
+                      { text: JSON.stringify({ artwork_prompt: task.prompt }) },
+                      inline(task.image, 'image/webp'),
+                    ]),
+              ],
+            },
+          ],
+          generationConfig: {
+            candidateCount: 1,
+            maxOutputTokens: maxTokens,
+            responseMimeType: 'application/json',
+            responseJsonSchema,
+          },
+        }),
+      },
+    )
+    if (!response.ok) throw Error('Gemini director request failed.')
+    const { candidates, usageMetadata: usage } = geminiResponse.parse(await response.json())
+    const text = candidates[0].content.parts
+      .filter((p) => !p.thought)
+      .map((p) => p.text)
+      .join('')
+    return {
+      value: schema.parse(JSON.parse(text)),
+      usage: {
+        input_tokens: usage.promptTokenCount,
+        output_tokens: usage.candidatesTokenCount + (usage.thoughtsTokenCount ?? 0),
+      },
+    }
+  }
   const gateway = model.startsWith('anthropic/')
   const endpoint = gateway
     ? 'https://ai-gateway.vercel.sh/v1/messages'
     : 'https://api.anthropic.com/v1/messages'
-  await reserveSpend(profile(planning ? 'claude-plan' : 'claude-review', model))
   const response = await fetch(endpoint, {
     method: 'POST',
     redirect: 'error',
@@ -57,7 +141,7 @@ export async function askClaude(
       model,
       ...(gateway ? { providerOptions: { gateway: { only: ['anthropic'] } } } : {}),
       system,
-      max_tokens: planning ? 4096 : 1500,
+      max_tokens: maxTokens,
       tools: [
         {
           name,
@@ -74,7 +158,7 @@ export async function askClaude(
           content: [
             {
               type: 'text',
-              text: JSON.stringify({ brief, style_reference_count: references.length }),
+              text: instructions,
             },
             ...references.map((data) => image(data, 'image/jpeg')),
             ...(planning

@@ -1,4 +1,11 @@
-import { automation, previewId, quote, type Automation } from './autonomy'
+import {
+  automation,
+  directorProvider,
+  directorTokens,
+  previewId,
+  quote,
+  type Automation,
+} from './autonomy'
 import type { HistoryBrief, HistoryUpdate } from '../lib/creative-history'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
@@ -43,7 +50,7 @@ export const planFields = {
     .boolean()
     .default(false)
     .describe(
-      'User approved this plan, references, sharing and paid call limits, including Claude planning and critiques for autonomous execution.',
+      'User approved this plan, references, sharing and paid call limits, including planning and critiques for autonomous execution.',
     ),
 }
 export const loopStep = {
@@ -183,9 +190,17 @@ function summary(s: State) {
     ...(worker
       ? {
           execution: 'autonomous',
-          claude_model: worker.model,
-          claude_requests: worker.calls,
-          claude_tokens: { input: worker.inputTokens, output: worker.outputTokens },
+          director_provider: directorProvider(worker.model),
+          director_model: worker.model,
+          director_requests: worker.calls,
+          director_tokens: { input: worker.inputTokens, output: worker.outputTokens },
+          ...(directorProvider(worker.model) === 'claude'
+            ? {
+                claude_model: worker.model,
+                claude_requests: worker.calls,
+                claude_tokens: { input: worker.inputTokens, output: worker.outputTokens },
+              }
+            : {}),
           progress: active(s)
             ? (worker.pending ?? (s.phase === 'review' ? 'awaiting critique' : 'queued'))
             : s.phase,
@@ -269,7 +284,7 @@ export async function startLoop(
           preview_id: confirmation,
           charges: costs,
           workflow: [
-            'Claude plans distinct concepts and critiques each image. The worker edits the best eligible image using its critique. If none qualify, it generates a new correction. Check Creative history for results.',
+            'The selected director plans distinct concepts and critiques each image. The worker edits the best eligible image using its critique. If none qualify, it generates a new correction. Check Creative history for results.',
           ],
         }
       : {}),
@@ -483,9 +498,7 @@ export async function reviewRound(db: LoopStore, r: Assessment, claim?: Snapshot
       ...result,
       scores: r.scores,
       hard_failures: r.hard_failures,
-      ...(s.worker
-        ? { claudeTokens: { input: s.worker.inputTokens, output: s.worker.outputTokens } }
-        : {}),
+      ...(s.worker ? directorTokens(s.worker) : {}),
       observation: r.observation,
       preserve: r.preserve,
       change: r.change,

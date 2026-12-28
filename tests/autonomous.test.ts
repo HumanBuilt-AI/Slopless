@@ -437,3 +437,219 @@ test('a blocked preview cannot start now or after reconciliation, and the worker
   assert.equal(await tick(worker()), 'interrupted')
   assert.equal(requests, 0)
 })
+
+test('one Gemini poster reserves both Claude stages and never falls back to OpenAI', async (t) => {
+  process.env.GEMINI_API_KEY = 'fake'
+  t.after(() => {
+    delete process.env.GEMINI_API_KEY
+    delete process.env.VERCEL_OIDC_TOKEN
+  })
+  const { worker, start, run, db } = await fixture(t)
+  const model = 'anthropic/claude-sonnet-4.6'
+  process.env.SLOPLESS_CLAUDE_MODEL = model
+  process.env.VERCEL_OIDC_TOKEN = 'mock-identity'
+  const plan = { provider: 'gemini', concepts: 1, max_calls: 1, refinements: 0 }
+  const profiles = [
+    'v1:claude-plan:' + model,
+    'v1:gemini-image:gemini-nano-banana-3',
+    'v1:claude-review:' + model,
+  ]
+  const holds = [3070000, 2170000, 3030000]
+  let balance = 10_000_000 - 540_000
+  let calls = 0
+  const tickets = new Set<string>()
+  t.mock.method(ledger, 'request', async (names: string[], ticket: string | null) => {
+    if (!ticket) {
+      if (names[0] === 'v1:openai-image:gpt-image-2') return { state: 'unbounded' }
+      assert.deepEqual(names, [profiles[1], profiles[0], profiles[2]])
+      return { state: 'available', maximum: 8270000, remaining: balance }
+    }
+    assert.deepEqual(names, [profiles[calls]])
+    assert.equal(tickets.size, calls)
+    tickets.add(ticket)
+    const maximum = holds[calls]
+    balance -= maximum
+    return { state: 'reserved', ticket, maximum, remaining: balance }
+  })
+  const w = worker()
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    const step = calls++
+    assert.equal(tickets.size, calls)
+    assert.equal(init.redirect, 'error')
+    const body = JSON.parse(String(init.body))
+    if (step === 1) {
+      assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/interactions')
+      assert.equal(body.model, 'gemini-nano-banana-3')
+      assert.equal(body.store, false)
+      assert.deepEqual(
+        body.input.map((p: { type: string }) => p.type),
+        ['text', 'image'],
+      )
+      assert.equal(body.tools, undefined)
+      const data = (await w.image()).toString('base64')
+      return Response.json({
+        steps: [{ type: 'model_output', content: [{ type: 'image', data }] }],
+      })
+    }
+    assert.equal(url, 'https://ai-gateway.vercel.sh/v1/messages')
+    assert.deepEqual(body.providerOptions.gateway, { only: ['anthropic'] })
+    assert.equal(body.model, model)
+    assert.equal(body.max_tokens, step === 0 ? 4096 : 1500)
+    return step === 0 ? answer({ concepts: concepts.slice(0, 1) }, true) : answer(critique)
+  })
+  const preview = await run(plan)
+  assert.deepEqual(preview.spending, {
+    state: 'available',
+    maximum_usd: 8.27,
+    remaining_usd: 9.46,
+    limit_usd: 10,
+  })
+  assert.equal(tickets.size, 0)
+  assert.equal(calls, 0)
+  await run(
+    {
+      ...plan,
+      provider: 'openai',
+      action: 'start',
+      approved: true,
+      preview_id: preview.preview_id,
+    },
+    false,
+  )
+  const loop = await start(plan)
+  for (const phase of ['planned', 'generated', 'reviewed', 'idle'])
+    assert.equal(await tick(w, loop), phase)
+  assert.equal(calls, 3)
+  assert.equal(balance, 1190000)
+  assert.equal((await db.history!.get(loop))?.brief.provider, 'gemini')
+})
+
+for (const provider of ['gemini', 'openai'] as const) {
+  test('Gemini directs ' + provider + ' images and records its own usage', async (t) => {
+    process.env.GEMINI_API_KEY = 'fake-google'
+    process.env.SLOPLESS_GEMINI_DIRECTOR_ESTIMATE_USD = '0.01'
+    t.after(() => {
+      delete process.env.GEMINI_API_KEY
+      delete process.env.SLOPLESS_GEMINI_DIRECTOR_ESTIMATE_USD
+      delete process.env.SLOPLESS_DIRECTOR_PROVIDER
+    })
+    const { run, start, worker, db } = await fixture(t)
+    const plan = {
+      provider,
+      director_provider: 'gemini',
+      concepts: 1,
+      refinements: 0,
+      max_calls: 1,
+    }
+    const model = 'gemini-3.6-flash'
+    const imageProfile =
+      provider === 'gemini' ? 'v1:gemini-image:gemini-nano-banana-3' : 'v1:openai-image:gpt-image-2'
+    const names = ['v1:gemini-plan:' + model, imageProfile, 'v1:gemini-review:' + model]
+    const reservations: string[] = []
+    t.mock.method(ledger, 'request', async (profiles: string[], ticket: string | null) => {
+      if (!ticket) return { state: 'available', maximum: 500000, remaining: 9000000 }
+      reservations.push(...profiles)
+      return { state: 'reserved', ticket, maximum: 100000, remaining: 8000000 }
+    })
+    const w = worker()
+    const calls: string[] = []
+    t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+      const i = calls.length
+      calls.push(url)
+      assert.deepEqual(reservations, names.slice(0, i + 1))
+      if (i === 1) {
+        const data = (await w.image()).toString('base64')
+        if (provider === 'openai') {
+          assert.equal(url, 'https://api.openai.com/v1/images/edits')
+          return Response.json({ data: [{ b64_json: data }] })
+        }
+        assert.equal(url, 'https://generativelanguage.googleapis.com/v1beta/interactions')
+        return Response.json({
+          steps: [{ type: 'model_output', content: [{ type: 'image', data }] }],
+        })
+      }
+      assert.equal(
+        url,
+        'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent',
+      )
+      assert.equal(init.redirect, 'error')
+      assert.equal(new Headers(init.headers).get('x-goog-api-key'), 'fake-google')
+      const { generationConfig: c, contents } = JSON.parse(String(init.body))
+      assert.equal(c.maxOutputTokens, i === 0 ? 4096 : 1500)
+      assert.equal(c.candidateCount, 1)
+      assert.equal(c.responseMimeType, 'application/json')
+      assert.ok(c.responseJsonSchema.properties[i === 0 ? 'concepts' : 'scores'])
+      assert.equal(contents[0].parts[1].inlineData.mimeType, 'image/jpeg')
+      if (i === 2) assert.equal(contents[0].parts.at(-1).inlineData.mimeType, 'image/webp')
+      const text = JSON.stringify(i === 0 ? { concepts: concepts.slice(0, 1) } : critique)
+      return Response.json({
+        candidates: [
+          {
+            finishReason: 'STOP',
+            content: { parts: [{ text: 'discard', thought: true }, { text }] },
+          },
+        ],
+        usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 50, thoughtsTokenCount: 5 },
+      })
+    })
+    const preview = await run(plan)
+    const charges = preview.charges as Record<string, unknown>
+    assert.equal(charges.model, model)
+    assert.equal(charges.director_requests, 2)
+    assert.equal(charges.director_estimate_usd, 0.02)
+    assert.equal(charges.claude_requests, undefined)
+    assert.match(String(charges.sharing), /Google receives the saved brief/)
+    await run(
+      {
+        ...plan,
+        action: 'start',
+        approved: true,
+        director_provider: 'claude',
+        preview_id: preview.preview_id,
+      },
+      false,
+    )
+    await run({ ...plan, execution: 'agent' }, false)
+    assert.equal(calls.length, 0)
+    process.env.SLOPLESS_DIRECTOR_PROVIDER = 'gemini'
+    delete process.env.ANTHROPIC_API_KEY
+    delete process.env.SLOPLESS_CLAUDE_MODEL
+    const loop = await start({ ...plan, director_provider: undefined })
+    process.env.SLOPLESS_DIRECTOR_PROVIDER = 'claude'
+    for (const phase of ['planned', 'generated', 'reviewed', 'idle'])
+      assert.equal(await tick(w, loop), phase)
+    assert.deepEqual(reservations, names)
+    const final = await status(db.loops!)
+    assert.ok('director_provider' in final)
+    assert.equal(final.director_provider, 'gemini')
+    assert.deepEqual(final.director_tokens, { input: 200, output: 110 })
+    assert.equal('claude_model' in final, false)
+    const saved = await db.history!.get(loop)
+    assert.equal(saved?.brief.autonomous?.director_provider, 'gemini')
+    assert.deepEqual(saved?.events.find((e) => e.kind === 'review')?.directorTokens, {
+      input: 200,
+      output: 110,
+    })
+  })
+}
+
+test('missing credentials or invalid Gemini output never triggers a Claude retry', async (t) => {
+  delete process.env.GEMINI_API_KEY
+  const { run, worker, start } = await fixture(t)
+  const plan = { director_provider: 'gemini' }
+  await run(plan, false)
+  process.env.GEMINI_API_KEY = 'mock'
+  t.after(() => {
+    delete process.env.GEMINI_API_KEY
+  })
+  const loop = await start(plan)
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    calls++
+    assert.match(url, /googleapis.com/)
+    return Response.json({ candidates: [{ finishReason: 'MAX_TOKENS' }] })
+  })
+  assert.equal(await tick(worker(), loop), 'interrupted')
+  assert.equal(await tick(worker(), loop), 'idle')
+  assert.equal(calls, 1)
+})

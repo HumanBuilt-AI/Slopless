@@ -1,7 +1,7 @@
 import type { CreativeHistory, Session } from '../lib/creative-history'
 import { digest, type LoopStore } from '../lib/store'
-import { director } from './autonomy'
-import { askClaude } from './director'
+import { director, directorProvider, directorTokens } from './autonomy'
+import { askDirector } from './director'
 import { generate, providers } from './generate'
 import { read, reserve, reviewRound, save, settle, type Snapshot } from './creative-loop'
 import { styleImage } from './style-image'
@@ -64,8 +64,10 @@ export async function tick(db: WorkerStore, expectedLoop?: string) {
     s.checkpoint !== 'final' ||
     s.max_calls > 4 ||
     s.phase === 'generating' ||
-    (!worker.model.startsWith('anthropic/') && !process.env.ANTHROPIC_API_KEY) ||
-    director(owner) !== worker.model ||
+    (directorProvider(worker.model) === 'claude' &&
+      !worker.model.startsWith('anthropic/') &&
+      !process.env.ANTHROPIC_API_KEY) ||
+    director(owner, directorProvider(worker.model)) !== worker.model ||
     !providers(owner).includes(s.provider)
   )
     return interrupt(row)
@@ -127,7 +129,7 @@ export async function tick(db: WorkerStore, expectedLoop?: string) {
     worker.since = Date.now()
     worker.calls++
     claim = await save(loops, row.revision, s)
-    const { value, usage } = await askClaude(
+    const { value, usage } = await askDirector(
       worker.model,
       session.brief.text,
       images,
@@ -147,7 +149,7 @@ export async function tick(db: WorkerStore, expectedLoop?: string) {
           kind: 'plan',
           attempt: 0,
           concepts: value.concepts,
-          claudeTokens: { input: worker.inputTokens, output: worker.outputTokens },
+          ...directorTokens(worker),
         },
       })
       return 'planned'

@@ -15,10 +15,13 @@ export type HistoryBrief = {
 export type HistoryStart = HistoryBrief & {
   autonomous?: {
     model: string
-    claude_requests: number
+    director_provider?: 'gemini' | 'claude'
+    director_requests?: number
+    director_estimate_usd?: number | null
+    claude_requests?: number
     image_attempts: number
     image_estimate_usd: number | null
-    claude_estimate_usd: number | null
+    claude_estimate_usd?: number | null
   }
   provider: string
   concepts: number
@@ -35,7 +38,8 @@ export type HistoryEvent =
       kind: 'plan'
       attempt: 0
       concepts: { name: string; rationale: string; prompt: string }[]
-      claudeTokens: { input: number; output: number }
+      directorTokens?: { input: number; output: number }
+      claudeTokens?: { input: number; output: number }
     }
   | {
       kind: 'request'
@@ -56,6 +60,7 @@ export type HistoryEvent =
     }
   | {
       kind: 'review'
+      directorTokens?: { input: number; output: number }
       claudeTokens?: { input: number; output: number }
       attempt: number
       score: number
