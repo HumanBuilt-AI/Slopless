@@ -1,3 +1,4 @@
+import { preflight, profile } from '@/lib/spending'
 import { historyRequest } from '@/lib/creative-history'
 import { finishedFields, saveFinished } from '@/lib/finished'
 import { searchImages, webPreview } from '@/lib/web-images'
@@ -84,7 +85,11 @@ export async function GET(req: Request) {
       settings: currentSettings(await store.settings(), library),
       gutPreview,
       setupScope: store.setupScope,
-      vision: !store.guest && Boolean(process.env.OPENAI_API_KEY),
+      vision:
+        !store.guest &&
+        Boolean(process.env.OPENAI_API_KEY) &&
+        (await preflight([profile('openai-vision', process.env.OPENAI_MODEL || 'gpt-6-luna')]))
+          .state === 'available',
       keyActive: store.key?.('state') ?? false,
     })
   } catch (e) {

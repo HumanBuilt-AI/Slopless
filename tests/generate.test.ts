@@ -1,3 +1,4 @@
+import { simulateBudget } from './spending-fixture'
 import { historyRequest } from '../src/lib/creative-history'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -20,7 +21,8 @@ test('generation is opt-in per owner and provider', () => {
   assert.deepEqual(providers('other'), [])
   assert.deepEqual(providers('owner'), ['gemini'])
 })
-test('both providers accept selected references and return MCP images', async () => {
+test('both providers accept selected references and return MCP images', async (t) => {
+  simulateBudget(t)
   const data = (
     await sharp({ create: { width: 10, height: 10, channels: 3, background: 'red' } })
       .jpeg()
@@ -51,6 +53,7 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   process.env.SLOPLESS_IMAGE_USERS = 'owner'
   process.env.OPENAI_API_KEY = 'fake'
   delete process.env.GEMINI_API_KEY
+  simulateBudget(t)
   const dir = mkdtempSync(join(tmpdir(), 'slopless-artwork-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const db = localStore(dir)

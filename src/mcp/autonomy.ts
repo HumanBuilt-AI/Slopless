@@ -35,7 +35,7 @@ export function quote(provider: Provider, model: string, count: number) {
     image_estimate_usd: price('SLOPLESS_' + provider.toUpperCase() + '_ESTIMATE_USD', count),
     claude_estimate_usd: price('SLOPLESS_CLAUDE_ESTIMATE_USD', 1 + count),
     billing:
-      'Separate Claude and image charges. Estimates are optional, not spending caps. Null means unknown.',
+      'Claude and image charges share a $10 limit. Estimates do not authorize spending. Null means unknown.',
     sharing:
       (model.startsWith('anthropic/')
         ? 'Vercel AI Gateway and Anthropic receive'

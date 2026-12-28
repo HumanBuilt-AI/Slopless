@@ -1,3 +1,4 @@
+import { profile, reserveSpend } from '@/lib/spending'
 import OpenAI from 'openai'
 import { access, failure } from '@/lib/server'
 import { guideAnswer, instructions } from '@/lib/helper'
@@ -42,12 +43,19 @@ export async function POST(req: Request) {
 
     const stop = new AbortController()
     req.signal.addEventListener('abort', () => stop.abort())
-    const client = new OpenAI({ maxRetries: 1, timeout: 30_000 })
+    const client = new OpenAI({
+      maxRetries: 0,
+      timeout: 30_000,
+      baseURL: 'https://api.openai.com/v1',
+      fetchOptions: { redirect: 'error' },
+    })
     let events
     try {
+      const model = process.env.OPENAI_HELPER_MODEL || 'gpt-6-luna'
+      await reserveSpend(profile('openai-helper', model))
       events = await client.responses.create(
         {
-          model: process.env.OPENAI_HELPER_MODEL || 'gpt-6-luna',
+          model,
           store: false,
           stream: true,
           max_output_tokens: 1500,

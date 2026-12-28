@@ -1,3 +1,4 @@
+import { simulateBudget } from './spending-fixture'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -22,6 +23,7 @@ const seen = {
   tags: ['packaging', 'kraft'],
 }
 function openai(t: TestContext, answer: () => object | null) {
+  simulateBudget(t)
   process.env.OPENAI_API_KEY = 'test-key'
   t.after(() => delete process.env.OPENAI_API_KEY)
   t.mock.method(console, 'error', () => {})

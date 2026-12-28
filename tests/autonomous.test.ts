@@ -1,3 +1,5 @@
+import { ledger } from '../src/lib/spending'
+import { simulateBudget } from './spending-fixture'
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { execFileSync } from 'node:child_process'
@@ -14,6 +16,7 @@ import { tick } from '../src/mcp/worker'
 import { read, save, status } from '../src/mcp/creative-loop'
 
 async function fixture(t: TestContext) {
+  simulateBudget(t)
   Object.assign(process.env, {
     SLOPLESS_IMAGE_USERS: 'local',
     SLOPLESS_AUTONOMOUS_USERS: 'local',
@@ -245,6 +248,8 @@ test('a disconnected client can leave the job to independent worker processes', 
   writeFileSync(
     mock,
     `
+    const {ledger}=await import('file://'+process.cwd()+'/src/lib/spending.ts')
+    ledger.request=async (_,ticket)=>({state:'reserved',ticket,maximum:1,remaining:9999999})
     globalThis.fetch=async (url,init)=>{
       if(url==='https://api.openai.com/v1/images/edits'){
         const data=await init.body.get('image[]').arrayBuffer()
@@ -260,7 +265,7 @@ test('a disconnected client can leave the job to independent worker processes', 
   for (const step of ['planned', 'generated', 'reviewed']) {
     const out = execFileSync(
       process.execPath,
-      ['--import', mock, '--import', 'tsx', 'scripts/creative-worker.ts', '--once'],
+      ['--import', 'tsx', '--import', mock, 'scripts/creative-worker.ts', '--once'],
       {
         env: {
           ...process.env,
@@ -398,4 +403,37 @@ test('hosted queue completes a one-image batch through Claude on Vercel after di
   assert.equal(claude, 2)
   assert.equal((await status(store)).phase, 'budget_reached')
   assert.equal((await db.history!.get(job.loop))?.winner, 1)
+})
+
+test('a blocked preview cannot start now or after reconciliation, and the worker rechecks each request', async (t) => {
+  const { run, db, worker, start } = await fixture(t)
+  let locked = true
+  let requests = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    requests++
+    throw Error('Never contact a provider')
+  })
+  t.mock.method(ledger, 'request', async (profiles: string[], ticket: string | null) => {
+    if (!ticket) {
+      assert.deepEqual(profiles.sort(), [
+        'v1:claude-plan:claude-test',
+        ...Array(3).fill('v1:claude-review:claude-test'),
+        ...Array(3).fill('v1:openai-image:gpt-image-2'),
+      ])
+    }
+    return locked
+      ? { state: 'unreconciled' }
+      : { state: 'available', maximum: 100, remaining: 1000 }
+  })
+  const preview = await run()
+  assert.deepEqual(preview.spending, { limit_usd: 10, state: 'unreconciled' })
+  const attempt = { action: 'start', approved: true, preview_id: preview.preview_id }
+  await run(attempt, false)
+  assert.equal(await read(db.loops!), null)
+  locked = false
+  await run(attempt, false)
+  await start()
+  locked = true
+  assert.equal(await tick(worker()), 'interrupted')
+  assert.equal(requests, 0)
 })
