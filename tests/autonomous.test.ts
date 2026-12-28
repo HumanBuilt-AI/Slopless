@@ -1,0 +1,401 @@
+import assert from 'node:assert/strict'
+import { test, type TestContext } from 'node:test'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
+import sharp from 'sharp'
+import { localStore } from '../src/lib/local'
+import { createSloplessServer } from '../src/mcp/server'
+import { tick } from '../src/mcp/worker'
+import { read, save, status } from '../src/mcp/creative-loop'
+
+async function fixture(t: TestContext) {
+  Object.assign(process.env, {
+    SLOPLESS_IMAGE_USERS: 'local',
+    SLOPLESS_AUTONOMOUS_USERS: 'local',
+    SLOPLESS_CLAUDE_MODEL: 'claude-test',
+    ANTHROPIC_API_KEY: 'mock',
+    OPENAI_API_KEY: 'mock',
+    SLOPLESS_OPENAI_ESTIMATE_USD: '0.10',
+    SLOPLESS_CLAUDE_ESTIMATE_USD: '0.02',
+  })
+  delete process.env.VERCEL_ENV
+  const dir = mkdtempSync(join(tmpdir(), 'slopless-director-'))
+  const db = localStore(dir)
+  const server = createSloplessServer(db, 'http://127.0.0.1')
+  const [left, right] = InMemoryTransport.createLinkedPair()
+  const client = new Client({ name: 'pilot', version: '1' })
+  t.after(async () => {
+    await client.close()
+    await server.close()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  await server.connect(left)
+  await client.connect(right)
+  async function tool(name: string, args: Record<string, unknown>, ok = true) {
+    const result = CallToolResultSchema.parse(await client.callTool({ name, arguments: args }))
+    assert.equal(!result.isError, ok, JSON.stringify(result.content[0]))
+    return result.structuredContent ?? {}
+  }
+  const selection = {
+    project: 'Studio site',
+    task: 'Make a botanical print',
+    reference_ids: ['example-forma'],
+  }
+  const { brief_id } = await tool('get_design_brief', selection)
+  const plan = {
+    ...selection,
+    brief_id,
+    provider: 'openai',
+    style_ids: selection.reference_ids,
+    execution: 'autonomous',
+    save_history: true,
+    checkpoint: 'final',
+    concepts: 2,
+    refinements: 1,
+    max_calls: 3,
+  }
+  const run = (changes: object = {}, ok = true) =>
+    tool('start_creative_loop', { ...plan, ...changes }, ok)
+  const start = async (changes: object = {}) => {
+    const { preview_id } = await run(changes)
+    const { loop_id } = await run({ ...changes, action: 'start', approved: true, preview_id })
+    return String(loop_id)
+  }
+  const ref = (await db.list()).references.find((x) => x.id === 'example-forma')!
+  const worker = () => ({
+    owner: 'local',
+    loops: localStore(dir).loops!,
+    history: localStore(dir).history!,
+    image: () => db.image(ref),
+  })
+  return { db, plan, tool, run, start, worker, dir, client }
+}
+
+const critique = {
+  scores: {
+    taste: 82,
+    direction: 82,
+    composition: 82,
+    originality: 82,
+    typography: null,
+    craft: 82,
+    specificity: 82,
+  },
+  observation: 'A thin pea vine curves around a stake.',
+  preserve: 'Paper grain',
+  change: 'Narrow the stake',
+  hard_failures: [] as string[],
+}
+function answer(input: unknown, plan = false) {
+  return Response.json({
+    stop_reason: 'tool_use',
+    usage: { input_tokens: 100, output_tokens: 50 },
+    content: [{ type: 'tool_use', name: plan ? 'submit_concepts' : 'submit_review', input }],
+  })
+}
+const concepts = [
+  { name: 'Ink', prompt: 'Botanical linocut', rationale: 'Organic edges from the print' },
+  { name: 'Dawn', prompt: 'Documentary photograph', rationale: 'Natural light from the reference' },
+]
+test('free previews pin the opt-in plan, references and approval to a single run', async (t) => {
+  const { run, db, tool, plan, worker } = await fixture(t)
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    throw Error('Unexpected paid call')
+  })
+  for (const bad of [
+    { save_history: false },
+    { checkpoint: 'each' },
+    { max_calls: 5 },
+    { action: 'start', approved: true },
+  ])
+    await run(bad, false)
+  const preview = await run()
+  const approved = { action: 'start', approved: true, preview_id: preview.preview_id }
+  assert.equal(preview.paid_calls, 0)
+  const charges = preview.charges as Record<string, unknown>
+  assert.equal(charges.claude_requests, 4)
+  assert.equal(charges.image_estimate_usd, 0.3)
+  assert.equal(charges.claude_estimate_usd, 0.08)
+  await run({ ...approved, target: 85 }, false)
+  await run({ ...approved, approved: false }, false)
+  assert.deepEqual(await db.history!.list(0), [])
+  const { loop_id, next } = await run(approved)
+  assert.equal(next, null)
+  await tool(
+    'generate_artwork',
+    { ...plan, loop_id, attempt: 1, approved: true, mode: 'generate', prompt: 'bypass' },
+    false,
+  )
+  await tool('creative_loop_status', { stop_loop_id: loop_id })
+  await run(approved, false)
+  assert.equal(await tick(worker()), 'idle')
+  assert.equal(calls, 0)
+})
+test('a separate worker plans, critiques actual WebPs, edits the best eligible source and saves the winner', async (t) => {
+  const { start, worker, db, tool } = await fixture(t)
+  const id = await start()
+  let images = 0,
+    claude = 0
+  const bytes = await Promise.all(
+    ['red', 'green', 'blue'].map((background) =>
+      sharp({ create: { width: 16, height: 16, channels: 3, background } })
+        .jpeg()
+        .toBuffer(),
+    ),
+  )
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (url === 'https://api.anthropic.com/v1/messages') {
+      claude++
+      const body = JSON.parse(String(init.body))
+      assert.equal(body.model, 'claude-test')
+      const content = body.messages[0].content
+      assert.equal(content[1].source.media_type, 'image/jpeg')
+      if (claude === 1) return answer({ concepts }, true)
+      assert.equal(content.at(-1).source.data, await db.history!.image(id, images))
+      assert.equal(content.at(-1).source.media_type, 'image/webp')
+      return answer({
+        ...critique,
+        hard_failures: images === 1 ? ['facts'] : [],
+        scores: images === 3 ? { ...critique.scores, taste: 100 } : critique.scores,
+      })
+    }
+    assert.equal(url, 'https://api.openai.com/v1/images/edits')
+    const form = init.body as FormData
+    const inputs = form.getAll('image[]') as File[]
+    images++
+    assert.equal(inputs.length, images === 3 ? 2 : 1)
+    if (images === 3) {
+      assert.equal(
+        Buffer.from(await inputs[0].arrayBuffer()).toString('base64'),
+        await db.history!.image(id, 2),
+      )
+      assert.match(String(form.get('prompt')), /Narrow the stake/)
+    }
+    return Response.json({ data: [{ b64_json: bytes[images - 1].toString('base64') }] })
+  })
+  assert.ok((await Promise.all([tick(worker()), tick(worker())])).includes('planned'))
+  assert.equal(claude, 1)
+  assert.ok((await Promise.all([tick(worker()), tick(worker())])).includes('generated'))
+  assert.equal(images, 1)
+  await tool('review_creative_round', { ...critique, attempt: 1, loop_id: id }, false)
+  for (const step of ['reviewed', 'generated', 'reviewed', 'generated', 'reviewed', 'idle'])
+    assert.equal(await tick(worker()), step)
+  const final = await tool('creative_loop_status', {})
+  assert.equal(final.phase, 'budget_reached')
+  assert.equal(final.winner, 3)
+  assert.equal(final.claude_requests, 4)
+  assert.equal(claude, 4)
+  assert.equal(images, 3)
+  assert.ok(!JSON.stringify(final).includes('linocut'))
+  const session = await db.history!.get(id)
+  assert.equal(session?.events.length, 10)
+  assert.equal(session?.events.filter((e) => e.kind === 'request').at(-1)?.from, 2)
+  assert.deepEqual(session?.events.filter((e) => e.kind === 'review').at(-1)?.claudeTokens, {
+    input: 400,
+    output: 200,
+  })
+})
+test('changed images, malformed planning, abandoned requests and cancellation never trigger retries', async (t) => {
+  const { start, worker, db } = await fixture(t)
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++
+    return answer({ concepts: [] }, true)
+  })
+  await start()
+  const changed = await sharp({
+    create: { width: 16, height: 16, channels: 3, background: 'blue' },
+  })
+    .jpeg()
+    .toBuffer()
+  assert.equal(await tick({ ...worker(), image: async () => changed }), 'interrupted')
+  assert.equal(calls, 0)
+  await start()
+  assert.equal(await tick(worker()), 'interrupted')
+  assert.equal(await tick(worker()), 'idle')
+  assert.equal(calls, 1)
+  await start()
+  const row = (await read(db.loops!))!
+  Object.assign(row.state.worker!, { pending: 'planning', calls: 1, since: Date.now() - 301000 })
+  await save(db.loops!, row.revision, row.state)
+  assert.equal(await tick(worker()), 'interrupted')
+  assert.equal(calls, 1)
+  const id = await start()
+  t.mock.method(globalThis, 'fetch', async () => {
+    await status(db.loops!, id)
+    return answer({ concepts }, true)
+  })
+  assert.equal(await tick(worker()), 'superseded')
+  assert.equal((await db.history!.get(id))?.phase, 'stopped')
+  assert.equal(await tick(worker()), 'idle')
+})
+
+test('a disconnected client can leave the job to independent worker processes', async (t) => {
+  const { db, dir, client, start } = await fixture(t)
+  const id = await start({ concepts: 1, refinements: 1, target: 80, max_calls: 2 })
+  await client.close()
+  const mock = join(dir, 'fake-providers.mjs')
+  writeFileSync(
+    mock,
+    `
+    globalThis.fetch=async (url,init)=>{
+      if(url==='https://api.openai.com/v1/images/edits'){
+        const data=await init.body.get('image[]').arrayBuffer()
+        return Response.json({data:[{b64_json:Buffer.from(data).toString('base64')}]})
+      }
+      if(url!=='https://api.anthropic.com/v1/messages')throw Error('Unexpected request')
+      const name=JSON.parse(init.body).tool_choice.name
+      const input=name==='submit_concepts'?{concepts:${JSON.stringify(concepts.slice(0, 1))}}:${JSON.stringify(critique)}
+      return Response.json({stop_reason:'tool_use',usage:{input_tokens:1,output_tokens:1},content:[{type:'tool_use',name,input}]})
+    }
+  `,
+  )
+  for (const step of ['planned', 'generated', 'reviewed']) {
+    const out = execFileSync(
+      process.execPath,
+      ['--import', mock, '--import', 'tsx', 'scripts/creative-worker.ts', '--once'],
+      {
+        env: {
+          ...process.env,
+          SLOPLESS_DATA_DIR: dir,
+          NEXT_PUBLIC_SUPABASE_URL: '',
+          SUPABASE_SECRET_KEY: '',
+        },
+        encoding: 'utf8',
+        timeout: 20000,
+      },
+    )
+    assert.match(out, new RegExp(step))
+  }
+  const saved = await db.history!.get(id)
+  assert.equal(saved?.phase, 'target_met')
+  assert.equal(saved?.winner, 1)
+  assert.equal(saved?.events.filter((e) => e.kind === 'image').length, 1)
+  assert.equal(saved?.events.find((e) => e.kind === 'plan')?.concepts[0].name, 'Ink')
+})
+
+test('hosted worker reads only its own approved storage path and account rows', async (t) => {
+  const { cloudWorker } = await import('../src/lib/cloud')
+  const owner = 'a71b6165-7bd7-4c3d-b752-38cb77522242'
+  const id = 'fe999448-03d8-4230-b840-ef3171418c9d'
+  const calls: URL[] = []
+  t.mock.method(globalThis, 'fetch', async (raw: RequestInfo | URL) => {
+    const url = new URL(raw instanceof Request ? raw.url : String(raw))
+    calls.push(url)
+    if (url.pathname.includes('/storage/')) return new Response('jpeg')
+    return Response.json([])
+  })
+  const store = cloudWorker('https://example.invalid', 'mock', owner)
+  await store.loops.current()
+  await store.history.get(id)
+  await store.history.image(id, 1)
+  await store.image(id)
+  await assert.rejects(store.image('../another-account'))
+  assert.equal(calls.length, 4)
+  for (const url of calls.slice(0, 3)) assert.equal(url.searchParams.get('owner'), 'eq.' + owner)
+  assert.ok(calls[3].pathname.endsWith('/slopless/' + owner + '/' + id + '.jpg'))
+})
+
+test('the first-party history route stops only the named autonomous session', async (t) => {
+  const { dir, db, start, worker } = await fixture(t)
+  const keys = [
+    'SLOPLESS_DATA_DIR',
+    'NEXT_PUBLIC_SUPABASE_URL',
+    'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+    'SLOPLESS_ORIGIN',
+    'VERCEL',
+  ] as const
+  for (const k of keys) delete process.env[k]
+  process.env.SLOPLESS_DATA_DIR = dir
+  const { POST } = await import('../src/app/api/library/route')
+  const id = await start()
+  const stop = (session: string, firstParty = true) =>
+    POST(
+      new Request('http://127.0.0.1/api/library?history', {
+        method: 'POST',
+        headers: { host: '127.0.0.1', ...(firstParty ? { 'x-slopless': '1' } : {}) },
+        body: JSON.stringify({ action: 'stop_autonomous', id: session }),
+      }),
+    )
+  assert.equal((await stop(id, false)).status, 403)
+  assert.equal((await stop('a71b6165-7bd7-4c3d-b752-38cb77522242')).status, 404)
+  assert.equal((await db.history!.get(id))?.phase, 'ready')
+  assert.equal((await stop(id)).status, 200)
+  assert.equal((await db.history!.get(id))?.phase, 'stopped')
+  assert.equal(await tick(worker()), 'idle')
+})
+
+test('queue delivery stays bound to the named run and a failed dispatch stops it', async (t) => {
+  const { dispatch, advance } = await import('../src/mcp/dispatch')
+  const { db, worker, start } = await fixture(t)
+  const job = { owner: 'local', loop: await start() }
+  const store = db.loops!
+  await assert.rejects(
+    dispatch(store, job, async () => {
+      throw Error('offline')
+    }),
+    /Do not retry/,
+  )
+  assert.equal((await status(store)).phase, 'stopped')
+  const next = await start()
+  const work = (id: string) => tick(worker(), id)
+  const publish = async () => assert.fail('stale delivery requeued')
+  t.mock.method(globalThis, 'fetch', async () => assert.fail('unexpected provider call'))
+  await advance(store, job, work, publish)
+  assert.equal((await read(store))?.state.loop_id, next)
+  assert.equal((await read(store))?.state.worker?.calls, 0)
+})
+
+test('hosted queue completes a one-image batch through Claude on Vercel after disconnect', async (t) => {
+  const { advance, dispatch } = await import('../src/mcp/dispatch')
+  const { db, worker, start, run, client } = await fixture(t)
+  process.env.SLOPLESS_CLAUDE_MODEL = 'anthropic/claude-sonnet-4.6'
+  process.env.VERCEL_OIDC_TOKEN = 'mock-identity'
+  delete process.env.ANTHROPIC_API_KEY
+  t.after(() => {
+    delete process.env.VERCEL_OIDC_TOKEN
+  })
+  const plan = { concepts: 1, refinements: 0, max_calls: 1 }
+  assert.match(JSON.stringify((await run(plan)).charges), /Vercel AI Gateway and Anthropic/)
+  const job = { owner: 'local', loop: await start(plan) }
+  await client.close()
+  const dbWorker = worker()
+  const work = (id: string) => tick(dbWorker, id)
+  const sent = new Set<string>()
+  const publish = async (message: typeof job, revision: string) => {
+    assert.deepEqual(message, job)
+    sent.add(revision)
+  }
+  let claude = 0,
+    images = 0
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (url === 'https://api.openai.com/v1/images/edits') {
+      images++
+      return Response.json({ data: [{ b64_json: (await dbWorker.image()).toString('base64') }] })
+    }
+    assert.equal(url, 'https://ai-gateway.vercel.sh/v1/messages')
+    const headers = new Headers(init.headers)
+    assert.equal(headers.get('authorization'), 'Bearer mock-identity')
+    assert.equal(headers.has('x-api-key'), false)
+    const body = JSON.parse(String(init.body))
+    assert.deepEqual(body.providerOptions.gateway.only, ['anthropic'])
+    assert.equal(body.model, process.env.SLOPLESS_CLAUDE_MODEL)
+    claude++
+    return claude === 1 ? answer({ concepts: concepts.slice(0, 1) }, true) : answer(critique)
+  })
+  const store = db.loops!
+  await dispatch(store, job, publish)
+  for (let i = 0; i < 4; i++) await advance(store, job, work, publish)
+  assert.equal(sent.size, 3)
+  assert.equal(images, 1)
+  assert.equal(claude, 2)
+  assert.equal((await status(store)).phase, 'budget_reached')
+  assert.equal((await db.history!.get(job.loop))?.winner, 1)
+})

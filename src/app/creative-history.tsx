@@ -82,6 +82,27 @@ function Art({
   )
 }
 
+function runStatus(session: Session, active: boolean, attempts: number) {
+  if (active) {
+    const stage =
+      session.phase === 'review'
+        ? 'Claude is reviewing attempt ' + attempts
+        : session.phase === 'generating'
+          ? 'Generating attempt ' + attempts
+          : attempts
+            ? 'Waiting for the next image'
+            : 'Waiting for the first concept'
+    return stage + '. You can close this page.'
+  }
+  if (session.phase === 'interrupted')
+    return 'Run interrupted. Check both providers before starting again.'
+  if (session.phase === 'stopped') return 'Run stopped.'
+  if (['ready', 'generating', 'review', 'expired'].includes(session.phase)) return 'Run expired.'
+  return session.winner
+    ? 'Run complete. Top choice is #' + session.winner + '.'
+    : 'Run complete. No image qualified.'
+}
+
 type Draft = { task: string; project: string; parent?: Parent }
 function AddFinished({
   draft,
@@ -233,6 +254,16 @@ function SessionView({
   open: (id: string) => void
   finish: (draft: Draft) => void
 }) {
+  const background = s.brief.autonomous
+  const plan = s.events.find((e) => e.kind === 'plan')
+  const usage =
+    s.events.filter((e) => e.kind === 'review').at(-1)?.claudeTokens ?? plan?.claudeTokens
+  const provider =
+    s.brief.provider === 'openai'
+      ? 'OpenAI'
+      : s.brief.provider === 'gemini'
+        ? 'Gemini'
+        : s.brief.provider
   const attempts = s.events.filter((e) => e.kind === 'request')
   const images = s.events.filter((e) => e.kind === 'image')
   const ready = attempts.filter((a) => images.some((i) => i.attempt === a.attempt))
@@ -249,6 +280,9 @@ function SessionView({
   const r = review(s, current)
   const image = images.find((x) => x.attempt === current)
   const active = ['ready', 'generating', 'review'].includes(s.phase) && s.brief.expires > Date.now()
+  useEffect(() => {
+    updateVersion(s.version)
+  }, [s.version])
   const estimate =
     images.length && images.every((i) => i.estimate != null)
       ? images.reduce((sum, i) => sum + (i.estimate ?? 0), 0)
@@ -274,6 +308,23 @@ function SessionView({
       }
       updateVersion(version + 1)
       say('Decision saved')
+    } catch (e) {
+      say(message(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  async function stop() {
+    if (
+      !window.confirm(
+        'Stop this run? A request already in progress may still cost money and its result will be discarded.',
+      )
+    )
+      return
+    setBusy(true)
+    try {
+      await send({ action: 'stop_autonomous', id: s.id })
+      open(s.id)
     } catch (e) {
       say(message(e))
     } finally {
@@ -313,7 +364,7 @@ function SessionView({
         </button>
       </div>
       <div className="ch-meta">
-        {s.project || 'General'} · {date(s.created)} · {s.brief.provider} · {attempts.length} of{' '}
+        {s.project || 'General'} · {date(s.created)} · {provider} · {attempts.length} of{' '}
         {s.brief.max_calls} attempts
       </div>
       <h2>{s.task}</h2>
@@ -327,7 +378,46 @@ function SessionView({
           <GitBranch size={16} /> From attempt {s.brief.parent.attempt} · Open parent session
         </button>
       )}
-      {active && (
+      {background && (
+        <>
+          <div className="ch-tools">
+            <p role="status">{runStatus(s, active, attempts.length)}</p>
+            {active && (
+              <button disabled={busy} onClick={stop}>
+                Stop run
+              </button>
+            )}
+          </div>
+          <details>
+            <summary>Background run · Claude and {provider}</summary>
+            <p className="ch-meta">
+              {background.model} · Up to {background.claude_requests} Claude requests and{' '}
+              {background.image_attempts} image requests
+            </p>
+            <p className="ch-meta">
+              Estimated for the full run · Claude{' '}
+              {background.claude_estimate_usd == null
+                ? 'unknown'
+                : money(background.claude_estimate_usd)}{' '}
+              · Images{' '}
+              {background.image_estimate_usd == null
+                ? 'unknown'
+                : money(background.image_estimate_usd)}
+            </p>
+            {plan?.concepts.map((c, i) => (
+              <p key={i}>
+                <strong>{c.name}</strong> · {c.rationale}
+              </p>
+            ))}
+            {usage && (
+              <p className="ch-meta">
+                Claude usage so far · {usage.input} input tokens · {usage.output} output tokens
+              </p>
+            )}
+          </details>
+        </>
+      )}
+      {active && !background && (
         <p role="status">
           Session in progress. Refresh to see new attempts. Finish or stop the loop in your agent to
           save a decision.
@@ -369,7 +459,7 @@ function SessionView({
           )
         })}
       </div>
-      {!attempts.length && <p>No attempts yet.</p>}
+      {!attempts.length && !background && <p>No attempts yet.</p>}
       {a && (
         <>
           <div className="ch-tools">
@@ -448,6 +538,7 @@ function SessionView({
               {image?.tokens != null ? ' · ' + image.tokens + ' tokens' : ''}
               {image?.estimate != null ? ' · Estimated ' + money(image.estimate) : ''}
             </p>
+            {a.rationale && <p>{a.rationale}</p>}
             <pre>{a.prompt}</pre>
             {r && (
               <p>
@@ -459,15 +550,20 @@ function SessionView({
           </details>
         </>
       )}
-      <p className="ch-meta">
-        {images.length} images ·{' '}
-        {choice.cost !== null
-          ? 'Recorded total ' + money(choice.cost)
-          : estimate !== null
-            ? 'Estimated for returned images ' + money(estimate)
-            : 'Cost unavailable'}{' '}
-        · Verify charges with your provider, including failed attempts.
-      </p>
+      {(!background || images.length > 0 || choice.cost !== null) && (
+        <p className="ch-meta">
+          {images.length} {images.length === 1 ? 'image' : 'images'} ·{' '}
+          {choice.cost !== null
+            ? 'Recorded total ' + money(choice.cost)
+            : estimate !== null
+              ? 'Estimated for returned images ' + money(estimate)
+              : 'Cost unavailable'}{' '}
+          ·{' '}
+          {background
+            ? 'Check both providers for actual charges.'
+            : 'Verify charges with your provider, including failed attempts.'}
+        </p>
+      )}
       {!active && (
         <fieldset disabled={busy}>
           <legend>Your decision</legend>
@@ -553,6 +649,35 @@ export function CreativeHistory({ projects }: { projects: string[] }) {
   useEffect(() => {
     void load(0)
   }, [])
+  useEffect(() => {
+    if (
+      loading ||
+      !session?.brief.autonomous ||
+      !['ready', 'generating', 'review'].includes(session.phase) ||
+      session.brief.expires <= Date.now()
+    )
+      return
+    let cancelled = false
+    let pending = false
+    const timer = setInterval(async () => {
+      if (pending || document.hidden) return
+      pending = true
+      try {
+        const next: Session = await send({ action: 'open', id: session.id })
+        if (!cancelled && (next.version !== session.version || next.brief.expires <= Date.now()))
+          set(next)
+      } catch {
+        if (!cancelled)
+          fail('Could not refresh this session. Reopen history to check its progress.')
+      } finally {
+        pending = false
+      }
+    }, 10000)
+    return () => {
+      cancelled = true
+      clearInterval(timer)
+    }
+  }, [session, loading])
   if (loading) return <p role="status">Loading creative history…</p>
   if (error)
     return (
@@ -586,7 +711,12 @@ export function CreativeHistory({ projects }: { projects: string[] }) {
   if (session)
     return (
       <SessionView
-        key={session.id}
+        key={
+          session.id +
+          (session.brief.autonomous && !['ready', 'generating', 'review'].includes(session.phase)
+            ? '-finished'
+            : '')
+        }
         session={session}
         back={() => load(offset)}
         open={(id) => load(offset, id)}

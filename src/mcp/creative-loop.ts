@@ -1,10 +1,11 @@
+import { automation, previewId, quote, type Automation } from './autonomy'
 import type { HistoryBrief, HistoryUpdate } from '../lib/creative-history'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { LoopStore } from '../lib/store'
 import type { Provider } from './generate'
 
-const weights = {
+export const weights = {
   taste: 25,
   direction: 20,
   composition: 15,
@@ -42,7 +43,7 @@ export const planFields = {
     .boolean()
     .default(false)
     .describe(
-      'User approved this provider, references, prompts and paid call ceiling for this run.',
+      'User approved this plan, references, sharing and paid call limits, including Claude planning and critiques for autonomous execution.',
     ),
 }
 export const loopStep = {
@@ -81,6 +82,7 @@ export type Plan = z.infer<z.ZodObject<typeof planFields>> & {
   brief_id: string
 }
 const stateSchema = z.object({
+  worker: automation.optional(),
   saved: z.boolean().optional(),
   loop_id: z.uuid(),
   brief_id: z.string().length(64),
@@ -109,7 +111,7 @@ const stateSchema = z.object({
     .max(10),
 })
 type State = z.infer<typeof stateSchema>
-type Snapshot = { revision: string; state: State }
+export type Snapshot = { revision: string; state: State }
 const active = (s: State) => ['ready', 'generating', 'review'].includes(s.phase)
 const best = (s: State) => s.ranking.find((x) => x.eligible)
 const limit = (s: State) => Math.min(s.max_calls, s.concepts + s.refinements)
@@ -129,19 +131,23 @@ const criteria = {
     'When stopped, show the strongest eligible image, scores, tradeoffs and attempts used. If none qualify, say so. Do not start another batch without new approval.',
   ],
 }
-async function read(db: LoopStore): Promise<Snapshot | null> {
+export async function read(db: LoopStore): Promise<Snapshot | null> {
   const row = await db.current()
   if (!row) return null
   const s = stateSchema.parse(row.state)
   if (active(s) && Date.now() >= s.expires) s.phase = 'expired'
   return { revision: row.revision, state: s }
 }
-async function save(
+export async function save(
   db: LoopStore,
   previous: string | null,
   state: State,
   change: Pick<HistoryUpdate, 'start' | 'event' | 'image'> = {},
 ) {
+  if (state.worker && !active(state)) {
+    delete state.worker.pending
+    delete state.worker.since
+  }
   const history = state.saved
     ? { id: state.loop_id, phase: state.phase, winner: best(state)?.attempt ?? null, ...change }
     : undefined
@@ -154,8 +160,10 @@ async function save(
 }
 function summary(s: State) {
   const remaining = Math.max(0, limit(s) - s.used)
-  const next =
-    s.phase === 'ready'
+  const { worker, ...visible } = s
+  const next = worker
+    ? null
+    : s.phase === 'ready'
       ? {
           tool: 'generate_artwork',
           attempt: s.used + 1,
@@ -171,7 +179,18 @@ function summary(s: State) {
         ? { tool: 'review_creative_round', attempt: s.used }
         : null
   return {
-    ...s,
+    ...visible,
+    ...(worker
+      ? {
+          execution: 'autonomous',
+          claude_model: worker.model,
+          claude_requests: worker.calls,
+          claude_tokens: { input: worker.inputTokens, output: worker.outputTokens },
+          progress: active(s)
+            ? (worker.pending ?? (s.phase === 'review' ? 'awaiting critique' : 'queued'))
+            : s.phase,
+        }
+      : {}),
     expires: new Date(s.expires).toISOString(),
     remaining: active(s) ? remaining : 0,
     winner: best(s)?.attempt ?? null,
@@ -180,7 +199,12 @@ function summary(s: State) {
     stop: !active(s),
   }
 }
-export async function startLoop(db: LoopStore, p: Plan, archive?: HistoryBrief) {
+export async function startLoop(
+  db: LoopStore,
+  p: Plan,
+  archive?: HistoryBrief,
+  autonomous?: { owner: string; model: string; hashes: string[]; preview_id?: string },
+) {
   if (p.max_calls < p.concepts)
     throw Error('Choose fewer concepts or explicitly approve a larger call limit.')
   const { provider, brief_id, style_ids, concepts, refinements, max_calls, target, checkpoint } = p
@@ -195,6 +219,28 @@ export async function startLoop(db: LoopStore, p: Plan, archive?: HistoryBrief) 
     checkpoint,
   }
   const total = Math.min(max_calls, concepts + refinements)
+  let worker: Automation | undefined
+  let prior: Snapshot | null = null
+  let confirmation: string | undefined
+  const costs = autonomous ? quote(provider, autonomous.model, total) : undefined
+  if (autonomous) {
+    if (!archive || checkpoint !== 'final' || max_calls > 4 || archive.parent)
+      throw Error(
+        'Autonomous sessions require save_history:true, checkpoint:final, no branch and at most four image requests.',
+      )
+    prior = await read(db)
+    if (prior && active(prior.state)) throw Error('An active loop already exists.')
+    worker = automation.parse({ model: autonomous.model, hashes: autonomous.hashes, calls: 0 })
+    confirmation = previewId([
+      autonomous.owner,
+      prior?.revision ?? null,
+      plan,
+      costs,
+      worker.hashes,
+    ])
+    if (p.action === 'start' && confirmation !== autonomous.preview_id)
+      throw Error('Preview the current autonomous plan and approve its exact preview_id first.')
+  }
   const preview = {
     plan,
     save_history: !!archive,
@@ -210,6 +256,16 @@ export async function startLoop(db: LoopStore, p: Plan, archive?: HistoryBrief) 
     maximum_attempts: total,
     budget: amount,
     ...criteria,
+    ...(worker
+      ? {
+          execution: 'autonomous',
+          preview_id: confirmation,
+          charges: costs,
+          workflow: [
+            'Claude plans distinct concepts and critiques each image. The worker edits the best eligible image using its critique. If none qualify, it generates a new correction. Check Creative history for results.',
+          ],
+        }
+      : {}),
     stop_when:
       'After the initial concepts, stop on an eligible score at target, the call ceiling or the final refinement. Stop immediately on interruption or user cancellation.',
   }
@@ -224,11 +280,12 @@ export async function startLoop(db: LoopStore, p: Plan, archive?: HistoryBrief) 
     throw Error(
       'Obtain user approval for the specified provider, references and paid call limit first.',
     )
-  const old = await read(db)
+  const old = autonomous ? prior : await read(db)
   if (old && active(old.state))
     throw Error('An active loop exists. Use creative_loop_status to resume or stop it.')
   const state: State = {
     ...plan,
+    ...(worker ? { worker } : {}),
     ...(archive ? { saved: true } : {}),
     loop_id: randomUUID(),
     expires: Date.now() + 3600000,
@@ -244,6 +301,7 @@ export async function startLoop(db: LoopStore, p: Plan, archive?: HistoryBrief) 
       ? {
           start: {
             ...archive,
+            ...(costs ? { autonomous: costs } : {}),
             provider,
             concepts,
             max_calls,
@@ -264,7 +322,7 @@ export async function status(db: LoopStore, stopId?: string) {
   if (stopId) {
     if (s.loop_id !== stopId) throw Error('Loop ID does not match.')
     if (active(s)) {
-      if (s.phase === 'generating')
+      if (s.phase === 'generating' && !s.worker)
         throw Error(
           'A reserved call may still be running. Do not retry. Check status when it finishes.',
         )
@@ -286,7 +344,9 @@ export async function reserve(
     prompt?: string
     name?: string
     mode?: string
+    rationale?: string
   },
+  workerRevision?: string,
 ) {
   const old = await read(db)
   if (!request.loop_id) {
@@ -304,6 +364,7 @@ export async function reserve(
   if (
     !old ||
     !s ||
+    (s.worker ? old.revision !== workerRevision : workerRevision !== undefined) ||
     s.phase !== 'ready' ||
     s.loop_id !== request.loop_id ||
     s.provider !== request.provider ||
@@ -319,6 +380,10 @@ export async function reserve(
     throw Error('Ask the user to confirm this individual attempt.')
   s.used++
   s.phase = 'generating'
+  if (s.worker) {
+    s.worker.pending = 'generating'
+    s.worker.since = Date.now()
+  }
   const refinement = s.used > s.concepts
   return save(db, old.revision, s, {
     event: {
@@ -327,6 +392,7 @@ export async function reserve(
       prompt: request.prompt ?? '',
       mode: request.mode ?? 'generate',
       name: request.name,
+      rationale: request.rationale,
       refinement,
       from: refinement ? best(s)?.attempt : undefined,
     },
@@ -339,6 +405,10 @@ export async function settle(
   art?: { model: string; image: { data: string }; tokens: number | null },
 ) {
   const s = held.state
+  if (s.worker) {
+    delete s.worker.pending
+    delete s.worker.since
+  }
   s.phase = success ? 'review' : 'interrupted'
   const rate = Number(
     process.env[
@@ -359,16 +429,21 @@ export async function settle(
   )
   return summary(s)
 }
-export async function reviewRound(db: LoopStore, r: Assessment) {
-  const old = await read(db)
+export async function reviewRound(db: LoopStore, r: Assessment, claim?: Snapshot) {
+  const old = claim ?? (await read(db))
   if (
     !old ||
+    !!old.state.worker !== !!claim ||
     old.state.loop_id !== r.loop_id ||
     old.state.phase !== 'review' ||
     old.state.used !== r.attempt
   )
     throw Error('No matching image awaiting review. Check creative_loop_status.')
   const s = old.state
+  if (s.worker) {
+    delete s.worker.pending
+    delete s.worker.since
+  }
   let sum = 0,
     denominator = 0
   for (const key of Object.keys(weights) as (keyof typeof weights)[]) {
@@ -401,6 +476,9 @@ export async function reviewRound(db: LoopStore, r: Assessment) {
       ...result,
       scores: r.scores,
       hard_failures: r.hard_failures,
+      ...(s.worker
+        ? { claudeTokens: { input: s.worker.inputTokens, output: s.worker.outputTokens } }
+        : {}),
       observation: r.observation,
       preserve: r.preserve,
       change: r.change,
