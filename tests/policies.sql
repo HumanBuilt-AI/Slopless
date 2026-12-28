@@ -25,6 +25,7 @@ grant select,insert,delete on storage.objects to authenticated;
 \ir ../supabase/migrations/20261227213904_slopless_creative_loops.sql
 \ir ../supabase/migrations/20261228105328_creative_history.sql
 \ir ../supabase/migrations/20261228150000_brief_originals.sql
+\ir ../supabase/migrations/20261228160000_agent_briefs.sql
 insert into auth.users values ('10000000-0000-0000-0000-000000000001'),('20000000-0000-0000-0000-000000000002');
 set role authenticated;
 set test.uid='10000000-0000-0000-0000-000000000001';
@@ -201,6 +202,7 @@ do $$begin
  update public.slo_profiles set bio='modified';
  assert not found;
 end$$;
+insert into public.slo_projects(name) values('Elsewhere');
 set test.uid='20000000-0000-0000-0000-000000000002';
 insert into public.slo_projects(name) values('Private');
 insert into public.slo_refs(id,project,meta) values(gen_random_uuid(),'Private','{}');
@@ -219,9 +221,34 @@ do $$begin
 end$$;
 set test.claims='{}';
 select public.slo_agent_used();
+select public.slo_agent_brief('Private');
 do $$begin
  assert (select array_agg(client_id) from public.slo_agent_use)=array['tool'];
+ assert (select last_brief is null from public.slo_agent_use);
 end$$;
+-- The latest brief follows a renamed project, and someone else's project is never named.
+insert into public.slo_projects(name) values('Poster');
+set test.claims='{"client_id":"tool"}';
+select public.slo_agent_brief('Poster');
+set test.claims='{}';
+select public.slo_change_project('Poster','Flyer',null);
+do $$begin
+ assert (select last_brief is not null and brief_project='Flyer' from public.slo_agent_use);
+end$$;
+select public.slo_change_project('Flyer',null,null);
+do $$begin
+ assert (select last_brief is not null and brief_project is null from public.slo_agent_use);
+end$$;
+set test.claims='{"client_id":"tool"}';
+select public.slo_agent_brief('Elsewhere');
+set test.claims='{}';
+do $$begin
+ assert (select last_brief is not null and brief_project is null from public.slo_agent_use);
+end$$;
+-- Left in place so that deleting the account below also covers a named project.
+set test.claims='{"client_id":"tool"}';
+select public.slo_agent_brief('Private');
+set test.claims='{}';
 set test.uid='10000000-0000-0000-0000-000000000001';
 do $$begin
  assert not exists(select 1 from public.slo_agent_use);

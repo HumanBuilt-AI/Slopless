@@ -93,8 +93,8 @@ export default function Guide() {
       <p>
         Turn off individual tools in Claude’s Slopless settings or choose{' '}
         <strong>Disconnect</strong> to remove the connection. You can also revoke access in Slopless
-        under <strong>Connect MCP</strong>. See <a href="/privacy">what data is shared</a> or{' '}
-        <a href="/support">get help</a>.
+        under <strong>AI tools → Manage in Connect MCP</strong>. See{' '}
+        <a href="/privacy">what data is shared</a> or <a href="/support">get help</a>.
       </p>
       <img
         className="help-painters"

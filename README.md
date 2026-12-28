@@ -161,13 +161,15 @@ For image briefs, Slopless sends Codex the complete brief as JSON in the first M
 
 Some clients, including the Gemini web app, may drop image blocks. Hosted briefs with images therefore end their reference list with an **Image files** section holding a signed link to each stored JPEG. Anyone with a link can open it for 60 minutes. Keep briefs that contain links out of public issues and pull requests.
 
+**AI tools**, at the bottom of the hosted sidebar, shows the connected agents and the latest brief one pulled. **Use it in a project** opens Build brief, where **Open in Claude**, **Claude Code** or **Codex** starts a new chat on this computer with the request typed in. Those apps never send it on their own, and other agents keep **Copy for connected agent**. The brief and its project are recorded once `supabase/migrations/20261228160000_agent_briefs.sql` is applied after the `slo_agent_use` one. Until then the card says no brief is recorded. A green dot means a brief was pulled, not that the sign-in works right now.
+
 **Connect MCP** lists when each agent sign-in last made a request, once the `slo_agent_use` migration is applied. If the sign-in service is busy or unreachable, `/mcp` answers 503 so the agent retries. A 401 means the sign-in itself was rejected. Both are written to the server log with a status and code only.
 
 ### Hosted library
 
 If you saved your references in the web app, use **slopless_cloud**. The local **slopless** and **slopless_http** servers read a separate SQLite library, even when project names match. No copying or syncing is needed for hosted access.
 
-Open **Connect MCP** in the hosted app. In [Codex MCP settings](https://developers.openai.com/codex/mcp/), add a Streamable HTTP server named `slopless_cloud` using `https://slopless.humanbuiltai.work/mcp`. Restart the connection, select **Authenticate** and sign in with the account that owns the references. You can also use the CLI commands shown in the app if your CLI supports `codex mcp login`.
+Open **AI tools → Manage in Connect MCP** in the hosted app. In [Codex MCP settings](https://developers.openai.com/codex/mcp/), add a Streamable HTTP server named `slopless_cloud` using `https://slopless.humanbuiltai.work/mcp`. Restart the connection, select **Authenticate** and sign in with the account that owns the references. You can also use the CLI commands shown in the app if your CLI supports `codex mcp login`.
 
 For a connection scoped to this trusted checkout, run the following from the Slopless folder.
 

@@ -33,6 +33,9 @@ import { PointOfView } from './point-of-view'
 import { FlipCard } from './FlipCard'
 import { ReferenceBack } from './reference-back'
 import { ProjectFolders } from './project-folders'
+import { AiTools } from './ai-tools'
+import { connectedAgents } from './agent-grants'
+import { useAgents } from './use-agents'
 import { AppIcon, type AppIconName } from './app-icon'
 import { SidebarMenu } from './sidebar-menu'
 import { SidebarProjects, useProjectsOpen } from './sidebar-projects'
@@ -204,6 +207,10 @@ function Workspace({ user }: { user: string }) {
     source: '',
     project: '',
   })
+  // Guests and local libraries have no agent sign-ins. Connect MCP keeps its own list while open,
+  // so closing it reloads this one.
+  const signIns = !!cloud && !guest
+  const agents = useAgents(signIns && panel !== 'connect')
   const [drag, over] = useState(false),
     [confirmClear, askClear] = useState(false)
   const input = useRef<HTMLInputElement>(null)
@@ -581,12 +588,17 @@ function Workspace({ user }: { user: string }) {
             <AppIcon name="play" />
             Quick start
           </button>
-          <button onClick={() => open('connect')}>
-            <AppIcon name="plug" />
-            Connect MCP{lib.keyActive && <i className="active-key" />}
-          </button>
+          {!signIns && (
+            <button onClick={() => open('connect')}>
+              <AppIcon name="plug" />
+              Connect MCP{lib.keyActive && <i className="active-key" />}
+            </button>
+          )}
         </div>
       </SidebarMenu>
+      {signIns && (
+        <AiTools agents={agents} brief={() => open('brief')} manage={() => open('connect')} />
+      )}
       <button
         aria-label={cloud ? 'Account settings' : 'Workspace'}
         title={cloud ? 'Account settings' : 'Workspace settings'}
@@ -1144,6 +1156,11 @@ function Workspace({ user }: { user: string }) {
                 )
               }
               openProject={(name) => go('project', name, 'briefs')}
+              agents={connectedAgents(
+                agents.grants ?? [],
+                agents.activity?.used,
+                agents.activity?.briefs,
+              ).map((agent) => agent.name)}
             />
           )}
           {panel === 'saved-brief' && openBrief && (
