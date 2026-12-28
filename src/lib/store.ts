@@ -1,3 +1,4 @@
+import type { CreativeHistory, HistoryUpdate } from './creative-history'
 import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -8,10 +9,16 @@ export type Ticket = Invite & { expires: number }
 export interface LoopStore {
   current(): Promise<{ revision: string; state: unknown } | null>
   // A null expected revision means insert. A competing writer must lose.
-  swap(expected: string | null, revision: string, state: object): Promise<boolean>
+  swap(
+    expected: string | null,
+    revision: string,
+    state: object,
+    history?: HistoryUpdate,
+  ): Promise<boolean>
 }
 export interface Store {
   readonly loops?: LoopStore
+  readonly history?: CreativeHistory
   readonly generationOwner?: string
   readonly guest?: boolean
   readonly kind: 'local' | 'hosted'

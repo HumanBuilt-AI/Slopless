@@ -7,7 +7,7 @@ export default function Privacy() {
   return (
     <>
       <h1>Privacy policy</h1>
-      <p>Last updated December 25, 2026</p>
+      <p>Last updated December 28, 2026</p>
       <p>
         HumanBuiltAI operates the hosted Slopless library and its connector. This policy covers{' '}
         <a href="/">slopless.humanbuiltai.work</a> and requests to its MCP server. A separate local
@@ -47,9 +47,17 @@ export default function Privacy() {
       <p>
         Slopless processes the arguments Claude sends, such as a task, reference choices, review
         observations and optional captures. The connector does not fetch your chat history or save
-        review captures, generated briefs or reference usage reports to your library. A prepared
-        upload stores a temporary ticket with the project and any supplied note or source. You
-        choose and confirm the file in Slopless before it is saved.
+        review captures or reference usage reports to your library. Generated briefs are saved only
+        if you choose to keep them. A prepared upload stores a temporary ticket with the project and
+        any supplied note or source. You choose and confirm the file in Slopless before it is saved.
+      </p>
+      <p>
+        <strong>Creative history.</strong> Approved generation sends your prompt and chosen images
+        to OpenAI or Google. By default, Slopless keeps only the latest loop’s identifiers, limits,
+        status and ranking. If you opt in to history, we also keep the brief, reference names and
+        IDs, prompts, generated images, reviews, usage, costs and decisions in your account. Each
+        snapshot remains until you delete that session or account, even if you remove a project or
+        reference. Copying a branch prompt includes saved content. Review it before sharing.
       </p>
       <h2>Services that process data</h2>
       <p>

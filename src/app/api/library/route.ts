@@ -1,3 +1,4 @@
+import { historyRequest } from '@/lib/creative-history'
 import { searchImages, webPreview } from '@/lib/web-images'
 import { searchArt, artwork } from '@/lib/discovery'
 import { addGutChanges, gutChangesSchema, gutCheckSchema } from '@/lib/gut-check'
@@ -96,6 +97,12 @@ export async function POST(req: Request) {
     // Vercel caps hosted requests. A local request may also carry the video itself.
     if (size > 4_400_000 + (store.kind === 'local' ? clipLimit : 0))
       throw new Problem(413, 'Choose a screenshot up to 4 MB.')
+    if (new URL(req.url).searchParams.has('history')) {
+      if (store.guest || !store.history)
+        throw new Problem(403, 'Creative history is unavailable for this account.')
+      const result = await historyRequest(store.history, await req.json())
+      return result instanceof Response ? result : json(result)
+    }
     if (new URL(req.url).searchParams.has('images'))
       return json(await searchImages(await req.json()))
     const { projects, references } = await store.list()

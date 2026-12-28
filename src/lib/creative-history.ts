@@ -1,0 +1,134 @@
+import { z } from 'zod'
+import { Problem } from './model'
+
+const attempt = z.number().int().min(1).max(10)
+export const parentSchema = z.strictObject({ loop_id: z.uuid(), attempt })
+export type Parent = z.infer<typeof parentSchema>
+export type HistoryBrief = {
+  project: string
+  task: string
+  direction: string
+  text: string
+  references: { id: string; title: string }[]
+  parent?: Parent
+}
+export type HistoryStart = HistoryBrief & {
+  provider: string
+  concepts: number
+  target: number
+  max_calls: number
+  brief_id: string
+  created: number
+  expires: number
+}
+export type HistoryEvent =
+  | {
+      kind: 'request'
+      attempt: number
+      prompt: string
+      name?: string
+      from?: number
+      refinement: boolean
+      mode: string
+    }
+  | {
+      kind: 'image'
+      attempt: number
+      model: string
+      estimate: number | null
+      tokens: number | null
+    }
+  | {
+      kind: 'review'
+      attempt: number
+      score: number
+      eligible: boolean
+      scores: Record<string, number | null>
+      observation: string
+      preserve: string
+      change: string
+      hard_failures: string[]
+    }
+export type HistoryUpdate = {
+  id: string
+  phase: string
+  winner: number | null
+  start?: HistoryStart
+  event?: HistoryEvent
+  image?: string
+}
+export const choiceSchema = z.strictObject({
+  pick: attempt.nullable(),
+  revisit: z.array(attempt).max(10),
+  reason: z.string().trim().max(1200),
+  cost: z.number().nonnegative().max(100000).nullable(),
+})
+export type Choice = z.infer<typeof choiceSchema>
+export type HistorySummary = {
+  id: string
+  project: string
+  task: string
+  created: number
+  phase: string
+  winner: number | null
+}
+export type Session = HistorySummary & {
+  brief: HistoryStart
+  events: HistoryEvent[]
+  choice: Choice | null
+  version: number
+}
+export interface CreativeHistory {
+  list(offset: number): Promise<HistorySummary[]>
+  get(id: string): Promise<Session | null>
+  image(id: string, attempt: number): Promise<string | null>
+  update(id: string, version: number, choice: Choice | null): Promise<boolean>
+}
+export const historyAction = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('list'),
+    offset: z.number().int().min(0).max(100000).default(0),
+  }),
+  z.strictObject({ action: z.literal('open'), id: z.uuid() }),
+  z.strictObject({ action: z.literal('image'), id: z.uuid(), attempt }),
+  z.strictObject({
+    action: z.literal('save'),
+    id: z.uuid(),
+    version: z.number().int().nonnegative(),
+    choice: choiceSchema,
+  }),
+  z.strictObject({
+    action: z.literal('delete'),
+    id: z.uuid(),
+    version: z.number().int().nonnegative(),
+  }),
+])
+export const activeSession = (s: Session) =>
+  ['ready', 'generating', 'review'].includes(s.phase) && s.brief.expires > Date.now()
+export function hasImage(s: Session, n: number) {
+  return s.events.some((e) => e.kind === 'image' && e.attempt === n)
+}
+export async function historyRequest(db: CreativeHistory, raw: unknown) {
+  const a = historyAction.parse(raw)
+  if (a.action === 'list') return db.list(a.offset)
+  const missing = new Problem(404, 'This saved session is unavailable.')
+  if (a.action === 'image') {
+    const image = await db.image(a.id, a.attempt)
+    if (!image) throw missing
+    return new Response(new Uint8Array(Buffer.from(image, 'base64')), {
+      headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'private, no-store' },
+    })
+  }
+  const s = await db.get(a.id)
+  if (!s) throw missing
+  if (a.action === 'open') return s
+  if (activeSession(s)) throw new Problem(409, 'Finish or stop the session before changing it.')
+  if (a.action === 'save') {
+    const { pick, revisit } = a.choice
+    if ((pick !== null && !hasImage(s, pick)) || revisit.some((n) => !hasImage(s, n)))
+      throw new Problem(422, 'Choose a saved image in this session.')
+  }
+  if (!(await db.update(a.id, a.version, a.action === 'save' ? a.choice : null)))
+    throw new Problem(409, 'This session changed. Reopen it to see the latest version.')
+  return { ok: true }
+}
