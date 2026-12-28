@@ -1,5 +1,5 @@
 import { websiteId } from '@/lib/umami'
-import '@fontsource-variable/syne/wght.css'
+import '@fontsource-variable/instrument-sans/wght.css'
 import '@fontsource-variable/gabarito/wght.css'
 import '@fontsource-variable/figtree/wght.css'
 import '@fontsource-variable/big-shoulders/wght.css'

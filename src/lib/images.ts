@@ -1,3 +1,4 @@
+import { profile, reserveSpend } from './spending'
 import sharp from 'sharp'
 import { originalFormat } from './original'
 import OpenAI from 'openai'
@@ -46,12 +47,19 @@ const clip = (text: string, max: number) => {
 }
 async function look(data: Buffer) {
   if (!process.env.OPENAI_API_KEY) throw new Problem(409, 'Vision analysis is not configured.')
+  const model = process.env.OPENAI_MODEL || 'gpt-6-luna'
+  await reserveSpend(profile('openai-vision', model))
   try {
-    const client = new OpenAI({ maxRetries: 0, timeout: 45000 })
-    const model = process.env.OPENAI_MODEL || 'gpt-6-luna'
+    const client = new OpenAI({
+      maxRetries: 0,
+      timeout: 45000,
+      baseURL: 'https://api.openai.com/v1',
+      fetchOptions: { redirect: 'error' },
+    })
     const result = await client.responses.parse({
       model,
       store: false,
+      max_output_tokens: 1500,
       // GPT-4 models reject the reasoning setting.
       ...(/^gpt-4/.test(model) ? {} : { reasoning: { effort: 'low' as const } }),
       input: [

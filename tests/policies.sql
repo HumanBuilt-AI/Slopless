@@ -276,3 +276,46 @@ do $$begin
  assert not exists(select 1 from public.slo_tickets where owner=auth.uid());
  assert exists(select 1 from auth.users);
 end$$;
+
+-- Shared spending is independent of account and history lifecycle.
+\ir ../supabase/migrations/20261228115341_shared_ai_spending.sql
+do $$begin
+  assert not has_function_privilege('anon','public.slo_ai_spending(text[],uuid)','execute');
+  assert not has_function_privilege('authenticated','public.slo_ai_spending(text[],uuid)','execute');
+  assert not has_table_privilege('service_role','slo_spend.ceilings','update');
+  assert not has_column_privilege('service_role','slo_spend.budget','enabled','update');
+end$$;
+set role service_role;
+do $$begin
+  assert public.slo_ai_spending(array['image'],gen_random_uuid())->>'state' = 'unreconciled';
+end$$;
+reset role;
+update slo_spend.budget set prior_openai=7900000, prior_claude=100000,prior_other=0,reconciled_at=clock_timestamp(),evidence='fixture';
+do $$begin
+  assert public.slo_ai_spending(array['image'],null)->>'state' = 'paused';
+end$$;
+update slo_spend.budget set enabled=true;
+insert into slo_spend.ceilings values
+  ('image',1500000,now()+interval '1 day','fixture'),
+  ('review',500000,now()+interval '1 day','fixture'),
+  ('expired',1,now()-interval '1 minute','fixture');
+set role service_role;
+do $$declare
+  id uuid := gen_random_uuid();
+begin
+  assert public.slo_ai_spending(array['image','unknown'],null)->>'state'='unbounded';
+  assert public.slo_ai_spending(array['expired'],id)->>'state'='unbounded';
+  assert public.slo_ai_spending(array['image','review','review'],null)->>'state'='insufficient';
+  assert public.slo_ai_spending(array['image','review'],null)->>'maximum'='2000000';
+  assert (select held from slo_spend.budget)=0;
+  assert public.slo_ai_spending(array['review'],id)->>'state'='reserved';
+  assert public.slo_ai_spending(array['review'],id)->>'state'='duplicate';
+  assert public.slo_ai_spending(array['image'],gen_random_uuid())->>'remaining'='0';
+  assert public.slo_ai_spending(array['review'],gen_random_uuid())->>'state'='insufficient';
+  assert (select held from slo_spend.budget)=2000000;
+end$$;
+reset role;
+do $$begin
+  assert (select count(*) from slo_spend.reservations)=2;
+  assert (select sum(maximum) from slo_spend.reservations)=2000000;
+end$$;
