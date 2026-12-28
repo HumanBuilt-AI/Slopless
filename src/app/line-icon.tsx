@@ -86,6 +86,16 @@ const drawings: Record<PaperIconName, { line: ReactNode; detail: ReactNode; colo
       </>
     ),
   },
+  history: {
+    color: '#a5ae55',
+    line: (
+      <>
+        <path d="M2 12a10 10 0 1 0 10-10 10.83 10.83 0 0 0-7.49 3.04L2 7.5" />
+        <path d="M2 2v5.5h5.5" />
+      </>
+    ),
+    detail: <path d="M12 6.5V12l4 2.2" />,
+  },
   folder: {
     color: '#e8b045',
     line: (
