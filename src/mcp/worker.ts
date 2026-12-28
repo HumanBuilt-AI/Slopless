@@ -43,10 +43,10 @@ async function nextImage(s: Snapshot['state'], session: Session, history: Creati
 
 // One durable transition per tick. Losing a revision race must never issue a
 // paid call. A stranded in-flight claim is terminal, even after a cold restart.
-export async function tick(db: WorkerStore) {
+export async function tick(db: WorkerStore, expectedLoop?: string) {
   const { owner, loops, history } = db
   const row = await read(loops)
-  if (!row?.state.worker) return 'idle'
+  if (!row?.state.worker || (expectedLoop && expectedLoop !== row.state.loop_id)) return 'idle'
   const s = row.state
   const worker = s.worker!
   if (!['ready', 'review', 'generating'].includes(s.phase)) return 'idle'
@@ -64,7 +64,7 @@ export async function tick(db: WorkerStore) {
     s.checkpoint !== 'final' ||
     s.max_calls > 4 ||
     s.phase === 'generating' ||
-    !process.env.ANTHROPIC_API_KEY ||
+    (!worker.model.startsWith('anthropic/') && !process.env.ANTHROPIC_API_KEY) ||
     director(owner) !== worker.model ||
     !providers(owner).includes(s.provider)
   )

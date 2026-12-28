@@ -445,6 +445,15 @@ export function createSloplessServer(store: Store, origin: string) {
             : undefined,
           background,
         )
+        if (
+          background &&
+          'loop_id' in result &&
+          store.kind === 'hosted' &&
+          process.env.VERCEL_ENV === 'production'
+        ) {
+          const { dispatch } = await import('./dispatch')
+          await dispatch(loops, { owner: background.owner, loop: result.loop_id })
+        }
         return output({
           ...result,
           direction: brief.direction.name,

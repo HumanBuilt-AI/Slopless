@@ -331,3 +331,71 @@ test('the first-party history route stops only the named autonomous session', as
   assert.equal((await db.history!.get(id))?.phase, 'stopped')
   assert.equal(await tick(worker()), 'idle')
 })
+
+test('queue delivery stays bound to the named run and a failed dispatch stops it', async (t) => {
+  const { dispatch, advance } = await import('../src/mcp/dispatch')
+  const { db, worker, start } = await fixture(t)
+  const job = { owner: 'local', loop: await start() }
+  const store = db.loops!
+  await assert.rejects(
+    dispatch(store, job, async () => {
+      throw Error('offline')
+    }),
+    /Do not retry/,
+  )
+  assert.equal((await status(store)).phase, 'stopped')
+  const next = await start()
+  const work = (id: string) => tick(worker(), id)
+  const publish = async () => assert.fail('stale delivery requeued')
+  t.mock.method(globalThis, 'fetch', async () => assert.fail('unexpected provider call'))
+  await advance(store, job, work, publish)
+  assert.equal((await read(store))?.state.loop_id, next)
+  assert.equal((await read(store))?.state.worker?.calls, 0)
+})
+
+test('hosted queue completes a one-image batch through Claude on Vercel after disconnect', async (t) => {
+  const { advance, dispatch } = await import('../src/mcp/dispatch')
+  const { db, worker, start, run, client } = await fixture(t)
+  process.env.SLOPLESS_CLAUDE_MODEL = 'anthropic/claude-sonnet-4.6'
+  process.env.VERCEL_OIDC_TOKEN = 'mock-identity'
+  delete process.env.ANTHROPIC_API_KEY
+  t.after(() => {
+    delete process.env.VERCEL_OIDC_TOKEN
+  })
+  const plan = { concepts: 1, refinements: 0, max_calls: 1 }
+  assert.match(JSON.stringify((await run(plan)).charges), /Vercel AI Gateway and Anthropic/)
+  const job = { owner: 'local', loop: await start(plan) }
+  await client.close()
+  const dbWorker = worker()
+  const work = (id: string) => tick(dbWorker, id)
+  const sent = new Set<string>()
+  const publish = async (message: typeof job, revision: string) => {
+    assert.deepEqual(message, job)
+    sent.add(revision)
+  }
+  let claude = 0,
+    images = 0
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (url === 'https://api.openai.com/v1/images/edits') {
+      images++
+      return Response.json({ data: [{ b64_json: (await dbWorker.image()).toString('base64') }] })
+    }
+    assert.equal(url, 'https://ai-gateway.vercel.sh/v1/messages')
+    const headers = new Headers(init.headers)
+    assert.equal(headers.get('authorization'), 'Bearer mock-identity')
+    assert.equal(headers.has('x-api-key'), false)
+    const body = JSON.parse(String(init.body))
+    assert.deepEqual(body.providerOptions.gateway.only, ['anthropic'])
+    assert.equal(body.model, process.env.SLOPLESS_CLAUDE_MODEL)
+    claude++
+    return claude === 1 ? answer({ concepts: concepts.slice(0, 1) }, true) : answer(critique)
+  })
+  const store = db.loops!
+  await dispatch(store, job, publish)
+  for (let i = 0; i < 4; i++) await advance(store, job, work, publish)
+  assert.equal(sent.size, 3)
+  assert.equal(images, 1)
+  assert.equal(claude, 2)
+  assert.equal((await status(store)).phase, 'budget_reached')
+  assert.equal((await db.history!.get(job.loop))?.winner, 1)
+})

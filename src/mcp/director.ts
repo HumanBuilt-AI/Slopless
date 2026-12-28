@@ -1,3 +1,4 @@
+import { getVercelOidcTokenSync } from '@vercel/oidc'
 import { z } from 'zod'
 import { concept } from './autonomy'
 import { reviewFields, weights } from './creative-loop'
@@ -35,17 +36,24 @@ export async function askClaude(
         '. Flag incorrect copy, facts, missing assets, distorted forms, copying or prohibited patterns as hard failures. Specify what to preserve and one actionable correction. Never claim to see absent details.',
     'Return the requested tool result only.',
   ].join(' ')
-  const response = await fetch('https://api.anthropic.com/v1/messages', {
+  const gateway = model.startsWith('anthropic/')
+  const endpoint = gateway
+    ? 'https://ai-gateway.vercel.sh/v1/messages'
+    : 'https://api.anthropic.com/v1/messages'
+  const response = await fetch(endpoint, {
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(90000),
     headers: {
       'content-type': 'application/json',
       'anthropic-version': '2023-06-01',
-      'x-api-key': process.env.ANTHROPIC_API_KEY!,
+      ...(gateway
+        ? { authorization: 'Bearer ' + getVercelOidcTokenSync() }
+        : { 'x-api-key': process.env.ANTHROPIC_API_KEY! }),
     },
     body: JSON.stringify({
       model,
+      ...(gateway ? { providerOptions: { gateway: { only: ['anthropic'] } } } : {}),
       system,
       max_tokens: planning ? 4096 : 1500,
       tools: [

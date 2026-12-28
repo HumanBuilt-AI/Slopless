@@ -8,7 +8,7 @@ export const concept = z.strictObject({
   prompt: z.string().trim().min(1).max(1200),
 })
 export const automation = z.object({
-  model: z.string().regex(/^claude-[a-z0-9.-]{1,90}$/),
+  model: z.string().regex(/^(?:anthropic\/)?claude-[a-z0-9.-]{1,90}$/),
   hashes: z.array(z.string().length(64)).min(1).max(4),
   calls: z.number().int().min(0).max(5),
   pending: z.enum(['planning', 'generating', 'reviewing']).optional(),
@@ -37,7 +37,10 @@ export function quote(provider: Provider, model: string, count: number) {
     billing:
       'Separate Claude and image charges. Estimates are optional, not spending caps. Null means unknown.',
     sharing:
-      'Claude receives the saved brief, selected references and generated artwork. The image provider receives prompts, selected references and the source artwork for edits. Private history is required.',
+      (model.startsWith('anthropic/')
+        ? 'Vercel AI Gateway and Anthropic receive'
+        : 'Anthropic receives') +
+      ' the saved brief, selected references and generated artwork for Claude planning and review. The image provider receives prompts, selected references and the source artwork for edits. Private history is required.',
     instructions:
       'Show both request limits, costs and data sharing. Only after explicit approval, repeat the preview plan with its preview_id and approved:true. After start, the worker runs independently. Only check status or stop. Do not call generation or review tools.',
   }

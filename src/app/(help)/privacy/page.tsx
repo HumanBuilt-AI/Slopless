@@ -64,10 +64,11 @@ export default function Privacy() {
       <p>
         <strong>Background runs.</strong> When you approve an autonomous session, Slopless saves it
         in Creative history. Anthropic receives your brief, selected references and generated
-        artwork for planning and visual review. OpenAI or Google receives the generation prompts,
-        selected references and any generated image chosen for editing. Closing the app leaves the
-        run active. Stop it in Creative history to prevent further requests. A request already sent
-        may still be billed.
+        artwork for planning and visual review. When the preview lists Vercel AI Gateway, Vercel
+        also processes those inputs to connect to Claude. OpenAI or Google receives the generation
+        prompts, selected references and any generated image chosen for editing. Closing the app
+        leaves the run active. Stop it in Creative history to prevent further requests. A request
+        already sent may still be billed.
       </p>
       <h2>Services that process data</h2>
       <p>

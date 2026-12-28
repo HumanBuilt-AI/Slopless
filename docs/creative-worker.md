@@ -1,6 +1,6 @@
 # Creative Loop Phase 3
 
-A connected MCP agent previews and starts an autonomous session. A separate Node process reads the approved work from the existing loop record. It keeps going after the client disconnects. Open **Creative history** to see the concepts, compare artwork, read critiques or stop the run. Your final pick stays separate from Claude’s ranking.
+A connected MCP agent previews and starts an autonomous session. A private queue consumer or standalone Node process reads the approved work from the existing loop record. It keeps going after the client disconnects. Open **Creative history** to see the concepts, compare artwork, read critiques or stop the run. Your final pick stays separate from Claude’s ranking.
 
 ## Free preview
 
@@ -10,7 +10,15 @@ A preview checks the current selection without saving or contacting either paid 
 
 After explicit approval of the plan, sharing, saving and both charges, the agent repeats the arguments with the returned `preview_id`, `action: "start"` and `approved: true`. The ID binds the owner, previous revision, brief, original image hashes, settings and quote. It prevents a stale or duplicate start. The client still asserts user approval, so keep MCP confirmation enabled. The agent may check `creative_loop_status` or stop using `stop_loop_id`. It cannot submit scores or generation steps for an autonomous session. Existing agent-led runs remain the default.
 
-## Run the worker
+## Vercel production
+
+The hosted MCP server publishes the account and loop IDs after an approved start. The private slopless-creative queue consumer performs one step at a time, using the saved revision to reserve each paid request. Delivery repeats are safe. A stale message cannot advance another session. The queue expires messages after one hour. If the initial publish cannot be confirmed, check history before doing anything else. The server attempts to stop that session.
+
+Use the existing production Supabase settings, both pilot lists, an image provider key and a Claude model. Keep the lists empty in previews. For Claude via Vercel AI Gateway, use an ID such as `anthropic/claude-sonnet-4.6`. The function uses its Vercel OIDC identity and restricts routing to Anthropic. The preview discloses Gateway processing. This option requires available Gateway credits or billing. For direct Anthropic instead, configure a direct model ID and a server-only Anthropic key. Do not run a second poller for accounts on the queue.
+
+Deploy the app and vercel.json together. Verify the free preview with a signed-in pilot account before any paid test. Watch Creative history during a separately approved run. Removing an account from a future deployment does not cancel an already approved run. Stop the session first.
+
+## Standalone worker outside Vercel
 
 Use the same revision as the web app, Node 24 or later, and `npm ci --include=dev` for the TypeScript runner. Use a **separate, always-on server process** for hosted runs. Deploying the Next.js website alone will not start the worker. Local SQLite testing requires the computer running the worker to stay awake.
 
@@ -22,7 +30,7 @@ Use the same revision as the web app, Node 24 or later, and `npm ci --include=de
 | Setting | Where | Purpose |
 | --- | --- | --- |
 | `SLOPLESS_IMAGE_USERS`, `SLOPLESS_AUTONOMOUS_USERS` | Both | Comma-separated account UUIDs. The pilot requires membership in both lists. Use only `local` for trusted SQLite testing. |
-| `SLOPLESS_CLAUDE_MODEL` | Both | Same Claude model ID with vision and forced tool use enabled. |
+| `SLOPLESS_CLAUDE_MODEL` | Both | Same direct Claude model ID with vision and forced tool use enabled. |
 | `ANTHROPIC_API_KEY` | Worker only | Claude planning and critique. |
 | `OPENAI_API_KEY` or `GEMINI_API_KEY` | Both | Match the approved image providers. |
 | `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Both, hosted only | Existing project URL and server-only secret. The worker scopes all reads and writes to its configured owner. |
