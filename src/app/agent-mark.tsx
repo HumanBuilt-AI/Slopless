@@ -1,3 +1,6 @@
+import { Plug } from 'lucide-react'
+import { agentKind } from './agent-grants'
+
 // Monochrome marks from https://github.com/lobehub/lobe-icons (MIT)
 const agentMarks = {
   antigravity:
@@ -9,7 +12,10 @@ const agentMarks = {
 }
 
 export function AgentMark({ name }: { name: string }) {
-  const mark = name === 'Codex' ? 'codex' : name.endsWith('Antigravity') ? 'antigravity' : 'claude'
+  const kind = agentKind(name)
+  // Any MCP client can connect, and one we have no mark for must not borrow another's.
+  if (!kind) return <Plug aria-hidden="true" width="18" height="18" />
+  const mark = kind === 'claude-code' ? 'claude' : kind
   return (
     <svg
       aria-hidden="true"

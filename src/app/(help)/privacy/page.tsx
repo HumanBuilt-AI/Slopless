@@ -44,7 +44,8 @@ export default function Privacy() {
       <p>
         A brief with images also includes a private link to each normalized JPEG preview. A link
         works without signing in and expires after 60 minutes, so avoid sharing a chat that contains
-        one. We record when each connected agent last made a request and show it under{' '}
+        one. We record when each connected agent last made a request, when it last pulled a brief
+        and which project that brief was for. You can see this under <strong>AI tools</strong> and{' '}
         <strong>Connect MCP</strong>.
       </p>
       <p>
@@ -113,11 +114,11 @@ export default function Privacy() {
         unless revoked earlier. Expiration alone does not delete guest data.
       </p>
       <p>
-        Use <strong>Connect MCP</strong> to revoke a connection. To delete the account, sign in
-        again and use <strong>Account settings → Account → Delete account</strong> within ten
-        minutes. Successful deletion removes hosted images, the sign-in account and associated
-        database records. Separately stored backups, technical logs and analytics follow the
-        providers’ retention schedules. Copies already shared with Claude, downloaded or posted
+        Use <strong>AI tools → Manage in Connect MCP</strong> to revoke a connection. To delete the
+        account, sign in again and use <strong>Account settings → Account → Delete account</strong>{' '}
+        within ten minutes. Successful deletion removes hosted images, the sign-in account and
+        associated database records. Separately stored backups, technical logs and analytics follow
+        the providers’ retention schedules. Copies already shared with Claude, downloaded or posted
         publicly must be managed separately.
       </p>
       <h2>Contact HumanBuiltAI</h2>

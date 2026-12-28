@@ -98,6 +98,7 @@ test('hosted briefs carry private image links and record use', async (t) => {
   }
   let signing = true
   const calls: string[] = []
+  const pulled: (string | null)[] = []
   t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = new Request(input, init)
     const { pathname } = new URL(req.url)
@@ -108,6 +109,10 @@ test('hosted briefs carry private image links and record use', async (t) => {
       return Response.json([{ id, project: 'Shop', meta, created: '2026-12-25T10:00:00Z' }])
     if (pathname === '/rest/v1/slo_directions') return Response.json([])
     if (pathname === '/rest/v1/rpc/slo_agent_used') return new Response(null, { status: 204 })
+    if (pathname === '/rest/v1/rpc/slo_agent_brief') {
+      pulled.push((await req.json()).for_project)
+      return new Response(null, { status: 204 })
+    }
     if (pathname === '/storage/v1/object/sign/slopless') {
       if (!signing) return Response.json({ message: 'unavailable' }, { status: 500 })
       const { expiresIn, paths } = await req.json()
@@ -142,6 +147,11 @@ test('hosted briefs carry private image links and record use', async (t) => {
     )
   const link = auth + '/storage/v1/object/sign/slopless/' + user.id + '/' + id + '.jpg?token=t'
   const full = await brief()
+  // The name as the library has it, however the agent typed it. Other tools pull no brief.
+  await brief({ project: 'shop', include_images: false })
+  await brief({ project: undefined })
+  await client.callTool({ name: 'list_library', arguments: {} })
+  assert.deepEqual(pulled, ['Shop', 'Shop', null])
   assert.ok(full.content[0].type === 'text' && full.content[0].text.includes(link))
   assert.ok(String(full.structuredContent!.brief_text).includes(link))
   assert.equal(full.structuredContent!.image_count, 1)
