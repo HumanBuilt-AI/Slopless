@@ -126,6 +126,40 @@ test('swipes, undo, inspection and progress work on desktop and phone', async ({
   await expect(page.locator('.gut-pair')).toHaveCount(0)
 })
 
+test('real images fit the card, credit their maker and link to the source', async ({ page }) => {
+  await serve(page, initialSettings())
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await button(page, 'Try Gut Check').click()
+  const gut = page.locator('.gut')
+  const photo = page.locator('.gut-card.gut-photo')
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 812 })
+    do await page.keyboard.press('ArrowUp')
+    while (!(await photo.count()))
+    const image = photo.locator('img')
+    await expect
+      .poll(() => image.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth))
+      .toBeGreaterThan(0)
+    // The reserved shape matches the file, so nothing is stretched or jumps as it loads.
+    const [shape, file] = await image.evaluate((e: HTMLImageElement) => [
+      e.clientWidth / e.clientHeight,
+      e.naturalWidth / e.naturalHeight,
+    ])
+    expect(Math.abs(shape / file - 1)).toBeLessThan(0.02)
+    const card = (await photo.boundingBox())!
+    const stage = (await page.locator('.gut-stage').boundingBox())!
+    expect(card.width).toBeLessThanOrEqual(stage.width + 1)
+    expect(card.height).toBeLessThanOrEqual(stage.height + 1)
+    expect(await gut.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+    await expect(gut.locator('.gut-credit')).toHaveAttribute('href', /^https:/)
+  }
+  await button(page, 'Inspect').click()
+  const zoom = page.getByRole('dialog').last()
+  await expect(zoom.locator('.gut-zoom img')).toBeVisible()
+  await expect(zoom.locator('.gut-credit')).toContainText(', from ')
+})
+
 test('ratings survive a failed save and go out with the next ones', async ({ page }) => {
   const state = await serve(page, initialSettings())
   state.fail = true

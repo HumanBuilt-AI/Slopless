@@ -25,6 +25,32 @@ All are under the [SIL Open Font License 1.1](https://openfontlicense.org/). The
 
 Six example designs in `public/examples` use photographs from Unsplash under the [Unsplash License](https://unsplash.com/license). The [README](README.md#starter-material) links each original.
 
+## Real designs in Gut Check
+
+The images in `public/gut` were cropped and resized for Gut Check. Each entry in `src/lib/gut-photos.ts` names the maker and links to the source.
+
+| Images | Source | License |
+| --- | --- | --- |
+| 83 posters made for the Works Progress Administration, 1936 to 1941 | [Library of Congress](https://www.loc.gov/collections/works-progress-administration-posters/) | No known restrictions on publication |
+| 24 posters, covers, prints and textiles | [Art Institute of Chicago](https://www.artic.edu/open-access/open-access-images) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
+| 38 website theme previews | [WordPress.org theme directory](https://wordpress.org/themes/) | [GPL-2.0-or-later or compatible](https://www.gnu.org/licenses/old-licenses/gpl-2.0.html) |
+| 11 app screenshots | [F-Droid](https://f-droid.org/) | The license of each app, below |
+
+App screenshots come from these projects, which publish their source code:
+
+- [Breezy Weather](https://github.com/breezy-weather/breezy-weather) by Breezy Weather contributors, LGPL-3.0-only
+- [Calculator You](https://github.com/forzzzzz/Calculator-You) by Marktka, GPL-3.0-only
+- [Clock You](https://github.com/you-apps/ClockYou) by You Apps, GPL-3.0-only
+- [Gramophone](https://github.com/FoedusProgramme/Gramophone) by Akane Foundation contributors, GPL-3.0-or-later
+- [Kanji Dojo](https://github.com/syt0r/Kanji-Dojo) by Yaroslav Shuliak, GPL-3.0-or-later
+- [KitchenOwl](https://github.com/TomBursch/kitchenowl) by Tom Bursch, AGPL-3.0-only
+- [Loop Habit Tracker](https://github.com/iSoron/uhabits) by Alinson Xavier, GPL-3.0-only
+- [MorphCook](https://github.com/TheMorpheus407/morphcook-refined) by Cedric Mössner, MIT
+- [Pappus Travel Planner](https://github.com/Calyptra-Software/PappusTravelPlanner) by Calyptra Software, GPL-3.0-or-later
+- [Sudoku](https://github.com/zakharenka/sudoku-android) by Aliaksandr Zakharenka, GPL-3.0-or-later
+
+App and theme names are trademarks of their owners. Showing them here doesn't mean they endorse Slopless.
+
 ## Packages
 
 Packages installed by npm, such as Next.js, React and three.js, keep the license in their own folder under `node_modules`. `package-lock.json` names the license of each one.
