@@ -23,6 +23,7 @@ grant select,insert,delete on storage.objects to authenticated;
 \ir ../supabase/migrations/20261225120000_agent_use.sql
 \ir ../supabase/migrations/20261226120000_saved_briefs.sql
 \ir ../supabase/migrations/20261227213904_slopless_creative_loops.sql
+\ir ../supabase/migrations/20261228105328_creative_history.sql
 insert into auth.users values ('10000000-0000-0000-0000-000000000001'),('20000000-0000-0000-0000-000000000002');
 set role authenticated;
 set test.uid='10000000-0000-0000-0000-000000000001';
@@ -213,6 +214,10 @@ do $$begin
 end$$;
 set test.uid='20000000-0000-0000-0000-000000000002';
 do $$begin
+  assert not has_table_privilege('anon','public.slo_creative_history','select,insert,update,delete');
+  assert not has_table_privilege('authenticated','public.slo_creative_history','select,insert,update,delete');
+  assert not has_table_privilege('anon','public.slo_creative_art','select,insert,update,delete');
+  assert not has_table_privilege('authenticated','public.slo_creative_art','select,insert,update,delete');
   assert not has_table_privilege('anon','public.slo_creative_loops','select');
   assert not has_table_privilege('authenticated','public.slo_creative_loops','select,insert,update,delete');
 end$$;
@@ -226,11 +231,22 @@ begin
   assert found;
   update public.slo_creative_loops set state='{"spent":1}' where revision=old_id;
   assert not found;
+  update public.slo_creative_loops set state='{"loop_id":"aaaaaaaa-1111-4444-8888-000000000001"}',
+    history_write='{"id":"aaaaaaaa-1111-4444-8888-000000000001","phase":"ready","start":{"project":"Garden","task":"Poster","created":1}}';
+  assert (select count(*)=1 from public.slo_creative_history);
+  update public.slo_creative_loops set history_write='{"id":"aaaaaaaa-1111-4444-8888-000000000001","phase":"review","event":{"kind":"image","attempt":1},"image":"abcd"}';
+  assert (select history_write is null from public.slo_creative_loops);
+  assert (select count(*)=1 from public.slo_creative_art);
+  assert (select jsonb_array_length(events)=1 from public.slo_creative_history);
+  update public.slo_creative_loops set history_write='{}' where revision=old_id;
+  assert not found;
 end$$;
 reset role;
 delete from auth.users where id=auth.uid();
 do $$begin
  assert not exists(select 1 from public.slo_creative_loops);
+ assert not exists(select 1 from public.slo_creative_history);
+ assert not exists(select 1 from public.slo_creative_art);
  assert not exists(select 1 from public.slo_profiles);
  assert not exists(select 1 from public.slo_feedback);
  assert not exists(select 1 from public.slo_agent_use);

@@ -1,3 +1,4 @@
+import { historyRequest } from '../src/lib/creative-history'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import sharp from 'sharp'
@@ -160,7 +161,10 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   await tool('start_creative_loop', { ...start, approved: false }, false)
   await tool('start_creative_loop', { ...start, style_ids: ['example-offset'] }, false)
   await tool('start_creative_loop', { ...start, max_calls: 1 }, false)
-  const { loop_id } = await tool('start_creative_loop', start)
+  const history = db.history!
+  await tool('start_creative_loop', { ...plan, save_history: true })
+  assert.deepEqual(await history.list(0), [])
+  const { loop_id } = await tool('start_creative_loop', { ...start, save_history: true })
   assert.equal(typeof loop_id, 'string')
   await tool('start_creative_loop', start, false)
   const step = { loop_id, attempt: 1, confirmed_now: true }
@@ -214,6 +218,30 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   assert.equal(end.remaining, 0)
   assert.ok((await call({ ...step, attempt: 4 })).isError)
   assert.equal(calls, 4)
+  const saved = await history.get(String(loop_id))
+  assert.ok(saved)
+  assert.equal(saved.brief.task, selection.task)
+  assert.equal(saved.brief.references[0].id, selection.reference_ids[0])
+  assert.equal(saved.winner, 2)
+  assert.equal(saved.events.length, 9)
+  assert.equal(saved.events.filter((e) => e.kind === 'request').at(-1)?.from, 2)
+  assert.equal(saved.events.find((e) => e.kind === 'review')?.preserve, 'Rough edges')
+  const art = await history.image(saved.id, 1)
+  assert.ok(art)
+  assert.equal((await sharp(Buffer.from(art, 'base64')).metadata()).format, 'webp')
+  assert.ok(!JSON.stringify(saved).includes(art))
+  const choose = {
+    action: 'save',
+    id: saved.id,
+    version: saved.version,
+    choice: { pick: 2, reason: 'Clearer', revisit: [1], cost: 0.13 },
+  }
+  await assert.rejects(
+    historyRequest(history, { ...choose, choice: { ...choose.choice, pick: 10 } }),
+    /saved image/,
+  )
+  await historyRequest(history, choose)
+  await assert.rejects(historyRequest(history, choose), /changed/)
   const next = await tool('start_creative_loop', { ...start, concepts: 1, checkpoint: 'final' })
   assert.ok(!(await call({ loop_id: next.loop_id, attempt: 1 })).isError)
   const early = await tool('review_creative_round', {
@@ -224,7 +252,26 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   assert.equal(early.phase, 'target_met')
   assert.equal(early.used, 1)
   assert.ok(!JSON.stringify(await db.loops!.current()).includes('Rough edges'))
-  const last = await tool('start_creative_loop', start)
+  assert.equal((await history.list(0)).length, 1)
+  assert.equal((await history.get(saved.id))?.choice?.pick, 2)
+  assert.equal(await localStore(join(dir, 'other')).history!.get(saved.id), null)
+  const branch_from = { loop_id: saved.id, attempt: 1 }
+  await tool('start_creative_loop', { ...start, branch_from }, false)
+  await tool(
+    'start_creative_loop',
+    { ...start, save_history: true, branch_from: { ...branch_from, attempt: 9 } },
+    false,
+  )
+  const last = await tool('start_creative_loop', { ...start, save_history: true, branch_from })
+  assert.deepEqual((await history.get(String(last.loop_id)))?.brief.parent, branch_from)
+  await assert.rejects(
+    historyRequest(history, { action: 'delete', id: last.loop_id, version: 0 }),
+    /Finish or stop/,
+  )
+  await historyRequest(history, { action: 'delete', id: saved.id, version: saved.version + 1 })
+  assert.equal(await history.image(saved.id, 1), null)
+  assert.equal(await history.get(saved.id), null)
+  assert.ok(await history.get(String(last.loop_id)))
   await tool('creative_loop_status', { stop_loop_id: loop_id }, false)
   assert.equal(
     (await tool('creative_loop_status', { stop_loop_id: last.loop_id })).phase,

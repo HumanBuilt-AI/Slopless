@@ -110,7 +110,7 @@ Local mode assumes a trusted, single-user machine. Only bind it to loopback. Oth
 
 Set the server-only `SLOPLESS_IMAGE_USERS` to a comma-separated list of approved Supabase user UUIDs (or `local` for a trusted local library). Configure `OPENAI_API_KEY` for GPT Image 2 or `GEMINI_API_KEY` for Nano Banana 3. Redeploy and refresh the MCP connection. Only enabled accounts see the tool. All connected clients for an enabled account can incur charges. Set provider spending limits. The client asserts approval, so keep tool confirmation enabled.
 
-In Claude Desktop, ask for a hosted brief, inspect the images and approve a specific provider and selection before generation. The client passes `approved: true` for that call. The server rechecks the brief and sends the prompt and selected JPEGs to the provider. Both `generate` and `hybrid` return one inline WebP without saving it. For hybrid designs the client composites approved assets separately. Allow 180 seconds. Check provider usage before retrying any interruption.
+In Claude Desktop, ask for a hosted brief, inspect the images and approve a specific provider and selection before generation. The client passes `approved: true` for that call. The server rechecks the brief and sends the prompt and selected JPEGs to the provider. Both `generate` and `hybrid` return one inline WebP. Standalone generations are never archived. For hybrid designs the client composites approved assets separately. Allow 180 seconds. Check provider usage before retrying any interruption.
 
 ### Creative Loop in Claude Desktop
 
@@ -125,9 +125,23 @@ A preview neither saves a run nor calls an image provider. For a real run, revie
 3. Submit evidence, scores, hard failures and keep/change notes with `review_creative_round`. Use its returned ranking and next action. Disqualified images cannot win. After the initial concepts, a passing target ends the run early. Otherwise write a revised prompt for the best eligible concept, using the same original references. This does not edit a previous output in place.
 4. Show the best eligible image and explain the tradeoffs. Use `creative_loop_status` to check progress, or supply `stop_loop_id` to stop between calls. If the chat lost the images or the brief changed, stop and request a fresh plan.
 
-One loop can be active per account for one hour. Each reservation consumes a slot before contacting the provider, even on timeout. A lost connection never authorizes a retry. The newest run replaces the previous closed run. Storage keeps limits, IDs, status and numeric rankings only. The agent retains the artwork and critiques in the conversation. There is no background worker.
+One loop can be active per account for one hour. Each reservation consumes a slot before contacting the provider, even on timeout. A lost connection never authorizes a retry. The newest run replaces the previous active budget record. By default the server keeps only limits, IDs, status and numeric rankings. The agent retains the artwork and critiques in the conversation. There is no background worker.
 
 Hosted setup requires the creative loop migration and the server-only `SUPABASE_SECRET_KEY`. The database denies direct access to agent and browser roles. Local mode uses the library SQLite database. Both modes use the existing image allowlist.
+
+### Creative history
+
+Open **Creative history** in the sidebar to compare saved attempts, download WebPs, mark a final choice, flag a concept to revisit, record your reasoning or remove an entire session. The agent ranking stays separate from your decision. Before and after uses the highest-ranked eligible source at the time of refinement.
+
+> Preview a Slopless Creative Loop for Half Acre Club. Set save_history to true and show me what would be saved. Give each concept a name. Do not start or generate anything.
+
+Preview is always free and saves nothing. Ask before saving. For a new approved run, repeat `save_history: true` with the plan on start. Pass `concept_name` when generating. Each reserved call, returned WebP, critique and score is recorded with the original brief, selected reference IDs and titles. Artwork is the provider output, before client-side typesetting. Deleting a reference or project does not delete these private snapshots. Delete the session separately after it ends. Past unsaved chats cannot be reconstructed.
+
+**Copy branch prompt** returns an earlier direction to a connected agent with the original task, reference IDs, prompt and notes. It asks for a free preview with `branch_from: {loop_id, attempt}`. Review the current references and authorize a separate plan before any new spending. No credentials or approvals carry over.
+
+**Costs.** Set optional per-image USD estimates with `SLOPLESS_OPENAI_ESTIMATE_USD` or `SLOPLESS_GEMINI_ESTIMATE_USD`. Estimates only cover returned images. Unconfigured prices remain unknown. Token counts are shown when available. Enter the actual session total from your provider manually, including charges for failed calls.
+
+**Rollout.** Apply `supabase/migrations/20261228105328_creative_history.sql` after the loop migration before enabling history. The server uses the existing secret key and verified account ID. Agents cannot read history through the browser API. The revision-checked loop update and its archive entry commit together. A failure after a provider call never justifies an automatic retry. Local mode uses SQLite. Up to ten WebPs per session are stored as separate base64 rows (up to 4 MB each). Monitor database size. No worker, new provider or background calls are added.
 
 ## Connect Claude Desktop
 

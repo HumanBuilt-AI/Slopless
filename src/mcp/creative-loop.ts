@@ -1,3 +1,4 @@
+import type { HistoryBrief, HistoryUpdate } from '../lib/creative-history'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { LoopStore } from '../lib/store'
@@ -80,6 +81,7 @@ export type Plan = z.infer<z.ZodObject<typeof planFields>> & {
   brief_id: string
 }
 const stateSchema = z.object({
+  saved: z.boolean().optional(),
   loop_id: z.uuid(),
   brief_id: z.string().length(64),
   style_ids: z.array(z.string()).min(1).max(4),
@@ -134,9 +136,17 @@ async function read(db: LoopStore): Promise<Snapshot | null> {
   if (active(s) && Date.now() >= s.expires) s.phase = 'expired'
   return { revision: row.revision, state: s }
 }
-async function save(db: LoopStore, previous: string | null, state: State) {
+async function save(
+  db: LoopStore,
+  previous: string | null,
+  state: State,
+  change: Pick<HistoryUpdate, 'start' | 'event' | 'image'> = {},
+) {
+  const history = state.saved
+    ? { id: state.loop_id, phase: state.phase, winner: best(state)?.attempt ?? null, ...change }
+    : undefined
   const revision = randomUUID()
-  if (!(await db.swap(previous, revision, state)))
+  if (!(await db.swap(previous, revision, state, history)))
     throw Error(
       'Loop changed. Check creative_loop_status before continuing. Never retry a paid attempt.',
     )
@@ -170,7 +180,7 @@ function summary(s: State) {
     stop: !active(s),
   }
 }
-export async function startLoop(db: LoopStore, p: Plan) {
+export async function startLoop(db: LoopStore, p: Plan, archive?: HistoryBrief) {
   if (p.max_calls < p.concepts)
     throw Error('Choose fewer concepts or explicitly approve a larger call limit.')
   const { provider, brief_id, style_ids, concepts, refinements, max_calls, target, checkpoint } = p
@@ -187,6 +197,14 @@ export async function startLoop(db: LoopStore, p: Plan) {
   const total = Math.min(max_calls, concepts + refinements)
   const preview = {
     plan,
+    save_history: !!archive,
+    ...(archive
+      ? {
+          retention:
+            'Saves the brief, reference names and IDs, prompts, artwork, reviews and usage in private Creative history until deleted. Ask for approval to save before starting.',
+          parent: archive.parent,
+        }
+      : {}),
     initial_concepts: concepts,
     available_refinements: total - concepts,
     maximum_attempts: total,
@@ -211,13 +229,32 @@ export async function startLoop(db: LoopStore, p: Plan) {
     throw Error('An active loop exists. Use creative_loop_status to resume or stop it.')
   const state: State = {
     ...plan,
+    ...(archive ? { saved: true } : {}),
     loop_id: randomUUID(),
     expires: Date.now() + 3600000,
     phase: 'ready',
     used: 0,
     ranking: [],
   }
-  await save(db, old?.revision ?? null, state)
+  await save(
+    db,
+    old?.revision ?? null,
+    state,
+    archive
+      ? {
+          start: {
+            ...archive,
+            provider,
+            concepts,
+            max_calls,
+            target,
+            brief_id,
+            created: Date.now(),
+            expires: state.expires,
+          },
+        }
+      : {},
+  )
   return { ...preview, ...summary(state), preview: false }
 }
 export async function status(db: LoopStore, stopId?: string) {
@@ -246,6 +283,9 @@ export async function reserve(
     loop_id?: string
     attempt?: number
     confirmed_now?: boolean
+    prompt?: string
+    name?: string
+    mode?: string
   },
 ) {
   const old = await read(db)
@@ -279,12 +319,44 @@ export async function reserve(
     throw Error('Ask the user to confirm this individual attempt.')
   s.used++
   s.phase = 'generating'
-  return save(db, old.revision, s)
+  const refinement = s.used > s.concepts
+  return save(db, old.revision, s, {
+    event: {
+      kind: 'request',
+      attempt: s.used,
+      prompt: request.prompt ?? '',
+      mode: request.mode ?? 'generate',
+      name: request.name,
+      refinement,
+      from: refinement ? best(s)?.attempt : undefined,
+    },
+  })
 }
-export async function settle(db: LoopStore, held: Snapshot, success: boolean) {
+export async function settle(
+  db: LoopStore,
+  held: Snapshot,
+  success: boolean,
+  art?: { model: string; image: { data: string }; tokens: number | null },
+) {
   const s = held.state
   s.phase = success ? 'review' : 'interrupted'
-  await save(db, held.revision, s)
+  const rate = Number(
+    process.env[
+      s.provider === 'openai' ? 'SLOPLESS_OPENAI_ESTIMATE_USD' : 'SLOPLESS_GEMINI_ESTIMATE_USD'
+    ],
+  )
+  const estimate = Number.isFinite(rate) && rate > 0 ? rate : null
+  await save(
+    db,
+    held.revision,
+    s,
+    art
+      ? {
+          event: { kind: 'image', attempt: s.used, model: art.model, estimate, tokens: art.tokens },
+          image: art.image.data,
+        }
+      : {},
+  )
   return summary(s)
 }
 export async function reviewRound(db: LoopStore, r: Assessment) {
@@ -323,7 +395,17 @@ export async function reviewRound(db: LoopStore, r: Assessment) {
         : s.used >= s.concepts + s.refinements
           ? 'rounds_complete'
           : 'ready'
-  await save(db, old.revision, s)
+  await save(db, old.revision, s, {
+    event: {
+      kind: 'review',
+      ...result,
+      scores: r.scores,
+      hard_failures: r.hard_failures,
+      observation: r.observation,
+      preserve: r.preserve,
+      change: r.change,
+    },
+  })
   return {
     ...summary(s),
     assessment: result,

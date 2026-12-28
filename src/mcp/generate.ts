@@ -75,6 +75,7 @@ export async function generate(
     )
   type Part = { type: string; data?: string; content?: Part[] }
   const json = (await result.json()) as {
+    usage?: { total_tokens?: number }
     steps?: Part[]
     outputs?: Part[]
     data?: { b64_json: string }[]
@@ -91,6 +92,7 @@ export async function generate(
   if (bytes.length > 3000000) throw Error('Generated image exceeds MCP response budget.')
   return {
     model,
+    tokens: typeof json.usage?.total_tokens === 'number' ? json.usage.total_tokens : null,
     image: { type: 'image' as const, mimeType: 'image/webp', data: bytes.toString('base64') },
   }
 }

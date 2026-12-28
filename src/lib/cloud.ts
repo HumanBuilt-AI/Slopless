@@ -1,3 +1,4 @@
+import { cloudHistory } from './history-cloud'
 import { briefBody, type BriefSummary } from './briefs'
 import { conflict } from './directions'
 import { createClient, isAuthApiError, isAuthSessionMissingError } from '@supabase/supabase-js'
@@ -85,15 +86,16 @@ function loopStore(url: string, key: string, owner: string): LoopStore {
       check(error)
       return data
     },
-    async swap(expected, revision, state) {
+    async swap(expected, revision, state, history) {
+      const payload = history ? { revision, state, history_write: history } : { revision, state }
       if (expected === null) {
-        const { error } = await table().insert({ owner, revision, state })
+        const { error } = await table().insert({ owner, ...payload })
         if (error?.code === '23505') return false
         check(error)
         return true
       }
       const { data, error } = await table()
-        .update({ revision, state })
+        .update(payload)
         .eq('owner', owner)
         .eq('revision', expected)
         .select('revision')
@@ -128,6 +130,10 @@ export async function cloudStore(
     cleanImages,
     kind: 'hosted',
     generationOwner: mcp && !user.is_anonymous ? user.id : undefined,
+    history:
+      !user.is_anonymous && process.env.SUPABASE_SECRET_KEY
+        ? cloudHistory(url, process.env.SUPABASE_SECRET_KEY, user.id)
+        : undefined,
     loops:
       mcp && !user.is_anonymous && process.env.SUPABASE_SECRET_KEY
         ? loopStore(url, process.env.SUPABASE_SECRET_KEY, user.id)

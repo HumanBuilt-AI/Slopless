@@ -1,4 +1,6 @@
 'use client'
+import { CreativeHistory } from './creative-history'
+import { History } from 'lucide-react'
 import { track, useSearchTracking } from './analytics'
 import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
@@ -89,7 +91,8 @@ const icons: Partial<Record<Panel, AppIconName>> = {
   connect: 'plug',
   settings: 'gear',
 }
-type View = 'pov' | 'guide' | 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
+type View =
+  'history' | 'pov' | 'guide' | 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
 
 // Keep portrait and landscape shots in the same row without cutting off their edges.
 // Limit extreme aspect ratios so long pages and wide banners remain easy to open.
@@ -383,19 +386,21 @@ function Workspace({ user }: { user: string }) {
   const playing = replay.frame !== null && progress.next === -1
   const reminder = playing || (!setup.dismissed && progress.next !== -1)
   const title =
-    view === 'guide'
-      ? 'Get started'
-      : view === 'directions'
-        ? 'Directions'
-        : view === 'discover'
-          ? 'Discover'
-          : view === 'project'
-            ? project
-            : view === 'starred'
-              ? 'Starred'
-              : view === 'rules'
-                ? 'Design rules'
-                : 'All references'
+    view === 'history'
+      ? 'Creative history'
+      : view === 'guide'
+        ? 'Get started'
+        : view === 'directions'
+          ? 'Directions'
+          : view === 'discover'
+            ? 'Discover'
+            : view === 'project'
+              ? project
+              : view === 'starred'
+                ? 'Starred'
+                : view === 'rules'
+                  ? 'Design rules'
+                  : 'All references'
   const projectBriefs = view === 'project' ? lib.briefs?.filter((b) => b.project === project) : null
   const folders = view === 'all' && projects.length > 1 && !query.trim()
   const refs = references.filter((r) =>
@@ -527,6 +532,15 @@ function Workspace({ user }: { user: string }) {
           <AppIcon name="rules" />
           Design rules
         </button>
+        {!guest && (
+          <button
+            aria-current={view === 'history' ? 'page' : undefined}
+            onClick={() => go('history')}
+          >
+            <History size={22} />
+            Creative history
+          </button>
+        )}
         <SidebarProjects
           open={projectsOpen}
           toggle={showProjects}
@@ -698,7 +712,7 @@ function Workspace({ user }: { user: string }) {
               <FolderPlus /> New project
             </button>
           )}
-          {view !== 'guide' && (
+          {view !== 'guide' && view !== 'history' && (
             <div className="actions">
               <button className="btn" onClick={() => open('brief')}>
                 <FileText />
@@ -757,7 +771,9 @@ function Workspace({ user }: { user: string }) {
             </button>
           </GooeyNav>
         )}
-        {view === 'guide' ? (
+        {view === 'history' ? (
+          <CreativeHistory />
+        ) : view === 'guide' ? (
           <GetStarted
             replay={replay}
             progress={progress}
@@ -978,7 +994,7 @@ function Workspace({ user }: { user: string }) {
           </>
         )}
       </main>
-      <Helper view={view} ai={lib.vision} />
+      <Helper view={view === 'history' ? 'all' : view} ai={lib.vision} />
       {notice && (
         <div role="status" className="toast">
           <Check />

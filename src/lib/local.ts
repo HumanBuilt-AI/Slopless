@@ -1,3 +1,4 @@
+import { localHistory, appendHistory } from './history-local'
 import { summarize, type SavedBrief } from './briefs'
 import { conflict, settingsSchema } from './directions'
 import { DatabaseSync } from 'node:sqlite'
@@ -15,6 +16,9 @@ function database(folder: string) {
   mkdirSync(folder, { recursive: true, mode: 0o700 })
   const db = new DatabaseSync(resolve(folder, 'library.sqlite'))
   db.exec(`PRAGMA busy_timeout=3000;
+ PRAGMA foreign_keys=ON;
+ CREATE TABLE IF NOT EXISTS creative_history(id TEXT PRIMARY KEY, project TEXT, task TEXT, created INTEGER, phase TEXT, winner INTEGER, brief TEXT, events TEXT DEFAULT '[]', choice TEXT, version INTEGER DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS creative_art(id TEXT REFERENCES creative_history(id) ON DELETE CASCADE, attempt INTEGER, data TEXT NOT NULL, PRIMARY KEY(id,attempt));
  CREATE TABLE IF NOT EXISTS settings(name TEXT PRIMARY KEY, value TEXT);
  CREATE TABLE IF NOT EXISTS projects(name TEXT COLLATE NOCASE PRIMARY KEY);
  CREATE TABLE IF NOT EXISTS refs(id TEXT PRIMARY KEY,meta TEXT, image BLOB);
@@ -55,20 +59,29 @@ export function localStore(
   return {
     kind: 'local',
     generationOwner: 'local',
+    history: localHistory(db),
     loops: {
       async current() {
         const row = db.prepare('SELECT revision,state FROM creative_loop WHERE id=1').get()
         return row ? { revision: String(row.revision), state: JSON.parse(String(row.state)) } : null
       },
-      async swap(expected, revision, state) {
-        const body = JSON.stringify(state)
-        const change =
-          expected === null
-            ? db.prepare('INSERT OR IGNORE INTO creative_loop VALUES(1,?,?)').run(revision, body)
-            : db
-                .prepare('UPDATE creative_loop SET revision=?,state=? WHERE id=1 AND revision=?')
-                .run(revision, body, expected)
-        return change.changes === 1
+      async swap(expected, revision, state, history) {
+        db.exec('BEGIN IMMEDIATE')
+        try {
+          const body = JSON.stringify(state)
+          const change =
+            expected === null
+              ? db.prepare('INSERT OR IGNORE INTO creative_loop VALUES(1,?,?)').run(revision, body)
+              : db
+                  .prepare('UPDATE creative_loop SET revision=?,state=? WHERE id=1 AND revision=?')
+                  .run(revision, body, expected)
+          if (change.changes === 1 && history) appendHistory(db, history)
+          db.exec('COMMIT')
+          return change.changes === 1
+        } catch (err) {
+          db.exec('ROLLBACK')
+          throw err
+        }
       },
     },
     setupScope:
