@@ -771,7 +771,7 @@ function Workspace({ user }: { user: string }) {
           </GooeyNav>
         )}
         {view === 'history' ? (
-          <CreativeHistory />
+          <CreativeHistory projects={lib.projects} />
         ) : view === 'guide' ? (
           <GetStarted
             replay={replay}

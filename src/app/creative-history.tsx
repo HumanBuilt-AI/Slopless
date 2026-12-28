@@ -1,7 +1,17 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowUpRight, Check, Copy, Download, GitBranch, RefreshCw } from 'lucide-react'
-import type { Session, HistorySummary, HistoryEvent, Choice } from '@/lib/creative-history'
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Check,
+  Copy,
+  Download,
+  GitBranch,
+  ImagePlus,
+  RefreshCw,
+} from 'lucide-react'
+import type { Session, HistorySummary, HistoryEvent, Choice, Parent } from '@/lib/creative-history'
 import { api, message, request } from './client'
+import { smaller } from './clip'
 import './creative-history.css'
 
 const send = (body: object) => api(body, '?history')
@@ -93,7 +103,98 @@ function runStatus(session: Session, active: boolean, attempts: number) {
     : 'Run complete. No image qualified.'
 }
 
-function SessionView({
+type Draft = { task: string; project: string; parent?: Parent }
+function AddFinished({
+  draft,
+  projects,
+  saved,
+  cancel,
+}: {
+  draft: Draft
+  projects: string[]
+  saved: (id: string) => void
+  cancel: () => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, fail] = useState('')
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const form = new FormData(e.currentTarget)
+    setBusy(true)
+    fail('')
+    try {
+      const data = new FormData()
+      data.set('image', await smaller(form.get('image') as File))
+      data.set(
+        'piece',
+        JSON.stringify({
+          task: form.get('task'),
+          project: form.get('project'),
+          note: form.get('note'),
+          parent: draft.parent,
+        }),
+      )
+      saved((await api(data, '?history')).id)
+    } catch (e) {
+      fail(message(e))
+      setBusy(false)
+    }
+  }
+  // A deleted project can still be named on the attempt this piece was made from.
+  const names =
+    projects.includes(draft.project) || !draft.project ? projects : [draft.project, ...projects]
+  return (
+    <section className="ch">
+      <div className="ch-tools">
+        <button onClick={cancel}>
+          <ArrowLeft size={16} /> Cancel
+        </button>
+      </div>
+      <h2>Add a finished piece</h2>
+      <p>
+        Keep the final version with its type and logo in place.
+        {draft.parent && ' It links back to attempt ' + draft.parent.attempt + '.'} It stays private
+        to your account until you delete it.
+      </p>
+      <form className="ch-form" onSubmit={submit}>
+        <label>
+          Image
+          <input
+            type="file"
+            name="image"
+            accept="image/png,image/jpeg,image/webp"
+            required
+            aria-describedby="ch-file"
+          />
+          <small id="ch-file">PNG, JPEG or WebP. Kept at up to 2400 pixels.</small>
+        </label>
+        <label>
+          What is it?
+          <textarea name="task" defaultValue={draft.task} required maxLength={1500} />
+        </label>
+        <label>
+          Project
+          <select name="project" defaultValue={draft.project}>
+            <option value="">General</option>
+            {names.map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Note (optional)
+          <textarea name="note" maxLength={1200} />
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <button className="btn primary" disabled={busy}>
+          {busy ? 'Saving…' : 'Save to history'}
+        </button>
+      </form>
+    </section>
+  )
+}
+
+function FinishedView({
   session: s,
   back,
   open,
@@ -101,6 +202,57 @@ function SessionView({
   session: Session
   back: () => void
   open: (id: string) => void
+}) {
+  const [error, fail] = useState('')
+  async function remove() {
+    if (!window.confirm('Delete this finished piece? This cannot be undone.')) return
+    try {
+      await send({ action: 'delete', id: s.id, version: s.version })
+      back()
+    } catch (e) {
+      fail(message(e))
+    }
+  }
+  return (
+    <section className="ch">
+      <div className="ch-tools">
+        <button onClick={back}>
+          <ArrowLeft size={16} /> All sessions
+        </button>
+      </div>
+      <div className="ch-meta">
+        {s.project || 'General'} · {date(s.created)} · Finished piece
+      </div>
+      <h2>{s.task}</h2>
+      {s.brief.note && <p className="ch-note">{s.brief.note}</p>}
+      <div className="ch-stage">
+        <div className="ch-art">
+          <Art id={s.id} n={1} title={s.task} large />
+        </div>
+      </div>
+      <div className="ch-tools">
+        {s.brief.parent && (
+          <button onClick={() => open(s.brief.parent!.loop_id)}>
+            <GitBranch size={16} /> Made from attempt {s.brief.parent.attempt} · Open session
+          </button>
+        )}
+        <button onClick={remove}>Delete piece</button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+    </section>
+  )
+}
+
+function SessionView({
+  session: s,
+  back,
+  open,
+  finish,
+}: {
+  session: Session
+  back: () => void
+  open: (id: string) => void
+  finish: (draft: Draft) => void
 }) {
   const background = s.brief.autonomous
   const plan = s.events.find((e) => e.kind === 'plan')
@@ -333,6 +485,17 @@ function SessionView({
             <button onClick={() => branch(a)}>
               <Copy size={16} /> Copy branch prompt
             </button>
+            <button
+              onClick={() =>
+                finish({
+                  task: s.task,
+                  project: s.project,
+                  parent: { loop_id: s.id, attempt: a.attempt },
+                })
+              }
+            >
+              <ImagePlus size={16} /> Add finished version
+            </button>
           </div>
           <div className={'ch-stage' + (b ? ' paired' : '')}>
             {(b ? [b, a] : [a]).map((x) => (
@@ -460,9 +623,10 @@ function SessionView({
     </section>
   )
 }
-export function CreativeHistory() {
+export function CreativeHistory({ projects }: { projects: string[] }) {
   const [sessions, list] = useState<HistorySummary[]>([])
   const [session, set] = useState<Session>()
+  const [draft, finish] = useState<Draft>()
   const [offset, page] = useState(0)
   const [loading, wait] = useState(true)
   const [error, fail] = useState('')
@@ -522,6 +686,28 @@ export function CreativeHistory() {
         <button onClick={() => load(0)}>Reload history</button>
       </div>
     )
+  if (draft)
+    return (
+      <AddFinished
+        draft={draft}
+        projects={projects}
+        cancel={() => finish(undefined)}
+        saved={(id) => {
+          finish(undefined)
+          // The new piece is the most recent entry.
+          void load(0, id).then(() => page(0))
+        }}
+      />
+    )
+  if (session?.phase === 'finished')
+    return (
+      <FinishedView
+        key={session.id}
+        session={session}
+        back={() => load(offset)}
+        open={(id) => load(offset, id)}
+      />
+    )
   if (session)
     return (
       <SessionView
@@ -534,6 +720,7 @@ export function CreativeHistory() {
         session={session}
         back={() => load(offset)}
         open={(id) => load(offset, id)}
+        finish={finish}
       />
     )
   return (
@@ -546,8 +733,8 @@ export function CreativeHistory() {
             artwork, revisit a critique or pick up from an earlier concept.
           </p>
           <p>
-            Saving is optional. A free preview saves nothing. Only the generated artwork is
-            captured, so keep any final layouts your agent assembles separately.
+            Saving is optional. A free preview saves nothing. A loop keeps only the generated
+            artwork, so add the finished piece once its type and logo are in place.
           </p>
         </>
       ) : (
@@ -559,7 +746,13 @@ export function CreativeHistory() {
               {date(s.created)}
             </span>
             <strong>{s.task}</strong>
-            <span>{s.winner ? 'Top #' + s.winner : s.phase.replaceAll('_', ' ')}</span>
+            <span>
+              {s.phase === 'finished'
+                ? 'Finished piece'
+                : s.winner
+                  ? 'Top #' + s.winner
+                  : s.phase.replaceAll('_', ' ')}
+            </span>
             <ArrowUpRight size={18} />
           </button>
         ))
@@ -567,6 +760,9 @@ export function CreativeHistory() {
       <div className="ch-tools">
         {offset > 0 && <button onClick={() => load(offset - 20)}>Newer</button>}
         {sessions.length > 20 && <button onClick={() => load(offset + 20)}>Older</button>}
+        <button onClick={() => finish({ task: '', project: '' })}>
+          <ImagePlus size={16} /> Add finished piece
+        </button>
         <button onClick={() => load(offset)}>
           <RefreshCw size={15} /> Refresh
         </button>

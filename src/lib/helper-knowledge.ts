@@ -209,15 +209,16 @@ Then type \`/mcp\` in the Antigravity CLI, choose **slopless_cloud** and authent
   },
   {
     id: 'tools',
-    title: 'The five Slopless tools',
-    also: 'tools list_library get_design_brief review_design report_reference_usage add_reference what can agent do',
-    text: `A connected agent gets five tools:
+    title: 'The Slopless tools',
+    also: 'tools list_library get_design_brief review_design report_reference_usage add_reference add_finished_piece what can agent do',
+    text: `A connected agent gets these tools:
 
 - \`list_library\` lists project names, reference counts and Directions.
 - \`get_design_brief\` builds the brief for a task.
 - \`review_design\` checks evidence from the finished page against the brief.
 - \`report_reference_usage\` explains which references shaped the design.
 - \`add_reference\` makes a single-use upload link that lasts 15 minutes. You confirm the image yourself.
+- \`add_finished_piece\` saves a finished design to your Creative history when you ask.
 
 You don't need to memorize these. Say "use Slopless" with your task and the agent picks the tool.`,
   },
@@ -225,7 +226,7 @@ You don't need to memorize these. Say "use Slopless" with your task and the agen
     id: 'access',
     title: 'What a connected agent can see',
     also: 'permission access revoke disconnect remove safe security see read private grant',
-    text: `A connected agent can read notes, images, Directions and saved Gut Check reactions across all your projects. Naming a project narrows one request but doesn't limit the permission. Agents can't change your Directions or save an image without you confirming it.
+    text: `A connected agent can read notes, images, Directions and saved Gut Check reactions across all your projects. Naming a project narrows one request but doesn't limit the permission. Agents can't change your Directions or add a reference without you confirming it. They can add a finished piece to your Creative history when you ask.
 
 Briefs with images include private links to the originals for agents that can't show images. The links expire after an hour.
 

@@ -1,4 +1,5 @@
 import { cloudHistory } from './history-cloud'
+import { issuePass } from './finished'
 import { briefBody, type BriefSummary } from './briefs'
 import { conflict } from './directions'
 import { createClient, isAuthApiError, isAuthSessionMissingError } from '@supabase/supabase-js'
@@ -126,6 +127,7 @@ export async function cloudStore(
     check((await db.from('slo_pending_images').delete().in('id', ids)).error)
     return data.length > ids.length
   }
+  const secretKey = process.env.SUPABASE_SECRET_KEY
   return {
     cleanImages,
     kind: 'hosted',
@@ -133,6 +135,10 @@ export async function cloudStore(
     history:
       !user.is_anonymous && process.env.SUPABASE_SECRET_KEY
         ? cloudHistory(url, process.env.SUPABASE_SECRET_KEY, user.id)
+        : undefined,
+    finishedPass:
+      mcp && !user.is_anonymous && secretKey
+        ? (piece) => issuePass(user.id, piece, secretKey)
         : undefined,
     loops:
       !user.is_anonymous && process.env.SUPABASE_SECRET_KEY

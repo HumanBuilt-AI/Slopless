@@ -58,6 +58,8 @@ export default function Privacy() {
         IDs, prompts, generated images, reviews, usage, costs and decisions in your account. Each
         snapshot remains until you delete that session or account, even if you remove a project or
         reference. Copying a branch prompt includes saved content. Review it before sharing.
+        Finished pieces you add, or ask a connected agent to add, are kept the same way with their
+        title and note.
       </p>
       <p>
         <strong>Background runs.</strong> When you approve an autonomous session, Slopless saves it

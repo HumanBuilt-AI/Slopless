@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
-import type { CreativeHistory } from './creative-history'
+import { finishedEvents, finishedPhase, type CreativeHistory } from './creative-history'
 import { Problem } from './model'
 
 // Only called after session verification. The service client bypasses RLS, so all
@@ -54,6 +54,30 @@ export function cloudHistory(url: string, key: string, owner: string): CreativeH
         .maybeSingle()
       check(error)
       return !!data
+    },
+    async add(id, brief, image) {
+      const { project, task, created } = brief
+      const { error } = await table().insert({
+        owner,
+        id,
+        project,
+        task,
+        created,
+        brief,
+        phase: finishedPhase,
+        events: finishedEvents,
+      })
+      if (error?.code === '23505') return false
+      check(error)
+      const art = await admin
+        .from('slo_creative_art')
+        .insert({ owner, id, attempt: 1, data: image })
+      if (art.error) {
+        // Never leave an entry behind without its image.
+        await table().delete().eq('owner', owner).eq('id', id)
+        check(art.error)
+      }
+      return true
     },
   }
 }

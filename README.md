@@ -135,7 +135,9 @@ Open **Creative history** in the sidebar to compare saved attempts, download Web
 
 > Preview a Slopless Creative Loop for Half Acre Club. Set save_history to true and show me what would be saved. Give each concept a name. Do not start or generate anything.
 
-Preview is always free and saves nothing. Ask before saving. For a new approved run, repeat `save_history: true` with the plan on start. Pass `concept_name` when generating. Each reserved call, returned WebP, critique and score is recorded with the original brief, selected reference IDs and titles. Artwork is the provider output, before client-side typesetting. Deleting a reference or project does not delete these private snapshots. Delete the session separately after it ends. Past unsaved chats cannot be reconstructed.
+Preview is always free and saves nothing. Ask before saving. For a new approved run, repeat `save_history: true` with the plan on start. Pass `concept_name` when generating. Each reserved call, returned WebP, critique and score is recorded with the original brief, selected reference IDs and titles. Artwork is the provider output, before client-side typesetting. Add the typeset version as a finished piece. Deleting a reference or project does not delete these private snapshots. Delete the session separately after it ends. Past unsaved chats cannot be reconstructed.
+
+**Finished pieces.** Choose **Add finished piece** to keep a final design, whether or not a loop made it. **Add finished version** on an attempt links the piece back to that attempt. A connected agent can do the same when you ask. `add_finished_piece` returns an upload address and a signed pass. The agent posts the image to `/api/finished` with the pass in `X-Upload-Pass`. A pass saves one image, lasts 15 minutes and only works for the account that asked for it. The agent needs a way to send files and network access to your Slopless address. Files can be PNG, JPEG or WebP up to 4 MB. They are stored as WebP at up to 2400 pixels. The upload never calls an image provider. No extra migration is needed.
 
 **Copy branch prompt** returns an earlier direction to a connected agent with the original task, reference IDs, prompt and notes. It asks for a free preview with `branch_from: {loop_id, attempt}`. Review the current references and authorize a separate plan before any new spending. No credentials or approvals carry over.
 
@@ -229,6 +231,7 @@ Try “Use Slopless with my Master direction to design a portfolio homepage.” 
 | `review_design`          | Supply the same `task`, a render `revision` and `evidence` using the brief’s `review_plan` IDs. Add `captures` for [measured checks](#advanced-guardrails), `preserve` for design intent and `previous` for a recheck.             |
 | `report_reference_usage` | Repeat the task, project, direction, selection, page and analysis settings from the brief. Pass its `brief_id` and a `used` array of reference IDs and influences. Returns the agent’s account of what shaped the design.          |
 | `add_reference`          | Supply `project` and optional `note` and `source_url`. The designer completes the upload using a 15-minute single-use link.                                                                                                        |
+| `add_finished_piece`     | Supply `task` and optional `project`, `note` and `made_from` (`loop_id` and `attempt`). Returns an upload address and a 15-minute pass that saves one image to [Creative history](#creative-history).                              |
 
 ### Reference purpose
 

@@ -61,7 +61,7 @@ export default function Guide() {
         Review the desktop and phone versions against the brief. Tell me which checks you could
         verify and which still need evidence.
       </blockquote>
-      <h2>What the five tools do</h2>
+      <h2>What the tools do</h2>
       <dl>
         <dt>list_library</dt>
         <dd>Returns project names, reference counts and Direction assignments.</dd>
@@ -81,6 +81,12 @@ export default function Guide() {
         <dd>
           Creates a single-use upload link for an existing project. You have 15 minutes to choose
           and confirm an image in Slopless. The link alone saves no image.
+        </dd>
+        <dt>add_finished_piece</dt>
+        <dd>
+          Saves one finished image to your private Creative history when you ask for it. Claude
+          needs a way to send files. Otherwise, choose <strong>Add finished piece</strong> in
+          Creative history.
         </dd>
       </dl>
       <h2>Manage access</h2>
