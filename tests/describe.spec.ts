@@ -10,12 +10,13 @@ test('an image with only measurements can be described, and the upload choice is
 }) => {
   const [first] = examples().references
   const item = { ...first, method: 'local', description: measured }
+  const firstText = 'Light: Warm window light.\nMood: Calm.'
+  const posts: unknown[] = []
   await page.route('**/api/library', async (route) => {
     if (route.request().method() === 'POST') {
-      expect(route.request().postDataJSON()).toEqual({ action: 'describe', id: item.id })
-      return route.fulfill({
-        json: { ...item, method: 'visual', description: 'Light: Warm window light.\nMood: Calm.' },
-      })
+      posts.push(route.request().postDataJSON())
+      const description = posts.length === 1 ? firstText : 'Light: Low evening sun.'
+      return route.fulfill({ json: { ...item, method: 'visual', description } })
     }
     return route.fulfill({
       json: {
@@ -40,6 +41,12 @@ test('an image with only measurements can be described, and the upload choice is
   await expect(dialog).toContainText('OpenAI analysis')
   await expect(page.getByLabel('Designer note')).toHaveValue('Still typing')
   await dialog.screenshot({ path: 'test-results/describe-after.png' })
+  await button('Describe again').click()
+  await expect(page.getByLabel('Design observations')).toHaveValue('Light: Low evening sun.')
+  expect(posts).toEqual([
+    { action: 'describe', id: item.id },
+    { action: 'describe', id: item.id, replace: firstText },
+  ])
   await button('Cancel').click()
 
   const choice = page.getByRole('checkbox', { name: /^Describe this image with OpenAI/ })

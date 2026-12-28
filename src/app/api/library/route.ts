@@ -269,11 +269,14 @@ export async function POST(req: Request) {
     }
     if (body.action === 'describe') {
       if (store.guest) throw new Problem(403, 'Sign in to describe images.')
-      if (!measuredOnly(ref)) throw new Problem(409, 'This image already has a description.')
+      // Describing again replaces only the text the designer was looking at.
+      const open = (r: Reference) => measuredOnly(r) || r.description === body.replace
+      const taken = new Problem(409, 'This description changed. Reload to see the latest one.')
+      if (!open(ref)) throw taken
       const seen = await describeSaved(await store.image(ref))
       // The description takes a while. Keep any edit made elsewhere in the meantime.
       const latest = find((await store.list()).references, ref.id)
-      if (!measuredOnly(latest)) throw new Problem(409, 'This image already has a description.')
+      if (!open(latest)) throw taken
       const next: Reference = {
         ...latest,
         description: seen.description,

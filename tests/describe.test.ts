@@ -92,7 +92,7 @@ test('briefs say when an image was only measured and use a real description ever
     /Observation —/,
   )
 })
-test('a saved image can be described once, without losing its tags or a written observation', async (t) => {
+test('a saved image can be described and redone, without losing its tags or a written observation', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'slopless-test-'))
   process.env.SLOPLESS_DATA_DIR = dir
   t.after(() => {
@@ -116,7 +116,7 @@ test('a saved image can be described once, without losing its tags or a written 
     created: '2026-12-26T00:00:00.000Z',
   }
   await store.create(saved, data)
-  const send = () =>
+  const send = (replace?: string) =>
     POST(
       new Request('http://127.0.0.1:3000/api/library', {
         method: 'POST',
@@ -126,7 +126,7 @@ test('a saved image can be described once, without losing its tags or a written 
           'content-type': 'application/json',
           'x-slopless': '1',
         },
-        body: JSON.stringify({ action: 'describe', id: 'one' }),
+        body: JSON.stringify({ action: 'describe', id: 'one', replace }),
       }),
     )
   const current = async () => (await store.list()).references.find((r) => r.id === 'one')!
@@ -141,5 +141,10 @@ test('a saved image can be described once, without losing its tags or a written 
   assert.deepEqual([next.method, next.note, next.starred], ['visual', 'Mine', true])
   assert.deepEqual(next.colors, saved.colors)
   assert.equal((await send()).status, 409)
-  assert.equal(sent.length, 2)
+  assert.equal((await send('Text seen before an edit')).status, 409)
+  answer = { ...seen, light: 'Low evening sun.' }
+  assert.equal((await send(next.description)).status, 200)
+  assert.match((await current()).description, /Light: Low evening sun/)
+  assert.equal((await current()).note, 'Mine')
+  assert.equal(sent.length, 3)
 })
