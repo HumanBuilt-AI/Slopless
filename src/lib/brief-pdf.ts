@@ -22,7 +22,7 @@ import {
   type PDFImage,
   type PDFPage,
 } from 'pdf-lib'
-import { bands, beta } from './brand'
+import { beta, mark } from './brand'
 import { editorial } from './publication'
 import { filename, type Portable } from './portable'
 import type { Files, delivery } from './brief-files'
@@ -273,13 +273,12 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
     sections.push(name)
     page = doc.addPage([680, 880])
     page.drawRectangle({ width: 680, height: 880, color: paper })
-    bands.forEach((path, i) =>
+    mark.forEach((path) =>
       page.drawSvgPath(path, {
         x: 39,
         y: 854,
         scale: 0.26,
         color: ink,
-        opacity: [1, 0.84, 0.68][i],
       }),
     )
     draw('Slopless', 72, 46, word, 21, ink, -0.378)
