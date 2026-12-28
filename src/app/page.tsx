@@ -1,6 +1,5 @@
 'use client'
 import { CreativeHistory } from './creative-history'
-import { History } from 'lucide-react'
 import { track, useSearchTracking } from './analytics'
 import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
@@ -537,7 +536,7 @@ function Workspace({ user }: { user: string }) {
             aria-current={view === 'history' ? 'page' : undefined}
             onClick={() => go('history')}
           >
-            <History size={22} />
+            <AppIcon name="history" />
             Creative history
           </button>
         )}

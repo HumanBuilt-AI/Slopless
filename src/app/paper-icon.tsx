@@ -8,6 +8,7 @@ export type PaperIconName =
   | 'clapper'
   | 'signpost'
   | 'rules'
+  | 'history'
   | 'folder'
   | 'rocket'
   | 'play'
