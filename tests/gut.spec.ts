@@ -3,6 +3,7 @@ import { examples } from '../src/lib/examples'
 import { initialSettings, type Settings } from '../src/lib/directions'
 import { addExamples, addGutChanges } from '../src/lib/gut-check'
 import { randomPair } from '../src/lib/gut-pairs'
+import { photos } from '../src/lib/gut-photos'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 // Stands in for the library so tests can inspect what was saved.
@@ -129,6 +130,40 @@ test('swipes, undo, inspection and progress work on desktop and phone', async ({
   await expect(page.locator('.gut-pair')).toHaveCount(0)
 })
 
+test('real images fit the card, credit their maker and link to the source', async ({ page }) => {
+  await serve(page, initialSettings())
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await button(page, 'Try Gut Check').click()
+  const gut = page.locator('.gut')
+  const photo = page.locator('.gut-card.gut-photo')
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 812 })
+    do await page.keyboard.press('ArrowUp')
+    while (!(await photo.count()))
+    const image = photo.locator('img')
+    await expect
+      .poll(() => image.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth))
+      .toBeGreaterThan(0)
+    // The reserved shape matches the file, so nothing is stretched or jumps as it loads.
+    const [shape, file] = await image.evaluate((e: HTMLImageElement) => [
+      e.clientWidth / e.clientHeight,
+      e.naturalWidth / e.naturalHeight,
+    ])
+    expect(Math.abs(shape / file - 1)).toBeLessThan(0.02)
+    const card = (await photo.boundingBox())!
+    const stage = (await page.locator('.gut-stage').boundingBox())!
+    expect(card.width).toBeLessThanOrEqual(stage.width + 1)
+    expect(card.height).toBeLessThanOrEqual(stage.height + 1)
+    expect(await gut.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+    await expect(gut.locator('.gut-credit')).toHaveAttribute('href', /^https:/)
+  }
+  await button(page, 'Inspect').click()
+  const zoom = page.getByRole('dialog').last()
+  await expect(zoom.locator('.gut-zoom img')).toBeVisible()
+  await expect(zoom.locator('.gut-credit')).toContainText(', from ')
+})
+
 test('ratings survive a failed save and go out with the next ones', async ({ page }) => {
   const state = await serve(page, initialSettings())
   state.fail = true
@@ -175,10 +210,12 @@ test('each learned trait shows the designs that led to it', async ({ page }) => 
     scores: { type: [9, 1], tone: [0, 8] },
   }
   const pair = { ...randomPair('type', []), family: 13 }
+  const real = photos.find((p) => p.traits.type === 0)!
   settings.gutEvidence = [
     { pair, side: 0 },
     { pair: { ...pair, family: 2 }, side: 0 },
     { pair: { ...pair, family: 5 }, side: 1 },
+    { photo: real.id, axis: 'type', side: 0 },
   ]
   const state = await serve(page, settings)
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -187,11 +224,15 @@ test('each learned trait shows the designs that led to it', async ({ page }) => 
   await button(page, 'Your picks').click()
   const serif = page.locator('.evidence li').filter({ hasText: 'Serif headlines' })
   // The design that won for the opposite side is left out.
-  await expect(serif.getByRole('button')).toHaveCount(2)
+  await expect(serif.getByRole('button')).toHaveCount(3)
   await expect(page.locator('.gut-summary')).toContainText('they’ll appear as you rate more')
   await page.screenshot({ path: 'test-results/gut-evidence.png' })
   await button(page, 'Inspect Magazine cover').click()
   await expect(page.getByRole('img', { name: 'Magazine cover full size' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  // A real image opens with its credit.
+  await button(page, 'Inspect ' + real.name).click()
+  await expect(page.locator('.gut-credit').last()).toContainText(real.by)
   await page.keyboard.press('Escape')
   await button(page, 'Back to rating').click()
   // The first choice between two versions adds its winner.
@@ -200,9 +241,10 @@ test('each learned trait shows the designs that led to it', async ({ page }) => 
   await button(page, 'Choose A').click()
   await page.keyboard.press('Escape')
   await expect.poll(() => state.settings.gutCheck!.version === 3 && count(state)).toBe(32)
-  expect(state.settings.gutEvidence!.length).toBe(4)
+  expect(state.settings.gutEvidence!.length).toBe(5)
   await page.getByRole('button', { name: /^Directions/ }).click()
   await page.getByText('Designs behind this').click()
   await expect(serif.getByRole('img').first()).toBeVisible()
+  await expect(serif.getByRole('link')).toHaveAttribute('href', new RegExp(real.ref))
   await page.screenshot({ path: 'test-results/gut-evidence-directions.png' })
 })

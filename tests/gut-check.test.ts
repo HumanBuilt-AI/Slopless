@@ -10,6 +10,7 @@ import { join } from 'node:path'
 import { createSloplessServer } from '../src/mcp/server'
 import {
   addGutChanges,
+  examplesOf,
   gutCheckSchema,
   gutPreferences,
   gutRunning,
@@ -19,6 +20,7 @@ import {
 import { deck } from '../src/lib/gut-deck'
 import { currentSettings, initialSettings } from '../src/lib/directions'
 import { randomPair } from '../src/lib/gut-pairs'
+import { photos } from '../src/lib/gut-photos'
 import { localStore } from '../src/lib/local'
 import { makeBrief } from '../src/lib/brief'
 import { examples } from '../src/lib/examples'
@@ -359,15 +361,25 @@ test('votes add up on the server without a revision and survive edits made elsew
   assert.equal(saved.directions[0].prefer, 'Big type')
 
   const pair = randomPair('tone', [])
-  const example = { pair, side: 0 }
+  const example = { pair, side: 0 as const }
+  const real = {
+    photo: photos.find((p) => p.traits.tone === 0)!.id,
+    axis: 'tone',
+    side: 0,
+  } as const
   const shown = await (
-    await add({ count: 1, scores: { tone: [1, 0] }, examples: [example] })
+    await add({ count: 2, scores: { tone: [2, 0] }, examples: [example, real] })
   ).json()
-  assert.deepEqual(shown.gutEvidence, [example])
+  assert.deepEqual(shown.gutEvidence, [example, real])
+  // A real image that Gut Check drops later is skipped, and the others still show.
+  assert.deepEqual(examplesOf('Light backgrounds', [example, { ...real, photo: 'gone' }, real]), [
+    example,
+    real,
+  ])
   // An editor opened earlier leaves the evidence out. Saving it must not clear the designs.
   const edited = { ...shown, gutEvidence: undefined }
   const kept = await (await post({ action: 'directions', settings: edited })).json()
-  assert.deepEqual(kept.gutEvidence, [example])
+  assert.deepEqual(kept.gutEvidence, [example, real])
   const cleared = await (
     await post({ action: 'gut-check', revision: kept.revision, result: null })
   ).json()

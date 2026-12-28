@@ -50,18 +50,27 @@ dialog:has(.gut) > section {
   min-height: 40px;
   font-size: 14px;
 }
+.gut-top > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .gut-links {
   display: flex;
+  flex-shrink: 0;
+  padding-left: 16px;
   gap: 22px;
 }
 .gut-top svg {
   width: 16px;
 }
 .gut-stage {
+  --stage: clamp(200px, var(--gut-height) - 345px, 600px);
   position: relative;
   display: grid;
   place-items: center;
-  height: clamp(200px, var(--gut-height) - 345px, 600px);
+  height: var(--stage);
   margin: 6px auto 18px;
   isolation: isolate;
 }
@@ -91,9 +100,42 @@ dialog:has(.gut) > section {
 .gut-card img {
   display: block;
   max-width: 100%;
-  max-height: clamp(200px, var(--gut-height) - 345px, 600px);
+  max-height: var(--stage);
   border-radius: inherit;
   pointer-events: none;
+}
+/* As large as fits, with corners that don't cut into the artwork. */
+.gut-photo {
+  width: min(100%, var(--stage) * var(--ratio));
+  aspect-ratio: var(--ratio);
+  border-radius: 6px;
+}
+.gut-photo img {
+  width: 100%;
+  height: 100%;
+}
+.gut-credit {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 45%, transparent);
+  text-overflow: ellipsis;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.gut-credit:hover {
+  text-decoration-color: currentcolor;
+}
+.gut-top .gut-credit {
+  margin-right: 16px;
+}
+.gut-zoom + .gut-credit {
+  display: block;
+  padding: 12px 16px 16px;
+  font-size: 14px;
+  text-align: center;
+  white-space: normal;
 }
 .gut-card span {
   position: absolute;

@@ -48,9 +48,13 @@ Everything is worked out in the browser from saved data in `src/lib/point-of-vie
 
 ### Gut Check
 
-Gut Check never runs out. Rate designs with the arrow keys or swipe left, up or right, and stop whenever you like. Single designs alternate with side-by-side choices, where only one trait differs. A single design is matched with a different one a few cards later that has the opposite trait, so nothing looks like a repeat. A layout returns only after most of the other 39 have been shown. Undo steps back up to 20 ratings, and Inspect opens a design at full size.
+Gut Check never runs out. Rate designs with the arrow keys or swipe left, up or right, and stop whenever you like. Single designs alternate with side-by-side choices, where only one trait differs. A single design is matched with a different one a few cards later that has the opposite trait, so nothing looks like a repeat. A layout returns only after most of the other 39 have been shown.
+
+About a third of all cards are real designs: posters, book covers and textiles from the Library of Congress and the Art Institute of Chicago, plus website themes and apps with open licenses. Each one shows its maker and links to its source. They appear as single cards, are matched the same way and return only after about 100 others. Side-by-side choices keep the drawn designs, because those can differ in exactly one trait. Undo steps back up to 20 ratings, and Inspect opens a design at full size.
 
 `src/lib/gut-art.ts` draws the designs as SVG in the browser from 40 tasks, 10 traits, 24 palettes and several backgrounds and typefaces. `src/lib/gut-layouts.ts` holds one layout per task from the thirteenth on. Add an entry there and a name in `src/lib/gut-deck.ts` to make more. `src/lib/gut-pairs.ts` decides which traits each layout can show. `src/lib/gut-session.ts` picks the order and scores each vote.
+
+`src/lib/gut-photos.ts` lists the real designs with their credit, source and hand-labeled traits. To add one, save it as `public/gut/<id>.webp`, up to 1000 pixels on its longest side, and add an entry. Leave out any trait that is a close call. Use only images whose license allows it, and list the license in [Third-party notices](THIRD_PARTY_NOTICES.md).
 
 For each matched pair, Slopless subtracts the two ratings (0, 1 or 2). A direct comparison contributes one point toward the chosen version. Ties add nothing. A trait becomes a suggestion once it leads by at least two points and by a quarter of its total. Older evidence is halved as the tally grows, so recent taste can win. Visual preferences are separate from usability priorities. Choosing vague labels, inconsistent typography or competing actions never recommends those problems.
 

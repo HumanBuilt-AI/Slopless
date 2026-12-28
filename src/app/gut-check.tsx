@@ -1,5 +1,12 @@
 import { track } from './analytics'
-import { useEffect, useEffectEvent, useRef, useState, type PointerEvent } from 'react'
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { Undo2, Maximize2 } from 'lucide-react'
 import { ActionButton, Modal, useAction } from './shared'
@@ -10,15 +17,16 @@ import type { Settings } from '@/lib/directions'
 import {
   addExamples,
   addGutChanges,
+  exampleAxis,
   examplesOf,
   gutDraftKey,
   gutPreferences,
   type GutRunning,
 } from '@/lib/gut-check'
-import { GutLines } from './evidence'
-import { react, recentExamples, startSession, undo } from '@/lib/gut-session'
-import { designImage } from '@/lib/gut-art'
-import { pairKey, pairTask, type Axis, type Pair, type Side } from '@/lib/gut-pairs'
+import { GutLines, shown, type Shown } from './evidence'
+import { cardAxis, isBoth, react, recentExamples, startSession, undo } from '@/lib/gut-session'
+import { photoCredit, photoSource, photoSrc, type Photo } from '@/lib/gut-photos'
+import { pairKey, type Axis, type Side } from '@/lib/gut-pairs'
 import './gut-check.css'
 
 const labels = ['👎 Not for me', '😐 Neutral', '❤️ Love it']
@@ -58,6 +66,18 @@ const traits = (result: GutRunning) => {
   const prefs = gutPreferences({ ...result, enabled: true })
   return prefs ? [...prefs.favor, ...(prefs.usability ?? [])] : []
 }
+// Real images load after the page, so reserve their shape.
+const frame = ({ photo }: Shown) =>
+  photo && ({ '--ratio': photo.width / photo.height } as CSSProperties)
+const frameClass = (name: string, { photo }: Shown) => name + (photo ? ' gut-photo' : '')
+function Credit({ photo, full }: { photo: Photo; full?: boolean }) {
+  const { name, url } = photoSource(photo)
+  return (
+    <a className="gut-credit" href={url} target="_blank" rel="noopener noreferrer">
+      {photoCredit(photo) + (full ? ', from ' + name : '')}
+    </a>
+  )
+}
 type Drag = { id: number; x: number; y: number; limit: number; samples: number[][] }
 export function GutCheck({
   user,
@@ -75,7 +95,9 @@ export function GutCheck({
   const entry = useGutEntry(key)
   const { session } = entry
   const [card, next] = session.queue
-  const { pair, side, both } = card
+  const { side } = card
+  const both = isBoth(card)
+  const design = shown(card)
   const unsent = unsavedChanges(entry)
   const total = addGutChanges(settings.gutCheck, unsent)
   const saved = addExamples(settings.gutEvidence, unsent.examples)
@@ -83,13 +105,13 @@ export function GutCheck({
   const examples = [
     ...saved,
     ...addExamples(recentExamples(session)).filter(
-      (e) => !saved.some((s) => s.pair.axis === e.pair.axis && s.side === e.side),
+      (e) => !saved.some((s) => exampleAxis(s) === exampleAxis(e) && s.side === e.side),
     ),
   ]
   const direction = settings.directions.find((d) => d.id === settings.defaultId)!.name
   const prefs = gutPreferences({ ...total, enabled: true })
   const [picks, showPicks] = useState(false),
-    [inspect, zoom] = useState<{ pair: Pair; side: Side } | null>(null),
+    [inspect, zoom] = useState<Shown | null>(null),
     [confirming, confirm] = useState(false),
     [unsaved, setUnsaved] = useState(false)
   const [mood, feel] = useState<{ mood: Mood; beat: number }>({ mood: 'rest', beat: 0 }),
@@ -122,6 +144,10 @@ export function GutCheck({
     const timer = setTimeout(() => feel((m) => ({ ...m, mood: 'rest' })), 1500)
     return () => clearTimeout(timer)
   }, [mood])
+  useEffect(() => {
+    // Fetch real images a card or two early, so they are there when their turn comes.
+    for (const c of session.queue) if ('photo' in c) new Image().src = photoSrc(c.photo)
+  }, [session.queue])
   function look(x: number, y: number) {
     const el = dialog?.querySelector<HTMLElement>('.lemon')
     el?.style.setProperty('--look-x', String(Math.max(-1, Math.min(1, x))))
@@ -293,9 +319,10 @@ export function GutCheck({
       confirm(false)
     })
   }
-  const name = pairTask(pair)
+  const { name } = design
   const other: Side = side ? 0 : 1
-  const cardId = pairKey(pair) + side
+  const cardId = ('pair' in card ? pairKey(card.pair) : card.photo + card.match) + side
+  const under = next && !isBoth(next) ? shown(next) : null
   return (
     <div className="gut" ref={(node) => setDialog(node?.closest('dialog') ?? null)}>
       {dialog && createPortal(<Lemon {...mood} say={picks ? verdict(total) : say} />, dialog)}
@@ -328,13 +355,11 @@ export function GutCheck({
         </div>
       </div>
       {inspect && (
-        <Modal wide title={pairTask(inspect.pair)} close={() => zoom(null)}>
+        <Modal wide title={inspect.name} close={() => zoom(null)}>
           <div className="gut-zoom">
-            <img
-              src={designImage(inspect.pair, inspect.side)}
-              alt={pairTask(inspect.pair) + ' full size'}
-            />
+            <img src={inspect.src} alt={inspect.name + ' full size'} />
           </div>
+          {inspect.photo && <Credit photo={inspect.photo} full />}
         </Modal>
       )}
       {picks ? (
@@ -413,9 +438,9 @@ export function GutCheck({
         </div>
       ) : both ? (
         <>
-          <h3 aria-live="polite">{questions[pair.axis]}</h3>
+          <h3 aria-live="polite">{questions[cardAxis(card)]}</h3>
           <div className="gut-pair">
-            {[side, other].map((shown, i) => {
+            {[design, shown(card, other)].map((version, i) => {
               const option = i ? 'B' : 'A'
               return (
                 <div key={option}>
@@ -424,12 +449,12 @@ export function GutCheck({
                     onClick={() => vote(i ? 0 : 2)}
                     aria-label={'Choose ' + option}
                   >
-                    <img src={designImage(pair, shown)} alt={name + ' option ' + option} />
+                    <img src={version.src} alt={name + ' option ' + option} />
                     <span>
                       {i ? '→' : '←'} Choose {option}
                     </span>
                   </button>
-                  <button className="text-link" onClick={() => zoom({ pair, side: shown })}>
+                  <button className="text-link" onClick={() => zoom(version)}>
                     <Maximize2 /> Inspect {option}
                   </button>
                 </div>
@@ -443,25 +468,27 @@ export function GutCheck({
       ) : (
         <>
           <div className="gut-stage" key={cardId}>
-            {!next.both && (
+            {under && (
               <img
-                className="gut-next"
+                className={frameClass('gut-next', under)}
+                style={frame(under)}
                 ref={back}
-                src={designImage(next.pair, next.side)}
+                src={under.src}
                 alt=""
                 draggable={false}
               />
             )}
             <div
               ref={front}
-              className="gut-card"
+              className={frameClass('gut-card', design)}
+              style={frame(design)}
               onPointerDown={down}
               onPointerMove={move}
               onPointerUp={move}
               onPointerCancel={cancel}
               onLostPointerCapture={cancel}
             >
-              <img src={designImage(pair, side)} draggable={false} alt={name + ' example'} />
+              <img src={design.src} draggable={false} alt={name + ' example'} />
               <span ref={stamp} aria-hidden="true" />
             </div>
           </div>
@@ -474,8 +501,8 @@ export function GutCheck({
             ))}
           </div>
           <div className="gut-top">
-            <span>Swipe or use arrow keys</span>
-            <button className="text-link" onClick={() => zoom({ pair, side })}>
+            {design.photo ? <Credit photo={design.photo} /> : <span>Swipe or use arrow keys</span>}
+            <button className="text-link" onClick={() => zoom(design)}>
               <Maximize2 /> Inspect
             </button>
           </div>

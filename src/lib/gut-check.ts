@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { axes, deck, type Card } from './gut-deck'
 import { axisKeys, axisSchema, pairKey, pairSchema, usabilityAxes, type Axis } from './gut-pairs'
+import { photoById } from './gut-photos'
 
 // Legacy rounds store one reaction per design in stable ID order.
 export const gutDraftKey = (user: string) => 'slopless-gut-v3-' + user
@@ -47,18 +48,23 @@ const running = z.strictObject({
 export const gutCheckSchema = z.discriminatedUnion('version', [legacy, contrasts, running])
 export type GutResult = z.infer<typeof gutCheckSchema>
 export type GutRunning = z.infer<typeof running>
-// A design that won its comparison. It is redrawn from these few settings, so no image is stored.
-const example = z.strictObject({ pair: pairSchema, side: z.union([z.literal(0), z.literal(1)]) })
+// A design that won its comparison. A drawn one is redrawn from these few settings and a real one is
+// found by its ID, so no image is stored. A real image has several traits, so `axis` says which won.
+const side = z.union([z.literal(0), z.literal(1)])
+const drawn = z.strictObject({ pair: pairSchema, side })
+const photo = z.strictObject({ photo: z.string().max(80), axis: axisSchema, side })
+const example = z.union([drawn, photo])
 export type GutExample = z.infer<typeof example>
 export const examplesPerTrait = 5
 export const gutEvidenceSchema = z.array(example).max(axisKeys.length * 2 * examplesPerTrait)
+const undoable = { undo: z.boolean().optional() }
 const change = z.number().int().min(-1000).max(1000)
 export const gutChangesSchema = z.strictObject({
   count: z.number().int().min(-1000).max(1000),
   scores: z.partialRecord(axisSchema, z.tuple([change, change])),
   // Undoing a saved rating takes its design back out.
   examples: z
-    .array(example.extend({ undo: z.boolean().optional() }))
+    .array(z.union([drawn.extend(undoable), photo.extend(undoable)]))
     .max(100)
     .optional(),
 })
@@ -177,7 +183,12 @@ export function addGutChanges(result: GutResult | undefined, changes: GutChanges
   return { ...before, count: Math.max(0, before.count + changes.count), scores }
 }
 
-const exampleKey = ({ pair, side }: GutExample) => pairKey(pair) + side
+export const exampleAxis = (e: GutExample) => ('pair' in e ? e.pair.axis : e.axis)
+const exampleKey = (e: GutExample) =>
+  ('pair' in e ? pairKey(e.pair) : e.photo + '/' + e.axis) + '/' + e.side
+// Keeps only what identifies the design, so a Gut Check card can be passed in as it is.
+export const exampleOf = (e: GutExample): GutExample =>
+  'pair' in e ? { pair: e.pair, side: e.side } : { photo: e.photo, axis: e.axis, side: e.side }
 export function mergeExamples(
   a: GutChanges['examples'] = [],
   b: GutChanges['examples'] = [],
@@ -198,17 +209,21 @@ export function addExamples(saved: GutExample[] = [], changes: GutChanges['examp
   const kept = new Map<string, number>()
   return all
     .reverse()
-    .filter(({ pair, side }) => {
-      const n = (kept.get(pair.axis + side) ?? 0) + 1
-      kept.set(pair.axis + side, n)
+    .filter((e) => {
+      const key = exampleAxis(e) + e.side
+      const n = (kept.get(key) ?? 0) + 1
+      kept.set(key, n)
       return n <= examplesPerTrait
     })
     .reverse()
-    .map(({ pair, side }): GutExample => ({ pair, side }))
+    .map(exampleOf)
 }
+// Leaves out real images that Gut Check no longer has.
 export const examplesOf = (trait: string, saved: GutExample[] = []) =>
   saved.filter(
-    ({ pair, side }) => axes.find(([key]) => key === pair.axis)?.[side ? 2 : 1] === trait,
+    (e) =>
+      ('pair' in e || photoById(e.photo)) &&
+      axes.find(([key]) => key === exampleAxis(e))?.[e.side ? 2 : 1] === trait,
   )
 
 export function gutPreferences(result?: GutResult): Preferences | null {
