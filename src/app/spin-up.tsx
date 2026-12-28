@@ -125,7 +125,7 @@ export function SpinUp({
                     value={folder}
                     onChange={(e) => open(e.target.value)}
                   >
-                    <option value={everything}>All references</option>
+                    <option value={everything}>Library</option>
                     <option value={starred}>Starred</option>
                     {library.projects.map((p) => (
                       <option key={p}>{p}</option>
