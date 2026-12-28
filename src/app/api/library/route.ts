@@ -108,7 +108,15 @@ export async function POST(req: Request) {
       const upload = String(data.get('upload') || '')
       const lock = upload ? await ticket(store, upload) : null
       const form = fields
-        .pick({ title: true, project: true, note: true, purpose: true, source: true, tags: true })
+        .pick({
+          title: true,
+          project: true,
+          note: true,
+          purpose: true,
+          source: true,
+          tags: true,
+          logo: true,
+        })
         .parse({
           title: data.get('title'),
           project: lock?.project ?? data.get('project'),
@@ -116,6 +124,7 @@ export async function POST(req: Request) {
           purpose: data.has('purpose') ? JSON.parse(String(data.get('purpose'))) : undefined,
           source: data.get('source') || '',
           tags: JSON.parse(String(data.get('tags') || '[]')),
+          logo: data.get('logo') === 'true' || undefined,
         })
       const project = requireProject(projects, form.project)
       const name = uploadName(String(data.get('file') || ''))

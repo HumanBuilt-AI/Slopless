@@ -2,7 +2,7 @@ import { formatLines, pieceFormat } from './format'
 import { gutPreferences, gutSummary } from './gut-check'
 import { preferences } from './preferences'
 import { initialSettings, resolveDirection, type Settings } from './directions'
-import { purposeLines, type Reference } from './model'
+import { isLogo, purposeLines, type Reference } from './model'
 import { automaticScope, referenceScope, selectReferences, type Selection } from './selection'
 
 // The first medium named decides. "Poster for our app" is print, "landing page for a poster shop" is not.
@@ -221,11 +221,12 @@ const imageRules = [
   'If you cannot place a logo or photo the piece needs, leave a labeled space and tell the user which file is missing. Illustrating instead of using a photo is fine as a creative choice if you say so.',
 ]
 const plain = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
-// Points at the one reference that looks like the logo. Several logos usually means a mood board.
+// Guesses at the logo when nobody has marked one. Several logos usually means a mood board.
 export function likelyLogo(refs: Reference[], project: string, task: string) {
   if (/\b(?:logos?|logotypes?|wordmarks?|brand(?:ing| identity))\b/i.test(task)) return null
   const found = refs.filter(
     (r) =>
+      !r.logo &&
       !r.purpose?.inspirationOnly &&
       ((project && plain(r.title) === plain(project)) ||
         [r.title, ...r.tags].some((s) =>
@@ -369,9 +370,16 @@ export function makeBrief(
     limit: selection.limit,
     expected_selection,
   }
-  const logo = likelyLogo([...matches, ...candidates], project, task)
+  // A marked logo ends the guessing, even when the designer left it out of this brief.
+  const guess = refs.some((r) => isLogo(r, project))
+    ? null
+    : likelyLogo([...matches, ...candidates], project, task)
+  const onlyLogos = matches.length > 0 && matches.every((r) => isLogo(r, project))
   const logoLine = (r: Reference) =>
-    r.id === logo && 'Possible logo — Going by its title or tags, this may be the brand’s logo.'
+    isLogo(r, project)
+      ? 'Brand logo — The designer marked this as the brand’s approved logo. Place this exact file and leave it as it is, unless the task is to change the logo. Do not use any other version you find, such as one from an earlier exploration, chat or file, unless it is also marked here. It is a JPEG without transparency, so ask for the original if the piece needs a clear background or a vector.'
+      : r.id === guess &&
+        'Possible logo — Going by its title or tags, this may be the brand’s logo.'
   const size = (r: Reference) => {
     const print = printSize(r, task)
     return print && 'Print size — ' + print
@@ -440,6 +448,9 @@ export function makeBrief(
           .filter(Boolean)
           .join('\n'),
       ),
+      ...(onlyLogos && candidates.length && result.reference_mode !== 'only'
+        ? ['No direct matches besides the logo. Inspect the project previews below.']
+        : []),
       '',
       ...(candidates.length
         ? [

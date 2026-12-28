@@ -902,6 +902,7 @@ function Workspace({ user }: { user: string }) {
                               {r.clip === 'gif' ? 'GIF' : 'Video'}
                             </span>
                           )}
+                          {r.logo && !r.clip && <span className="clip-tag logo-tag">Logo</span>}
                         </>
                       }
                       back={<ReferenceBack item={r} open={() => openReference(r)} />}

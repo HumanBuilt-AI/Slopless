@@ -47,6 +47,65 @@ test('the wordmark stays on one line with a centered beta tag at every sidebar w
   }
 })
 
+test('marking a reference as the logo puts it in every automatic brief for its project', async ({
+  page,
+}) => {
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const add = async (title: string, logo: boolean) => {
+    await button('Add reference').first().click()
+    await page.getByLabel('Choose screenshot').setInputFiles('public/examples/wilder.jpg')
+    await page.getByLabel('Title', { exact: true }).fill(title)
+    if (logo) await page.getByText('This is our logo', { exact: true }).click()
+    const again = button('Add anyway')
+    if (await again.isVisible()) await again.click()
+    await button('Save reference').click()
+    await expect(button('Open ' + title)).toBeVisible()
+  }
+  await page.goto('/')
+  await page.getByText('Skip to library').click()
+  await button('New project').click()
+  await page.getByLabel('Project name').fill('Bakery')
+  await button('Create project').click()
+  await add('Window sign', true)
+  await add('Bread photo', false)
+  await expect(page.locator('.logo-tag')).toHaveCount(1)
+
+  await button('Open Window sign').click()
+  const mark = page.getByRole('switch', { name: 'This is our logo' })
+  await expect(mark).toBeChecked()
+  await page.getByText('Reference purpose', { exact: true }).click()
+  await expect(page.getByLabel('Inspiration only')).toBeDisabled()
+  await page.getByRole('dialog').screenshot({ path: 'test-results/logo-switch.png' })
+  await button('Cancel').click()
+
+  await button('Build brief').first().click()
+  await page.getByLabel('What are you designing?').fill('Poster for sourdough')
+  await button('Generate brief').click()
+  await expect(page.locator('#brief-text')).toContainText('Brand logo — The designer marked this')
+  await page.keyboard.press('Escape')
+
+  await button('Open Window sign').click()
+  await mark.focus()
+  await page.keyboard.press('Space')
+  await expect(mark).not.toBeChecked()
+  await button('Save changes').click()
+  await expect(page.locator('.logo-tag')).toHaveCount(0)
+  // Later tests share this library, so leave it as it was.
+  const headers = { 'X-Slopless': '1' }
+  const send = (data: object) => page.request.post('/api/library', { headers, data })
+  const library = await (await page.request.get('/api/library', { headers })).json()
+  const own = <T extends { project: string }>(rows: T[]) =>
+    rows.filter((r) => r.project === 'Bakery')
+  const saved: { id: string; project: string; logo?: boolean }[] = own(library.references)
+  expect(saved.map((r) => !!r.logo)).toEqual([false, false])
+  for (const { id } of own<{ id: string; project: string }>(library.briefs))
+    await send({ action: 'delete-brief', id })
+  for (const { id } of saved) await send({ action: 'delete', id })
+  expect((await send({ action: 'delete-project', project: 'Bakery', mode: 'empty' })).ok()).toBe(
+    true,
+  )
+})
+
 test('glass actions and layout controls respect accessibility settings', async ({ page }) => {
   await page.route('**/api/library', (route) =>
     route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
