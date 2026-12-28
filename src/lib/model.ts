@@ -16,6 +16,9 @@ export const aspects = [
   'Spacing',
   'Illustration',
 ] as const
+// What a line in a profile is about, in the order the check step lists them.
+export const parts = ['Notes', 'Color', 'Type', 'Layout', 'Imagery', 'Mood', 'Details'] as const
+export type Part = (typeof parts)[number]
 const purposeSchema = z.strictObject({
   focus: z
     .array(z.enum(aspects))

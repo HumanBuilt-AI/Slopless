@@ -756,6 +756,7 @@ export function createSloplessServer(store: Store, origin: string) {
           review_plan: plan,
           guardrails: style,
           approved_decisions: brief.direction.decisions ?? [],
+          ...(brief.direction.learned?.length ? { from_references: brief.direction.learned } : {}),
           ...(brief.gut ? { gut_check: brief.gut } : {}),
           direction: brief.direction.name,
           direction_origin: brief.origin,

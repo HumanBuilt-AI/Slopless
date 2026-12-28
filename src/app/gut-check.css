@@ -194,6 +194,7 @@ dialog:has(.gut) > section {
 }
 .gut-summary strong {
   display: block;
+  margin-top: 14px;
 }
 .gut-actions {
   display: flex;

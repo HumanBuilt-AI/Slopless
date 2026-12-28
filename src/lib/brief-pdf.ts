@@ -531,6 +531,7 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
     ['Reference guidance', assets.length ? '' : get('references')],
     ['Project requirements', data.other],
     ['Approved decisions', pub.decisions.join('\n')],
+    ['Taken from references', (pub.learned ?? []).join('\n')],
     [
       'Direction · ' + p.direction + ' / ' + pub.origin,
       [pub.prefer && 'Favor · ' + pub.prefer, pub.avoid && 'Avoid · ' + pub.avoid]

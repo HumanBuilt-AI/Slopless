@@ -5,7 +5,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { Check, Copy, LoaderCircle, X, ImageOff } from 'lucide-react'
 import { AppIcon, type AppIconName } from './app-icon'
 import type { Reference } from '@/lib/model'
-import { request, referenceClip, message } from './client'
+import { request, referenceClip, referenceImage, message } from './client'
 
 function lightEdge(event: React.PointerEvent<HTMLButtonElement>) {
   if (event.pointerType !== 'mouse') return
@@ -139,6 +139,34 @@ export function Artwork({ item, onReady }: { item: Reference; onReady?: () => vo
   ) : (
     <LoaderCircle className="spin" />
   )
+}
+// Loads each picture once, for places that show the same one several times.
+export function usePictures(refs: Reference[]) {
+  const [urls, set] = useState<Record<string, string>>({})
+  const key = refs.map((r) => r.id).join()
+  useEffect(() => {
+    let active = true
+    const made: string[] = []
+    refs.forEach(async (r) => {
+      try {
+        const url = URL.createObjectURL(await referenceImage(r))
+        made.push(url)
+        if (!active) return URL.revokeObjectURL(url)
+        const image = new Image()
+        image.src = url
+        await image.decode()
+        if (active) set((prev) => ({ ...prev, [r.id]: url }))
+      } catch {
+        // A missing picture leaves its color field in place.
+      }
+    })
+    return () => {
+      active = false
+      made.forEach((url) => URL.revokeObjectURL(url))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  return urls
 }
 export function ClipPlayer({ item }: { item: Reference }) {
   const [src, set] = useState('')

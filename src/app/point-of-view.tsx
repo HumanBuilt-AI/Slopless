@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowDown, ArrowLeft, Heart, Pencil } from 'lucide-react'
-import { resolveDirection, type Direction } from '@/lib/directions'
+import { optionsFor, resolveDirection, type Direction } from '@/lib/directions'
 import {
   inkOn,
   pointOfView,
@@ -12,7 +12,9 @@ import {
   type View,
 } from '@/lib/point-of-view'
 import type { Reference } from '@/lib/model'
-import { referenceImage, type State } from './client'
+import type { State } from './client'
+import { usePictures } from './shared'
+import { LearnedLines } from './evidence'
 import './point-of-view.css'
 
 const pageName = 'Point of View'
@@ -20,35 +22,6 @@ const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const ease = (t: number) => 1 - (1 - clamp(t)) ** 4
 const vars = (values: Record<string, string | number>) => values as CSSProperties
-
-// Load every picture once and share it between the poster and the walk.
-function usePictures(refs: Reference[]) {
-  const [urls, set] = useState<Record<string, string>>({})
-  const key = refs.map((r) => r.id).join()
-  useEffect(() => {
-    let active = true
-    const made: string[] = []
-    refs.forEach(async (r) => {
-      try {
-        const url = URL.createObjectURL(await referenceImage(r))
-        made.push(url)
-        if (!active) return URL.revokeObjectURL(url)
-        const image = new Image()
-        image.src = url
-        await image.decode()
-        if (active) set((prev) => ({ ...prev, [r.id]: url }))
-      } catch {
-        // A missing picture leaves its color field in place.
-      }
-    })
-    return () => {
-      active = false
-      made.forEach((url) => URL.revokeObjectURL(url))
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key])
-  return urls
-}
 
 /* ---------- Poster ---------- */
 
@@ -454,6 +427,12 @@ export function PointOfView({
               <div>
                 <h3>What you avoid</h3>
                 <p>{direction.avoid}</p>
+              </div>
+            )}
+            {!!direction.learned?.length && (
+              <div>
+                <h3>Taken from your references</h3>
+                <LearnedLines lines={direction.learned} references={optionsFor(library)} />
               </div>
             )}
             {!!direction.decisions?.length && (

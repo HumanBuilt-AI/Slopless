@@ -21,7 +21,7 @@ import {
   purposeLines,
   unfiledProject,
 } from '@/lib/model'
-import { findDirection, resolveDirection } from '@/lib/directions'
+import { findDirection, optionsFor, resolveDirection } from '@/lib/directions'
 import { about } from './panel-about'
 import { gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
@@ -29,6 +29,7 @@ import { titleFor, type BriefSummary, type SavedBrief } from '@/lib/briefs'
 import { automaticScope, referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
 import { api, mcpLibrary, message, referenceImage, saveReference, type State } from './client'
 import { clipKind } from './clip'
+import { LearnedLines } from './evidence'
 import { createInfiniteMenu, type InfiniteMenu } from './infinite-menu'
 import {
   ActionButton,
@@ -1662,10 +1663,14 @@ export function Brief({
               {brief.direction.decisions?.map((decision) => (
                 <p key={decision}>Approved — {decision}</p>
               ))}
+              {!!brief.direction.learned?.length && (
+                <LearnedLines lines={brief.direction.learned} references={optionsFor(library)} />
+              )}
               {brief.gut && <p>Gut Check · {gutSummary(brief.gut)}</p>}
               {!brief.direction.prefer &&
                 !brief.direction.avoid &&
                 !brief.direction.decisions?.length &&
+                !brief.direction.learned?.length &&
                 !brief.gut && <p>Nothing is written for this direction yet.</p>}
               <p className="helper">
                 Your task and reference notes take priority over

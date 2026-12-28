@@ -1,6 +1,6 @@
-import { gutCheckSchema } from './gut-check'
+import { gutCheckSchema, gutEvidenceSchema } from './gut-check'
 import { z } from 'zod'
-import { aspects, type Library, projectName, Problem, same } from './model'
+import { aspects, type Library, parts, projectName, Problem, same } from './model'
 import { examples } from './examples'
 import colors from './example-colors.json'
 
@@ -17,16 +17,33 @@ export const approvedDecisions = z
   )
   .max(8)
   .refine((lines) => new Set(lines.map((line) => line.toLowerCase())).size === lines.length)
+export const learnedLimit = 16
+export const learnedLength = 200
+// Lines a person checked while spinning up a profile, each with the references it came from.
+const learned = z.object({
+  part: z.enum(parts),
+  text: z
+    .string()
+    .trim()
+    .min(1)
+    .max(learnedLength)
+    .regex(/^[^\r\n]+$/),
+  from: z.array(id).max(12),
+})
+export type Learned = z.infer<typeof learned>
 const direction = z.object({
   id,
   name: projectName,
   prefer: z.string().trim().max(800),
   avoid: z.string().trim().max(500),
   decisions: approvedDecisions.optional(),
+  learned: z.array(learned).max(learnedLimit).optional(),
   picks: z.array(z.object({ id, focus: z.array(z.enum(aspects)).max(aspects.length) })).max(12),
 })
 export const settingsSchema = z.object({
   gutCheck: gutCheckSchema.optional(),
+  // Kept outside the tally, and dropped if unreadable, so it can never lock someone out.
+  gutEvidence: gutEvidenceSchema.optional().catch(undefined),
   revision: z.number().int().min(0).max(2147483646),
   directions: z.array(direction).min(1).max(32),
   defaultId: id,
@@ -81,6 +98,10 @@ export function currentSettings(raw: unknown, library: Library): Settings {
       ...d,
       name: name(d),
       picks: d.picks.filter((p) => valid.has(p.id)),
+      // A checked line outlives its images. Only the evidence goes.
+      ...(d.learned && {
+        learned: d.learned.map((l) => ({ ...l, from: l.from.filter((id) => valid.has(id)) })),
+      }),
     })),
   }
 }
@@ -107,6 +128,8 @@ export function validateSettings(raw: unknown, library: Library): Settings {
       d.picks.some((p) => !valid.has(p.id))
     )
       throw new Problem(422, 'Select distinct, available references.')
+    if (d.learned?.some((l) => l.from.some((id) => !valid.has(id))))
+      throw new Problem(422, 'A reference behind this direction is gone. Reload and try again.')
   }
   return s
 }
