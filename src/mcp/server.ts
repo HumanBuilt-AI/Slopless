@@ -14,7 +14,7 @@ import { z } from 'zod'
 import sharp from 'sharp'
 import { currentSettings, resolveDirection } from '../lib/directions'
 import { digest, invite, demoImage, linkMinutes, type Store } from '../lib/store'
-import { isLogo, projectName, noteText, sourceUrl, same, type Reference } from '../lib/model'
+import { isLogo, measuredOnly, projectName, noteText, sourceUrl, same, type Reference } from '../lib/model'
 import { isStill, makeBrief, printSize } from '../lib/brief'
 import { previewLimit, selectionLimit } from '../lib/selection'
 import {
@@ -241,7 +241,11 @@ async function deliver(
       ...(isLogo(row, name) ? { logo: true } : {}),
       ...(row.purpose ? { purpose: row.purpose } : {}),
       source: row.source,
-      ...(row.description ? { observation: row.description } : {}),
+      ...(measuredOnly(row)
+        ? { observation_status: 'none, only colors were measured' }
+        : row.description
+          ? { observation: row.description }
+          : {}),
       ...(row.colors.length ? { palette: row.colors } : {}),
       ...(print_size ? { print_size } : {}),
       image_index,

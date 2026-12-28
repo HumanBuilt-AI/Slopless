@@ -10,6 +10,7 @@ import {
   alreadySaved,
   clipLimit,
   cleanTags,
+  measuredOnly,
   fileTitle,
   uploadName,
   aspects,
@@ -49,6 +50,24 @@ export type Draft = Invite & {
   showSource?: boolean
 }
 const fileHelp = 'PNG or JPEG files up to 4 MB, or GIF or MP4 files up to 25 MB and 2 minutes'
+
+// Once chosen, image analysis stays on for later uploads from this browser until it is turned off.
+const visionKey = 'slopless-vision'
+function visionChoice() {
+  try {
+    return localStorage.getItem(visionKey) === 'yes'
+  } catch {
+    return false
+  }
+}
+function rememberVision(on: boolean) {
+  try {
+    if (on) localStorage.setItem(visionKey, 'yes')
+    else localStorage.removeItem(visionKey)
+  } catch {
+    // Storage can be blocked. The choice still applies to this upload.
+  }
+}
 
 function selection(files: File[]) {
   const valid = files.filter(
@@ -92,9 +111,11 @@ export function Editor({
   library,
   draft,
   done,
+  described,
   close,
 }: {
   onProjectCreated: (name: string) => void
+  described?: (ref: Reference) => void
   item?: Reference
   library: State
   draft: Draft
@@ -127,6 +148,8 @@ export function Editor({
     [zoom, expand] = useState(false)
   const [progress, setProgress] = useState(0)
   const { error, pending, run, clearError } = useAction()
+  const [vision, setVision] = useState(visionChoice)
+  const [describing, setDescribing] = useState(false)
   const closed = useRef(false)
   useEffect(() => {
     closed.current = false
@@ -301,7 +324,9 @@ export function Editor({
                   ? 'Example'
                   : item.method === 'visual'
                     ? 'OpenAI analysis'
-                    : 'Color analysis'}
+                    : measuredOnly(item)
+                      ? 'Colors only, no description yet'
+                      : 'Color analysis'}
               </span>
               <div>
                 {item.colors.map((c) => (
@@ -458,12 +483,43 @@ export function Editor({
               <label>
                 Design observations
                 <textarea
+                  key={item.description}
                   name="description"
-                  rows={4}
+                  rows={measuredOnly(item) ? 4 : 8}
                   maxLength={1600}
                   defaultValue={item.description}
                 />
               </label>
+              {measuredOnly(item) && (
+                <div className="stack">
+                  <p className="helper">
+                    Slopless has only measured this image’s colors, so briefs say it has no
+                    description.{' '}
+                    {library.vision
+                      ? 'Describe it to add light, materials, type, mood and what to borrow. This sends the image to OpenAI.'
+                      : 'Write what matters about it here.'}
+                  </p>
+                  {library.vision && (
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={pending}
+                      onClick={() =>
+                        run(async () => {
+                          setDescribing(true)
+                          try {
+                            described?.(await api({ action: 'describe', id: item.id }))
+                          } finally {
+                            setDescribing(false)
+                          }
+                        })
+                      }
+                    >
+                      {describing ? 'Describing…' : 'Describe this image'}
+                    </button>
+                  )}
+                </div>
+              )}
               {item.source && (
                 <a href={item.source} target="_blank" rel="noreferrer">
                   Visit source <ArrowUpRight size={14} />
@@ -475,13 +531,17 @@ export function Editor({
               {library.vision && (
                 <label className="opt">
                   <input
-                    key={batch ? 'batch' : 'single'}
                     type="checkbox"
                     name="vision"
                     value="true"
+                    checked={vision}
+                    onChange={(e) => {
+                      setVision(e.target.checked)
+                      rememberVision(e.target.checked)
+                    }}
                   />
-                  Send {batch ? 'all selected images' : 'this screenshot'} to OpenAI for layout and
-                  type analysis
+                  Describe {batch ? 'all selected images' : 'this image'} with OpenAI, covering
+                  light, materials, type, mood and what to borrow
                 </label>
               )}
               {files.some(clipKind) && (
@@ -492,7 +552,9 @@ export function Editor({
               <p className="helper">
                 Slopless measures colors and proportions.{' '}
                 {library.vision
-                  ? 'Vision analysis is optional.'
+                  ? vision
+                    ? 'This choice stays on for your next uploads.'
+                    : 'Without a description, briefs tell your agent that only colors were measured.'
                   : 'No image is sent to an AI service during upload.'}
               </p>
             </>
@@ -546,7 +608,7 @@ export function Editor({
               Cancel
             </button>
             <ActionButton type="submit" disabled={pending || (!item && !file)}>
-              {pending ? pendingLabel : saveLabel}
+              {pending && !describing ? pendingLabel : saveLabel}
             </ActionButton>
           </>
         )}
@@ -1453,7 +1515,9 @@ export function Brief({
                       <p key={line}>{line}</p>
                     ))}
                     {m.note && <p>{m.note}</p>}
-                    {m.description && <p className="helper">{m.description}</p>}
+                    {m.description && !measuredOnly(m) && (
+                      <p className="helper whitespace-pre-line">{m.description}</p>
+                    )}
                     {m.colors.length > 0 && (
                       <div className="colors">
                         {m.colors.map((c) => (
@@ -1494,7 +1558,9 @@ export function Brief({
                           {(item.description || item.colors.length > 0) && (
                             <details>
                               <summary>Observations</summary>
-                              {item.description && <span>{item.description}</span>}
+                              {item.description && !measuredOnly(item) && (
+                                <span className="whitespace-pre-line">{item.description}</span>
+                              )}
                               {item.colors.length > 0 && <span>{item.colors.join(' ')}</span>}
                             </details>
                           )}

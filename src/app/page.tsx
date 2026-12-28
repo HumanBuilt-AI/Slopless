@@ -1035,8 +1035,8 @@ function Workspace({ user }: { user: string }) {
               </p>
               <p className="helper">
                 {lib.vision
-                  ? 'OpenAI analysis is available when you opt in during upload.'
-                  : 'Local color analysis is active. Configure OPENAI_API_KEY to enable optional visual analysis.'}
+                  ? 'OpenAI can describe an image when you choose it during upload or in the editor.'
+                  : 'Local color analysis is active. Configure OPENAI_API_KEY to enable optional image descriptions.'}
               </p>
               {references.some((r) => r.example) &&
                 (confirmClear ? (
@@ -1165,6 +1165,17 @@ function Workspace({ user }: { user: string }) {
               item={selected}
               library={lib}
               done={done}
+              described={(ref) => {
+                select(ref)
+                save(
+                  (prev) =>
+                    prev && {
+                      ...prev,
+                      references: prev.references.map((r) => (r.id === ref.id ? ref : r)),
+                    },
+                )
+                say('Description added')
+              }}
               close={close}
             />
           )}

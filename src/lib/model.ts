@@ -47,6 +47,11 @@ export const fields = z.object({
   // The designer says this is their brand's own logo. It counts only in this reference's project.
   logo: z.boolean().optional(),
 })
+// The text saved when only colors were measured. It says nothing a designer can act on.
+export const measuredOnly = (r: { description: string }) =>
+  /^(Landscape|Portrait|Square) composition with a \w+ base and a \w+ palette\. \d+% light areas and \d+% dark areas\.$/.test(
+    r.description.trim(),
+  )
 export type Fields = z.infer<typeof fields>
 export type Reference = Fields & {
   id: string
