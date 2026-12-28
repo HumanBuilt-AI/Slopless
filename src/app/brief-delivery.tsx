@@ -59,7 +59,7 @@ export function BriefDelivery({
         const a = queue.shift()!
         try {
           const file = await load(a, signal, !!a.original).catch(() => undefined)
-          let light = false
+          let darkBacking = false
           let preview = a.original ? undefined : file
           if (file && a.original) {
             // Resize a decoded copy for the page, never replace the attachment.
@@ -92,7 +92,11 @@ export function BriefDelivery({
                     pixels[j + 3] *
                     (0.213 * pixels[j] + 0.715 * pixels[j + 1] + 0.072 * pixels[j + 2])
                 }
-                light = weight > 0 && luminance / weight > 160
+                // For opaque crops, extend the existing backing. For transparent marks,
+                // contrast with the visible ink, ignoring invisible pixels.
+                const opaque = weight >= 0.99 * 255 * (pixels.length / 4)
+                darkBacking =
+                  weight > 0 && (opaque ? luminance / weight < 110 : luminance / weight > 160)
               }
               const blob = await new Promise<Blob | null>((resolve) =>
                 canvas.toBlob(resolve, 'image/png'),
@@ -105,7 +109,7 @@ export function BriefDelivery({
             }
           }
           if (!preview && a.original) preview = await load(a, signal).catch(() => undefined)
-          if (preview || file) files.set(a.id, { preview, file, light })
+          if (preview || file) files.set(a.id, { preview, file, darkBacking })
         } catch {
           /* Keep the name and the missing-file warning, never substitute a different asset. */
         }

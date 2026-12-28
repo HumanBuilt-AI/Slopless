@@ -491,7 +491,7 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
         196,
         126,
         10,
-        a.logoVariant === 'Light' || files.get(a.id)?.light ? line : color('#FBF7F1'),
+        a.logoVariant === 'Light' || files.get(a.id)?.darkBacking ? line : color('#FBF7F1'),
       )
       photo(a, 49, y + 33, 178, 116.28, 0, true)
     } else label('Missing logo', 40, y + 56, 196)
