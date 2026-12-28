@@ -1291,7 +1291,7 @@ test('the native file chooser accepts several images and saves each in the chose
   await chooser.setFiles([
     'public/examples/forma.jpg',
     'public/examples/wilder.jpg',
-    'src/app/icon.svg',
+    'README.md', // Unsupported file alongside two allowed images.
   ])
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Skipped 1')
   await expect(page.getByText('2 files selected')).toBeVisible()

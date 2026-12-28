@@ -148,3 +148,46 @@ test('MP4 and GIF files save with a still and play when opened', async ({ page }
   await button(page, 'Delete').click()
   await expect(page.locator('.clip-tag')).toHaveText(['Video', 'Video', 'Video'])
 })
+
+test('standalone SVG logos survive a private upload, while active markup is refused', async ({
+  page,
+}) => {
+  const headers = { 'X-Slopless': '1' }
+  const projectName = 'Characters'
+  expect(
+    (
+      await page.request.post('/api/library', {
+        headers,
+        data: { action: 'project', name: projectName },
+      })
+    ).ok(),
+  ).toBe(true)
+  const svg = Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80"><rect width="60" height="60" fill="#222"/></svg>',
+  )
+  const save = (buffer: Buffer) =>
+    page.request.post('/api/library', {
+      headers,
+      multipart: {
+        project: projectName,
+        title: 'Official symbol',
+        logo: 'true',
+        logoVariant: 'Mark',
+        image: { name: 'Symbol.svg', mimeType: 'image/svg+xml', buffer },
+      },
+    })
+  const invalid = await save(
+    Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><style>rect {fill:red}</style></svg>'),
+  )
+  expect(invalid.status()).toBe(422)
+  const saved = await save(svg)
+  expect(saved.ok()).toBe(true)
+  const ref = await saved.json()
+  expect(ref).toMatchObject({ logo: true, logoVariant: 'Mark', original: 'svg' })
+  const result = await page.request.get(
+    '/api/library?asset=' + ref.id + '&project=Characters&original=svg',
+    { headers },
+  )
+  expect(result.headers()['content-disposition']).toBe('attachment')
+  expect(await result.body()).toEqual(svg)
+})
