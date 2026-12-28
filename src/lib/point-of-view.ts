@@ -188,7 +188,10 @@ export function pointOfView(library: Library, settings: Settings, direction: Dir
   const learns = direction.id === settings.defaultId
   const gut = learns ? gutPreferences(settings.gutCheck) : null
   const refs = cast(library, direction)
-  const written = phrases(direction.prefer)
+  // A profile made from references may have no words of its own yet.
+  const written = phrases(
+    direction.prefer || (direction.learned ?? []).map((l) => l.text).join('\n'),
+  )
   // Spread the titles across the whole text instead of taking the first few.
   const count = Math.min(roomLimit, Math.ceil(refs.length / 2))
   const spread =

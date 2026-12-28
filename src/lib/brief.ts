@@ -540,6 +540,32 @@ export function makeBrief(
             ...direction.decisions.map((line) => '• ' + JSON.stringify(line)),
           ]
         : []),
+      ...(direction.learned?.length
+        ? [
+            'Taken from the designer’s own references. They checked each line, so treat these as what to borrow.',
+            ...direction.learned.map((l) => {
+              // An exported brief never names images it leaves out.
+              const titles = l.from.flatMap(
+                (id) => (portable ? selected : refs).find((r) => r.id === id)?.title ?? [],
+              )
+              return (
+                '• ' +
+                l.part +
+                ' — ' +
+                JSON.stringify(l.text) +
+                (titles.length
+                  ? ' (seen in ' +
+                    titles
+                      .slice(0, 3)
+                      .map((t) => JSON.stringify(t))
+                      .join(', ') +
+                    (titles.length > 3 ? ' and ' + (titles.length - 3) + ' more' : '') +
+                    ')'
+                  : '')
+              )
+            }),
+          ]
+        : []),
       ...(gut ? ['Gut Check · optional visual preferences. ' + gutSummary(gut)] : []),
       ...(patterns && (!portable || selected.length === result.matches.length)
         ? [
@@ -627,6 +653,9 @@ export function makeBrief(
     prefer: direction.prefer,
     avoid: direction.avoid,
     decisions: direction.decisions ?? [],
+    ...(direction.learned?.length
+      ? { learned: direction.learned.map((l) => l.part + ' · ' + l.text) }
+      : {}),
     preferences: [gut && gutSummary(gut), selected.length === matches.length && patterns]
       .filter(Boolean)
       .join('\n'),

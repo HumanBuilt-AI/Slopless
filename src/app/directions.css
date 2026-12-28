@@ -752,7 +752,7 @@ details pre {
   text-overflow: ellipsis;
   font-weight: 500;
 }
-.project-choice svg.lucide {
+.project-choice label svg.lucide {
   position: absolute;
   right: 10px;
   width: 14px;

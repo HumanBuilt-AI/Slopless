@@ -413,6 +413,16 @@
   margin: 0;
   padding-left: 1.1em;
 }
+/* The images behind each line, on cream instead of the dark app. */
+.pov-notes .evidence {
+  --ink: #2a1410;
+  --muted: #2a1410b3;
+  --line: #2a14102e;
+  padding: 0;
+}
+.pov-notes:has(.evidence) {
+  padding-bottom: calc(var(--noodle) + 32px);
+}
 .pov-notes .btn {
   margin-top: 28px;
   background: #2a1410;
