@@ -170,11 +170,13 @@ export function CopyButton({
   label = 'Copy',
   primary = false,
   describedBy,
+  disabled,
 }: {
   value: string
   label?: string
   primary?: boolean
   describedBy?: string
+  disabled?: boolean
 }) {
   const [copied, set] = useState(false),
     [err, error] = useState('')
@@ -183,6 +185,7 @@ export function CopyButton({
       <button
         type="button"
         className={primary ? 'btn primary' : 'btn'}
+        disabled={disabled}
         aria-describedby={describedBy}
         onPointerMove={primary ? lightEdge : undefined}
         onClick={async () => {
@@ -209,15 +212,17 @@ const briefCopies = {
   },
   agent: {
     label: 'Copy for connected agent',
-    note: 'Copies a short request for an agent you’ve connected to Slopless. The agent then gets the brief and your images itself.',
+    note: 'Copies a short request for an agent you’ve connected to Slopless. Ask the agent to confirm which reference images it can see.',
   },
 }
 // The note is a tooltip with a mouse or keyboard. Touch and narrow screens always show it.
 export function BriefCopyButton({
   kind,
+  disabled,
   value,
   primary,
 }: {
+  disabled?: boolean
   kind: keyof typeof briefCopies
   value: string
   primary?: boolean
@@ -243,7 +248,13 @@ export function BriefCopyButton({
         setOpen(false)
       }}
     >
-      <CopyButton primary={primary} value={value} label={label} describedBy={id} />
+      <CopyButton
+        disabled={disabled}
+        primary={primary}
+        value={value}
+        label={label}
+        describedBy={id}
+      />
       <span role="tooltip" id={id} data-open={open}>
         {note}
       </span>

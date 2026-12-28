@@ -11,7 +11,7 @@ npm ci
 npm run dev -- --port 3217
 ```
 
-Open [Slopless](http://127.0.0.1:3217). **Quick start** is skippable and available from the sidebar. Choose an example or upload a screenshot, identify the details you want to borrow, and try a task. The preview uses the same brief generator as the MCP server. **Copy for connected agent** prepares a request for your connected agent. **Copy for any AI chat** exports the written brief for use anywhere.
+Open [Slopless](http://127.0.0.1:3217). **Quick start** is skippable and available from the sidebar. Choose an example or upload a screenshot, identify the details you want to borrow, and try a task. The preview uses the same brief generator as the MCP server. **Copy for connected agent** prepares a request for your connected agent. **Copy for any AI chat** exports the written brief. Attach the PDF and production originals, or unzip **Brief + assets** and attach images directly. [Portable brief guide and compatibility](docs/portable-brief.md).
 
 ## Finish Slopless setup
 
@@ -96,13 +96,13 @@ node --import tsx scripts/intro-frames.mts
 
 ## Your library
 
-- Create a project with **+** beside **Projects**. Drop, paste, or choose a PNG or JPEG up to 4 MiB and 24 megapixels, or a GIF or MP4 up to 25 MiB. An MP4 can run up to 2 minutes. Source URLs are attribution only.
+- Create a project with **+** beside **Projects**. Drop, paste, or choose a PNG, JPEG or WebP up to 4 MiB and 24 megapixels, static SVG shapes up to 1 MiB, or a GIF or MP4 up to 25 MiB. An MP4 can run up to 2 minutes. Source URLs are attribution only.
 - A file is skipped when the project already holds one with the same name, ignoring capitals. **Add anyway** saves it when it is a different picture. References saved before file names were recorded are matched by title. Pasted screenshots that the browser names `image.png` are never skipped.
 - For a GIF or MP4, the browser saves a still frame as the reference image and keeps the original beside it. Briefs, color analysis and MCP clients use the still. Hosted clips upload directly to private Supabase storage, because Vercel limits request size.
 - Add a note about exactly what to borrow or avoid. Click an image in the grid, or drag it sideways, to flip it over and see its colors, note, tags and source. Choose **Open** there, or click its title, to edit the note, tags, project or analysis. Click its preview to inspect it at full size.
-- Turn on **This is our logo** on a reference to mark your brand’s own logo. Automatic briefs for that project add it beside the matches, up to three marked logos with the newest first, and tell the agent to place that exact file and no other version it finds. In any other project the mark has no effect. Without a marked logo, Slopless guesses from titles and tags.
+- Turn on **This is our logo** on a reference to mark your brand’s own logo. Automatic briefs for that project add it beside the matches, preferring the requested version or primary logo and otherwise up to three newest, and tell the agent to place that exact file and no other version it finds. In any other project the mark has no effect. Without a marked logo, Slopless guesses from titles and tags.
 - **Workspace** exports notes and metadata as JSON. **Clear starter examples** removes the sample entries and empty example projects. It preserves your own uploads and written preferences. To browse examples again, use **Discover** or **Show starter designs** in the direction picker. Browsing alone never adds a reference to a brief.
-- The app keeps a normalized JPEG, up to 2,400 pixels on the long side. Transparency is flattened onto white. Keep your originals. Back up the entire `.local/data` directory while the app is stopped to preserve the local library. Avoid committing or syncing that folder.
+- The app keeps a normalized JPEG preview, up to 2,400 pixels on the long side. Local libraries also keep new still uploads verbatim. Hosted members need the private originals migration and flag. Older references and guest libraries may have only a JPEG. Back up the entire `.local/data` directory while the app is stopped to preserve the local library. Avoid committing or syncing that folder.
 
 Local mode assumes a trusted, single-user machine. Only bind it to loopback. Other programs on the Mac can access the browser API. Do not expose this mode through a tunnel or proxy.
 

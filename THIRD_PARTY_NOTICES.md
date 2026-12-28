@@ -104,3 +104,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Portable brief fonts
+
+The static faces in `public/brief-fonts` are distributed with individual SIL Open Font License notices in that directory. The Slopless faces are Latin instances of Fontsource Variable Figtree (400, 600, 700), Syne (560) and Gabarito (720). Syne uses the print reference version from @fontsource-variable/syne 6.0.0. The optional specimens are Latin subsets of [Cormorant Garamond](https://github.com/google/fonts/tree/main/ofl/cormorantgaramond) and [Inter](https://github.com/google/fonts/tree/main/ofl/inter), both at 400. Static instances were prepared using FontTools with non-weight axes at default values.

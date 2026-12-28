@@ -1,3 +1,4 @@
+import { BriefDelivery } from './brief-delivery'
 import './infinite-menu.css'
 import { GooeyNav } from './GooeyNav'
 import SpecularButton from './SpecularButton'
@@ -15,6 +16,7 @@ import {
   uploadName,
   aspects,
   isLogo,
+  logoVariants,
   purposeLines,
   unfiledProject,
 } from '@/lib/model'
@@ -22,13 +24,7 @@ import { resolveDirection } from '@/lib/directions'
 import { gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
 import { titleFor, type BriefSummary, type SavedBrief } from '@/lib/briefs'
-import {
-  automaticScope,
-  logoLimit,
-  referenceScope,
-  selectionLimit,
-  previewLimit,
-} from '@/lib/selection'
+import { automaticScope, referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
 import { api, mcpLibrary, message, referenceImage, saveReference, type State } from './client'
 import { clipKind } from './clip'
 import { createInfiniteMenu, type InfiniteMenu } from './infinite-menu'
@@ -49,7 +45,8 @@ export type Draft = Invite & {
   title?: string
   showSource?: boolean
 }
-const fileHelp = 'PNG or JPEG files up to 4 MB, or GIF or MP4 files up to 25 MB and 2 minutes'
+const fileHelp =
+  'PNG, JPEG or WebP up to 4 MB, static SVG up to 1 MB, or GIF or MP4 up to 25 MB and 2 minutes'
 
 // Once chosen, image analysis stays on for later uploads from this browser until it is turned off.
 const visionKey = 'slopless-vision'
@@ -75,7 +72,10 @@ function selection(files: File[]) {
       file.size > 0 &&
       (clipKind(file)
         ? file.size <= clipLimit
-        : ['image/png', 'image/jpeg'].includes(file.type) && file.size <= 4_194_304),
+        : file.type === 'image/svg+xml'
+          ? file.size <= 1_048_576
+          : ['image/png', 'image/jpeg', 'image/webp'].includes(file.type) &&
+            file.size <= 4_194_304),
   )
   const skipped = files.length - valid.length
   return {
@@ -170,7 +170,7 @@ export function Editor({
     if (batch || next.files.length > 1 || !title) name(undefined)
   }
   useEffect(() => {
-    if (!file) return
+    if (!file || file.type === 'image/svg+xml') return
     const path = URL.createObjectURL(file)
     url({ file, src: path })
     return () => URL.revokeObjectURL(path)
@@ -215,7 +215,9 @@ export function Editor({
                 source: data.get('source'),
                 note: data.get('note'),
                 purpose,
-                logo,
+                logo: logo && !item.clip,
+                logoVariant: data.get('logoVariant') || undefined,
+                required: data.get('required') === 'on' && !concept && !logo,
                 description: data.get('description'),
               },
             })
@@ -226,6 +228,10 @@ export function Editor({
             data.set('project', project)
             data.set('tags', JSON.stringify(tags))
             data.set('logo', String(logo && !batch))
+            data.set(
+              'required',
+              String(!logo && !batch && !concept && data.get('required') === 'on'),
+            )
             if (draft.token) data.set('upload', draft.token)
             // Keep each request within the per-image limit, even for Select All.
             const saved: Reference[] = []
@@ -284,7 +290,7 @@ export function Editor({
               <input
                 aria-label="Choose screenshot"
                 type="file"
-                accept="image/png,image/jpeg,image/gif,video/mp4"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif,video/mp4"
                 multiple={!draft.token}
                 onChange={(e) => {
                   attach(e.currentTarget.files)
@@ -310,7 +316,13 @@ export function Editor({
               ) : (
                 <>
                   <Upload size={28} />
-                  <b>{draft.token ? 'Choose a file' : 'Choose one or more files'}</b>
+                  <b>
+                    {file?.type === 'image/svg+xml'
+                      ? file.name
+                      : draft.token
+                        ? 'Choose a file'
+                        : 'Choose one or more files'}
+                  </b>
                   <span>Click, drop or paste {fileHelp}.</span>
                 </>
               )}
@@ -364,7 +376,12 @@ export function Editor({
             onCreate={() => setCreating(true)}
             locked={!!draft.token}
           />
-          {!batch && (
+          {!item && library.retainsOriginals === false && (
+            <p className="helper">
+              This library saves a JPEG preview. Keep the original to attach separately.
+            </p>
+          )}
+          {!batch && !kind && !item?.clip && !draft.token && (
             <div className="logo-mark">
               <label className="opt">
                 <button
@@ -378,9 +395,30 @@ export function Editor({
               </label>
               <p className="helper" id="logo-help">
                 {logo && otherLogos.length
-                  ? `${otherLogos.length === 1 ? otherLogos[0].title + ' is' : otherLogos.length + ' others are'} also marked in ${project}. A brief includes up to ${logoLimit}, newest first.`
+                  ? `${otherLogos.length === 1 ? otherLogos[0].title + ' is' : otherLogos.length + ' others are'} also marked in ${project}. Set a primary version or pick a specific logo in your brief.`
                   : `Slopless adds it to ${project} briefs and tells your agent to use this exact file. If you pick the images yourself, pick it too.`}
               </p>
+              {logo ? (
+                <label>
+                  Logo version
+                  <select name="logoVariant" defaultValue={item?.logoVariant || ''}>
+                    <option value="">Unspecified</option>
+                    {logoVariants.map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                  <small>
+                    Use a standalone file. Add placement instructions in the designer note.
+                  </small>
+                </label>
+              ) : (
+                !concept && (
+                  <label className="opt">
+                    <input type="checkbox" name="required" defaultChecked={item?.required} />
+                    Use the actual file when selected
+                  </label>
+                )
+              )}
             </div>
           )}
           <label>
@@ -1214,7 +1252,7 @@ function PreviewPages({
 
 // Shows exactly what “Copy for any AI chat” copies, with the task and section titles picked out.
 const briefSection =
-  /^(Best format — .*|Direction — .*|References|Project previews · .*|Using the images|Design checks|No direct matches.*|No matching references\..*)$/
+  /^(Best format — .*|Attachments to verify|Brand guidelines · .*|Direction — .*|References|Project previews · .*|Using the images|Design checks|No direct matches.*|No matching references\..*)$/
 export function BriefText({ text, task }: { text: string; task: string }) {
   const [open, expand] = useState(false)
   const start = text.indexOf('\n') + 1
@@ -1374,9 +1412,9 @@ export function Brief({
   function store(next: ReturnType<typeof makeBrief>, fresh: boolean) {
     if (!project || !library.briefs) return
     const state = kept.current
-    if (fresh && (state.text !== next.text || state.project !== project))
+    if (fresh && (state.text !== next.portable.text || state.project !== project))
       state.id = crypto.randomUUID()
-    state.text = next.text
+    state.text = next.portable.text
     state.project = project
     const { id } = state
     const body = {
@@ -1384,7 +1422,8 @@ export function Brief({
       project,
       title: titleFor(task),
       task: task.trim(),
-      text: next.text,
+      text: next.portable.text,
+      portable: next.portable,
       direction: next.direction.name,
       images: [
         ...next.matches.map(({ id, title }) => ({ id, title, preview: false })),
@@ -1392,7 +1431,7 @@ export function Brief({
       ],
       choices: { override, mode, selected, excluded },
     }
-    const latest = () => state.id === id && state.text === next.text
+    const latest = () => state.id === id && state.text === next.portable.text
     keep('saving')
     // One at a time, so an earlier version never lands on top of a later one.
     state.last = state.last.then(async () => {
@@ -1481,11 +1520,13 @@ export function Brief({
             Edit task
           </button>
         </div>
-        <BriefText text={brief.text} task={task.trim()} />
-        <div className="brief-copy">
-          <BriefCopyButton primary kind="chat" value={brief.text} />
+        <BriefText
+          text={brief.portable.text}
+          task={brief.portable.publication?.task ?? task.trim()}
+        />
+        <BriefDelivery brief={brief.portable}>
           <BriefCopyButton kind="agent" value={brief.prompt(mcpLibrary)} />
-        </div>
+        </BriefDelivery>
         <div className="brief-more">
           <details>
             <summary>
@@ -1552,7 +1593,8 @@ export function Brief({
                       ? 'More from ' + project + '. Use only what fits the task.'
                       : 'No direct matches. Your agent can still inspect these images from ' +
                         project +
-                        '.'}
+                        '.'}{' '}
+                    Pick these explicitly to include them in a download.
                   </p>
                   <div className="preview-grid">
                     {brief.project_candidates.map((item) => (
@@ -1701,6 +1743,10 @@ export function Brief({
             onChange={(e) => change(e.target.value)}
           />
         </label>
+        <p className="helper">
+          For the PDF, put the title and exact copy on their own lines starting with “Title:” and
+          “Exact copy:”.
+        </p>
         {items.length > 0 && (
           <ReferencePicker
             key={JSON.stringify([project, override])}

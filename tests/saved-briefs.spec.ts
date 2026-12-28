@@ -159,3 +159,82 @@ test('deleting a project asks about its briefs and can move them', async ({ page
   await page.getByRole('button', { name: 'Briefs1' }).click()
   await expect(page.getByRole('button', { name: 'Open brief ' + task })).toBeVisible()
 })
+
+test('portable files match the copied selection and a missing original is not substituted', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await setUp(page, 'Third Slice')
+  // This suite shares the database. A saved settings revision suppresses first-run
+  // onboarding in later specs, so keep this editor interaction in this page only.
+  await page.route('**/api/library', async (route) => {
+    const req = route.request()
+    if (req.method() === 'POST' && req.headers()['content-type']?.includes('application/json')) {
+      const data = req.postDataJSON()
+      if (data.action === 'directions')
+        return route.fulfill({ json: { ...data.settings, revision: 1 } })
+    }
+    await route.continue()
+  })
+  await page.getByText('Brand guidelines', { exact: true }).click()
+  await page.getByLabel('Project requirements').fill('Type on paper. #AA9988')
+  await page.getByRole('button', { name: 'Save guidelines' }).click()
+  await expect(page.getByText('Brand guidelines · Saved')).toBeVisible()
+  await generate(page, task)
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Copy for any AI chat' }).click()
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  expect(copied).toContain('01-Slice-2.jpg')
+  expect(copied).toContain('#AA9988')
+  expect(copied).not.toContain('Slice 1')
+  // Inspect the actual paste event in a clean document without Slopless.
+  const target = await context.newPage()
+  await target.setContent('<textarea></textarea>')
+  await target.evaluate(() =>
+    document.addEventListener('paste', (e) => {
+      document.title = String(e.clipboardData?.files.length)
+    }),
+  )
+  await target.locator('textarea').focus()
+  await target.keyboard.press('ControlOrMeta+v')
+  await expect(target.locator('textarea')).toHaveValue(copied)
+  await expect(target).toHaveTitle('0')
+  await target.close()
+  const pdfDownloading = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Download brief (PDF)' }).click()
+  const pdf = readFileSync(await (await pdfDownloading).path())
+  const { PDFDocument } = await import('pdf-lib')
+  expect((await PDFDocument.load(pdf)).getPage(0).getSize()).toEqual({ width: 680, height: 880 })
+  await dialog.locator('.delivery').screenshot({ path: 'test-results/downloads.png' })
+  const downloading = page.waitForEvent('download')
+  await dialog.getByText('Brief + assets (.zip)').click()
+  const { unzipSync, strFromU8 } = await import('fflate')
+  const zip = unzipSync(readFileSync(await (await downloading).path()))
+  expect(strFromU8(zip['Brief.txt'])).toEqual(copied)
+  expect(strFromU8(zip['Brief.md'])).toContain(task)
+  expect(strFromU8(zip['manifest.json'])).not.toContain('Font unavailable')
+  expect(Buffer.from(zip['References/01-Slice-2.jpg'])).toEqual(
+    readFileSync('public/examples/ledger.jpg'),
+  )
+  const { assets } = JSON.parse(strFromU8(zip['manifest.json']))
+  expect(assets.length).toBe(1)
+  expect(
+    (
+      await page.request.get('/api/library?asset=' + assets[0].id + '&project=Other&original=jpg', {
+        headers: { 'X-Slopless': '1' },
+      })
+    ).status(),
+  ).toBe(409)
+  expect(
+    (
+      await page.request.get('/api/library?asset=' + assets[0].id + '&project=Third%20Slice')
+    ).status(),
+  ).toBe(403)
+  await page.route('**/api/library?asset=**&original=jpg', (r) => r.fulfill({ status: 404 }))
+  await dialog.getByRole('button', { name: 'Edit task' }).click()
+  await dialog.getByRole('button', { name: 'Generate brief' }).click()
+  await expect(dialog.locator('.delivery')).toContainText('Slice 2 is unavailable')
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+})

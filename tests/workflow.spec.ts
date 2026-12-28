@@ -1040,7 +1040,10 @@ test('closing the brief keeps its choices until the project changes or the page 
   await button('Slopless picks').click()
   await dialog.getByLabel('What are you designing?').fill('An AI recorder')
   await button('Generate brief').click()
-  await expect(dialog.locator('#brief-text')).toContainText('Forma Studio')
+  // The preview browser retains the exclusion, but unselected candidates stay out of chat.
+  await expect(dialog.locator('.project-previews')).toContainText('Forma Studio')
+  await expect(dialog.locator('.project-previews')).not.toContainText('North Office')
+  await expect(dialog.locator('#brief-text')).not.toContainText('Forma Studio')
   await expect(dialog.locator('#brief-text')).not.toContainText('North Office')
   await button('Edit task').click()
   await project.selectOption('Field journal')
@@ -1288,7 +1291,7 @@ test('the native file chooser accepts several images and saves each in the chose
   await chooser.setFiles([
     'public/examples/forma.jpg',
     'public/examples/wilder.jpg',
-    'src/app/icon.svg',
+    'README.md', // Unsupported file alongside two allowed images.
   ])
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Skipped 1')
   await expect(page.getByText('2 files selected')).toBeVisible()

@@ -49,19 +49,23 @@ export async function DELETE(req: Request) {
 
     // Storage requires API deletion before the Auth user can be removed.
     // Only the verified user's scoped client can list or remove their files.
-    const bucket = db.storage.from('slopless')
+    const buckets =
+      process.env.SLOPLESS_ORIGINALS === '1' ? ['slopless-originals', 'slopless'] : ['slopless']
     const incomplete = new Problem(
       502,
       'Deletion was interrupted. Some images may already be removed. Sign in again and retry.',
     )
-    for (;;) {
-      const { data, error } = await bucket.list(user.id, { limit: 100 })
-      if (error || !data) throw incomplete
-      if (!data.length) break
-      if (data.some((f) => !f.id || !f.name || f.name.includes('/') || f.name === '..'))
-        throw incomplete
-      const removed = await bucket.remove(data.map((f) => user.id + '/' + f.name))
-      if (removed.error || !removed.data?.length) throw incomplete
+    for (const name of buckets) {
+      const bucket = db.storage.from(name)
+      for (;;) {
+        const { data, error } = await bucket.list(user.id, { limit: 100 })
+        if (error || !data) throw incomplete
+        if (!data.length) break
+        if (data.some((f) => !f.id || !f.name || f.name.includes('/') || f.name === '..'))
+          throw incomplete
+        const removed = await bucket.remove(data.map((f) => user.id + '/' + f.name))
+        if (removed.error || !removed.data?.length) throw incomplete
+      }
     }
     if ((await admin.auth.admin.deleteUser(user.id)).error) throw incomplete
     return new Response(null, { status: 204 })

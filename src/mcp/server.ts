@@ -1,3 +1,4 @@
+import { sheet } from '../lib/portable'
 import { parentSchema, hasImage } from '../lib/creative-history'
 import { checkParent, finishedFields, finishedLimit, uploadMinutes } from '../lib/finished'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -247,7 +248,10 @@ async function deliver(
       reason: row.reason,
       focus: row.focus,
       note: row.note,
-      ...(isLogo(row, name) ? { logo: true } : {}),
+      ...(isLogo(row, name) && !sheet(row) && !row.purpose?.inspirationOnly
+        ? { logo: true, ...(row.logoVariant && { logo_variant: row.logoVariant }) }
+        : {}),
+      ...(row.required && !sheet(row) && !row.purpose?.inspirationOnly ? { required: true } : {}),
       ...(row.purpose ? { purpose: row.purpose } : {}),
       source: row.source,
       ...(measuredOnly(row)
@@ -730,6 +734,7 @@ export function createSloplessServer(store: Store, origin: string) {
         structuredContent: {
           brief_id: briefId,
           brief_text: briefText,
+          ...(brief.guidelines && { project_guidelines: brief.guidelines }),
           priority: brief.priority,
           checks: brief.checks.map(({ id, name, advice }) => ({ id, name, advice })),
           direction_prefer: brief.direction.prefer,

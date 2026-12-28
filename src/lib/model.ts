@@ -35,6 +35,9 @@ export function purposeLines(p?: Purpose) {
     p.avoid && 'Avoid — ' + p.avoid,
   ].filter((line): line is string => !!line)
 }
+export const logoVariants = ['Primary', 'Secondary', 'Mark', 'Light', 'Dark'] as const
+export const originals = ['png', 'jpg', 'svg', 'webp'] as const
+export type Original = (typeof originals)[number]
 export const fields = z.object({
   project: projectName,
   title: z.string().trim().min(1).max(100),
@@ -46,6 +49,8 @@ export const fields = z.object({
   starred: z.boolean(),
   // The designer says this is their brand's own logo. It counts only in this reference's project.
   logo: z.boolean().optional(),
+  logoVariant: z.enum(logoVariants).optional(),
+  required: z.boolean().optional(),
 })
 // The text saved when only colors were measured. It says nothing a designer can act on.
 export const measuredOnly = (r: { description: string }) =>
@@ -63,6 +68,7 @@ export type Reference = Fields & {
   example?: string
   // The uploaded file's own name, kept even when the title changes.
   file?: string
+  original?: Original
   // A moving original stored beside the still image.
   clip?: Clip
 }

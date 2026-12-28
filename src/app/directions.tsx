@@ -1,3 +1,4 @@
+import { BriefDelivery } from './brief-delivery'
 import { ReferenceTransform } from './reference-transform'
 import { useEffect, useState } from 'react'
 import {
@@ -35,6 +36,13 @@ type Props = { library: State; save: SaveSettings }
 export function ProjectDirection({ library, project, save }: { project: string } & Props) {
   const s = library.settings
   const assigned = s.assignments.find((a) => a.project === project)
+  const [rules, setRules] = useState(assigned?.guidelines || '')
+  const [notice, setNotice] = useState('')
+  function persist(directionId?: string, guidelines?: string) {
+    const assignments = s.assignments.filter((a) => a.project !== project)
+    if (directionId || guidelines) assignments.push({ project, directionId, guidelines })
+    run(async () => save(await api({ action: 'directions', settings: { ...s, assignments } })))
+  }
   const { pending, run, error } = useAction()
   return (
     <div className="project-choice">
@@ -46,11 +54,7 @@ export function ProjectDirection({ library, project, save }: { project: string }
           disabled={pending}
           onChange={(e) => {
             const directionId = e.target.value
-            const assignments = s.assignments.filter((a) => a.project !== project)
-            if (directionId) assignments.push({ project, directionId })
-            run(async () =>
-              save(await api({ action: 'directions', settings: { ...s, assignments } })),
-            )
+            persist(directionId || undefined, assigned?.guidelines)
           }}
         >
           <option value="">Default · {resolveDirection(s, '').direction.name}</option>
@@ -65,10 +69,66 @@ export function ProjectDirection({ library, project, save }: { project: string }
       <span aria-live="polite">
         {pending
           ? 'Saving…'
-          : assigned
+          : assigned?.directionId
             ? 'Briefs for this project use this direction.'
             : 'Briefs use your workspace default.'}
       </span>
+      <details className="project-guidelines">
+        <summary>Brand guidelines{assigned?.guidelines ? ' · Saved' : ''}</summary>
+        <div className="stack">
+          <label>
+            Project requirements
+            <textarea
+              rows={6}
+              maxLength={12000}
+              value={rules}
+              onChange={(e) => setRules(e.target.value)}
+              placeholder="Palette, typography, layout, photography and voice"
+            />
+          </label>
+          <p className="helper">
+            These rules take priority over your Direction. Start a line with [social], [print] or
+            [web] to use it only for that medium. Include only text you want to share. For swatches
+            and specimens, use one line per item, such as “Color: Ink #202020” or “Typeface: Inter |
+            Body, 16 px”.
+          </p>
+          <label>
+            Append text, Markdown or design tokens
+            <input
+              type="file"
+              accept=".md,.txt,.json"
+              onChange={async (e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (!file) return
+                if (file.size > 48000 || !/\.(txt|md|json)$/i.test(file.name))
+                  return setNotice('Choose a shorter text, JSON or Markdown file.')
+                try {
+                  const added = (rules + '\n' + file.name + '\n' + (await file.text())).trim()
+                  if (added.length > 12000 || added.includes('\0'))
+                    return setNotice('Choose plain text that fits within 12,000 characters.')
+                  setRules(added)
+                  setNotice('Review the imported text before saving.')
+                } catch {
+                  setNotice('Could not read this file. Paste the relevant lines instead.')
+                }
+              }}
+            />
+          </label>
+          {notice && <p role="status">{notice}</p>}
+          <button
+            type="button"
+            className="btn"
+            disabled={pending || rules.trim() === (assigned?.guidelines || '')}
+            onClick={() => {
+              setNotice('')
+              persist(assigned?.directionId, rules.trim() || undefined)
+            }}
+          >
+            Save guidelines
+          </button>
+        </div>
+      </details>
       {error && <p role="alert">{error}</p>}
     </div>
   )
@@ -335,7 +395,11 @@ export function DirectionFlow({
         ...s,
         directions,
         defaultId: isDefault ? d.id : s.defaultId,
-        assignments: deleting ? s.assignments.filter((a) => a.directionId !== d.id) : s.assignments,
+        assignments: deleting
+          ? s.assignments
+              .filter((a) => a.directionId !== d.id || a.guidelines)
+              .map((a) => (a.directionId === d.id ? { ...a, directionId: undefined } : a))
+          : s.assignments,
       }
       const result: Settings = await api({ action: 'directions', settings })
       save(result)
@@ -771,8 +835,8 @@ export function DirectionFlow({
               </small>
               <h1>{draft.name} is ready.</h1>
               <p>
-                Try a task to see what your agent gets. Copy the text now, or connect Codex to
-                include the reference images.
+                Try a task to see what your agent gets. Copy the text and attach your files, or
+                connect Codex.
               </p>
               <label>
                 Try a design task
@@ -785,8 +849,9 @@ export function DirectionFlow({
                 </ActionButton>
                 {task.trim() && brief && (
                   <>
-                    <BriefCopyButton kind="chat" value={brief.text} />
-                    <BriefCopyButton kind="agent" value={brief.prompt(mcpLibrary)} />
+                    <BriefDelivery primary={false} brief={brief.portable}>
+                      <BriefCopyButton kind="agent" value={brief.prompt(mcpLibrary)} />
+                    </BriefDelivery>
                   </>
                 )}
               </div>
@@ -833,7 +898,7 @@ export function DirectionFlow({
                   ))}
                   <details>
                     <summary>Read full brief</summary>
-                    <pre>{brief.text}</pre>
+                    <pre>{brief.portable.text}</pre>
                   </details>
                 </>
               ) : (

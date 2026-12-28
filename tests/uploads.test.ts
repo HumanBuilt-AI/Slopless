@@ -99,3 +99,53 @@ test('hosted clips must be in storage before saving, and deletion removes them',
   await store.remove(clip)
   assert.deepEqual(removed, ['user-1/two.jpg', 'user-1/two.gif', 'user-1/two.mp4'])
 })
+
+test('hosted originals use only the signed-in member folder and clean up on save failure', async (t) => {
+  const url = 'https://originals.invalid'
+  const id = '10000000-0000-4000-8000-000000000001'
+  const claims = { sub: 'member', iss: url + '/auth/v1' }
+  const token = 'x.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.x'
+  const reference = saved({ id, original: 'png' })
+  const files = new Map<string, Buffer>()
+  let fail = false
+  t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const req = new Request(input, init)
+    const path = new URL(req.url).pathname
+    if (path === '/auth/v1/user') return Response.json({ id: 'member', aud: 'authenticated' })
+    if (path === '/rest/v1/slo_refs') {
+      if (req.method === 'POST') assert.equal((await req.json()).meta.original, 'png')
+      return fail
+        ? Response.json({ message: 'temporary error' }, { status: 400 })
+        : new Response(null, { status: 201 })
+    }
+    const key = path.replace(/^\/storage\/v1\/object\/(?:authenticated\/)?/, '')
+    if (req.method === 'DELETE') {
+      for (const prefix of (await req.json()).prefixes) files.delete(key + '/' + prefix)
+      return Response.json([])
+    }
+    if (req.method === 'POST') {
+      files.set(key, Buffer.from(await req.arrayBuffer()))
+      return Response.json({ Id: id, Key: key })
+    }
+    return new Response(new Uint8Array(files.get(key)!))
+  })
+  const old = process.env.SLOPLESS_ORIGINALS
+  t.after(() => {
+    if (old === undefined) delete process.env.SLOPLESS_ORIGINALS
+    else process.env.SLOPLESS_ORIGINALS = old
+  })
+  delete process.env.SLOPLESS_ORIGINALS
+  assert.equal((await cloudStore(url, 'key', token, false)).original, undefined)
+  process.env.SLOPLESS_ORIGINALS = '1'
+  const store = await cloudStore(url, 'key', token, false)
+  const create = () =>
+    store.create(reference, Buffer.from('preview'), undefined, Buffer.from('source'))
+  await create()
+  assert.ok(files.has('slopless-originals/member/' + id + '.bin'))
+  assert.equal(String(await store.original!(reference)), 'source')
+  await store.remove(reference)
+  assert.equal(files.size, 0)
+  fail = true
+  await assert.rejects(create)
+  assert.equal(files.size, 0)
+})

@@ -4,7 +4,7 @@ import { briefBody, type BriefSummary } from './briefs'
 import { conflict } from './directions'
 import { createClient, isAuthApiError, isAuthSessionMissingError } from '@supabase/supabase-js'
 import { z } from 'zod'
-import { Problem, clips, fields, type Clip } from './model'
+import { Problem, clips, originals, fields, type Clip } from './model'
 import { linkMinutes, type Store, type LoopStore } from './store'
 
 const metadata = fields.omit({ project: true }).extend({
@@ -14,6 +14,7 @@ const metadata = fields.omit({ project: true }).extend({
   method: z.enum(['local', 'visual']),
   file: z.string().max(200).optional(),
   clip: z.enum(clips).optional(),
+  original: z.enum(originals).optional(),
 })
 function check(error: { message: string; code?: string } | null) {
   if (error?.code === '23505') throw new Problem(409, 'That name is already in use.')
@@ -114,6 +115,9 @@ export async function cloudStore(
 ): Promise<Store> {
   const { db, user } = await verifiedSession(url, key, token, mcp)
   const bucket = db.storage.from('slopless')
+  const source = db.storage.from('slopless-originals')
+  const retain = !mcp && !user.is_anonymous && process.env.SLOPLESS_ORIGINALS === '1'
+  const sourcePath = (id: string) => user.id + '/' + z.uuid().parse(id) + '.bin'
   const path = (id: string, type: 'jpg' | Clip = 'jpg') => user.id + '/' + id + '.' + type
   // Removing a name that was never stored is harmless.
   const files = (id: string) => [path(id), ...clips.map((type) => path(id, type))]
@@ -123,6 +127,7 @@ export async function cloudStore(
     check(error)
     if (!data?.length) return false
     const ids = data.slice(0, 300).map((row) => row.id as string)
+    if (retain) check((await source.remove(ids.map(sourcePath))).error)
     check((await bucket.remove(ids.flatMap(files))).error)
     check((await db.from('slo_pending_images').delete().in('id', ids)).error)
     return data.length > ids.length
@@ -209,16 +214,27 @@ export async function cloudStore(
         )
       check(error)
     },
-    async create({ id, project, ...meta }, bytes) {
+    async create({ id, project, ...meta }, bytes, _clip, original) {
       if (meta.clip && !(await bucket.exists(path(id, meta.clip))).data)
         throw new Problem(409, 'The video did not finish uploading. Try again.')
       check((await bucket.upload(path(id), bytes, { contentType: 'image/jpeg' })).error)
-      const { error } = await db
-        .from('slo_refs')
-        .insert({ id, project, meta: metadata.parse(meta) })
-      if (error) {
+      let uploaded = false
+      try {
+        if (original && retain) {
+          check(
+            (
+              await source.upload(sourcePath(id), original, {
+                contentType: 'application/octet-stream',
+              })
+            ).error,
+          )
+          uploaded = true
+        }
+        check((await db.from('slo_refs').insert({ id, project, meta: metadata.parse(meta) })).error)
+      } catch (error) {
         await bucket.remove([path(id)])
-        check(error)
+        if (uploaded) await source.remove([sourcePath(id)])
+        throw error
       }
     },
     async update({ id, project, ...meta }) {
@@ -233,7 +249,15 @@ export async function cloudStore(
         ).error,
       )
     },
-    async remove({ id }) {
+    original: retain
+      ? async ({ id }) => {
+          const { data, error } = await source.download(sourcePath(id))
+          check(error)
+          return Buffer.from(await data!.arrayBuffer())
+        }
+      : undefined,
+    async remove({ id, original }) {
+      if (original) check((await source.remove([sourcePath(id)])).error)
       check((await bucket.remove(files(id))).error)
       check((await db.from('slo_refs').delete().eq('id', id)).error)
     },

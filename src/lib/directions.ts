@@ -30,7 +30,15 @@ export const settingsSchema = z.object({
   revision: z.number().int().min(0).max(2147483646),
   directions: z.array(direction).min(1).max(32),
   defaultId: id,
-  assignments: z.array(z.object({ project: projectName, directionId: id })).max(1000),
+  assignments: z
+    .array(
+      z.object({
+        project: projectName,
+        directionId: id.optional(),
+        guidelines: z.string().trim().max(12000).optional(),
+      }),
+    )
+    .max(1000),
 })
 export type Settings = z.infer<typeof settingsSchema>
 export type Direction = z.infer<typeof direction>
@@ -74,7 +82,11 @@ export function validateSettings(raw: unknown, library: Library): Settings {
     throw new Problem(409, 'Choose a different name. A direction with this name already exists.')
   if (
     new Set(s.assignments.map((a) => a.project)).size !== s.assignments.length ||
-    s.assignments.some((a) => !ids.has(a.directionId) || !library.projects.includes(a.project))
+    s.assignments.some(
+      (a) =>
+        (a.directionId ? !ids.has(a.directionId) : !a.guidelines) ||
+        !library.projects.includes(a.project),
+    )
   )
     throw new Problem(422, 'Choose one direction per project.')
   const valid = new Set(optionsFor(library).map((r) => r.id))
@@ -99,7 +111,11 @@ export function resolveDirection(s: Settings, project: string, override?: string
     )
   return {
     direction,
-    origin: override ? 'One-time choice' : assigned ? 'Project setting' : 'Workspace default',
+    origin: override
+      ? 'One-time choice'
+      : assigned?.directionId
+        ? 'Project setting'
+        : 'Workspace default',
   }
 }
 export const conflict = () =>

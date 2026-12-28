@@ -752,6 +752,7 @@ function Workspace({ user }: { user: string }) {
         )}
         {view === 'project' && (
           <ProjectDirection
+            key={project}
             library={lib}
             project={project}
             save={(settings) => {

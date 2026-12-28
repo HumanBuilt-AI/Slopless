@@ -145,14 +145,27 @@ export function selectReferences(
   const eligible = scope.filter((r) => !blocked.has(r.id))
   const exact = new Set(requested.map((r) => r.id))
   // A marked logo joins every automatic brief for its project, beside the matches and not in place of one.
+  const omitLogo =
+    /\b(?:no|without|omit|skip|exclude|do not (?:add|include|use)) (?:the |our |a )?(?:brand )?(?:logo|wordmark)s?\b/i.test(
+      task,
+    )
+  const wanted =
+    /\b(primary|light|dark|secondary) (?:version|logo|wordmark)\b/i.exec(task)?.[1] ??
+    (/\b(?:brand mark|icon only)\b/i.test(task) ? 'mark' : 'primary')
+  const available = eligible.filter(
+    (r) => isLogo(r, project) && !r.purpose?.inspirationOnly && !exact.has(r.id),
+  )
+  const preferred = available.filter((r) => r.logoVariant?.toLowerCase() === wanted.toLowerCase())
   const logos =
-    mode === 'only'
+    mode === 'only' || omitLogo || requested.some((r) => isLogo(r, project))
       ? []
-      : eligible
-          .filter((r) => isLogo(r, project) && !exact.has(r.id))
+      : (preferred.length ? preferred : available)
           .sort((a, b) => b.created.localeCompare(a.created) || a.id.localeCompare(b.id))
           .slice(0, Math.min(logoLimit, selectionLimit - Math.max(requested.length, 3)))
-  const separate = new Set([...exact, ...logos.map((r) => r.id)])
+  const separate = new Set([
+    ...exact,
+    ...eligible.filter((r) => isLogo(r, project)).map((r) => r.id),
+  ])
   const picked = new Map(direction.picks.map((p) => [p.id, p.focus]))
   const byId = new Map(eligible.map((r) => [r.id, r]))
   const projectRefs = refs.filter((r) => project && same(r.project, project) && !blocked.has(r.id))
@@ -276,6 +289,7 @@ export function selectReferences(
     }
   }
   return {
+    omitLogo,
     matches: focused.map((r) => annotate(r, false)),
     project_candidates: preview.map(({ r }) => annotate(r, true)),
     project_count: refs.filter((r) => project && same(project, r.project)).length,
