@@ -465,12 +465,124 @@ test('Claude Desktop setup copies the hosted URL and offers a chat test without 
   )
   await button('Claude Code').click()
   await expect(button('Copy command')).toBeVisible()
-  await button('Connect MCP').click()
+  await button('Manage access').click()
   await page.getByRole('dialog').getByRole('button', { name: 'Claude Code', exact: true }).click()
   await page.getByText('Using Claude Desktop?').click()
   await expect(
     page.getByRole('dialog').getByRole('link', { name: /Claude Connectors/ }),
   ).toHaveAttribute('href', 'https://claude.ai/customize/connectors')
+})
+
+async function connectPanel(page: Page) {
+  await page.getByRole('button', { name: 'AI tools' }).click()
+  await page.getByRole('button', { name: 'Manage in Connect MCP' }).click()
+}
+
+test('AI tools shows the last brief and starts the next one in the connected app', async ({
+  page,
+}, info) => {
+  await setup(page)
+  await page.unroute('**/api/library')
+  await page.route('**/api/library', (route) =>
+    route.fulfill({
+      json: {
+        projects: ['Studio site', 'Field journal'],
+        references: [],
+        settings: { ...initialSettings(), revision: 1 },
+      },
+    }),
+  )
+  const grant = (id: string, name: string) => ({
+    client: { id, name },
+    scopes: [],
+    granted_at: '2026-12-20T10:00:00Z',
+  })
+  let grants: ReturnType<typeof grant>[] = []
+  let uses: object[] = []
+  let failing = true
+  await page.route('**/user/oauth/grants**', (route) =>
+    failing ? route.fulfill({ status: 500, json: {} }) : route.fulfill({ json: grants }),
+  )
+  await page.route('**/rest/v1/slo_agent_use**', (route) => route.fulfill({ json: uses }))
+  await page.getByText('Continue with Google').click()
+  const row = page.getByRole('button', { name: 'AI tools' })
+  const card = page.getByRole('group', { name: 'AI tools' })
+  const dot = page.locator('.agent-dot')
+  const back = () => page.evaluate(() => window.dispatchEvent(new Event('focus')))
+
+  await row.click()
+  await expect(card).toContainText('Couldn’t check your tools.')
+  failing = false
+  await card.getByRole('button', { name: 'Try again' }).click()
+  await expect(card).toContainText('Connect Claude, Codex or Antigravity')
+  await expect(dot).toHaveCount(0)
+  await expect(card.getByRole('button')).toHaveText(['Connect a tool'])
+
+  // Before the migration, rows have no brief columns.
+  grants = [grant('codex-1', 'Codex'), grant('claude-1', 'Claude')]
+  uses = [{ client_id: 'claude-1', last_used: '2026-12-24T10:00:00Z' }]
+  await back()
+  await expect(card.locator('h4')).toHaveText('Claude')
+  await expect(card).toContainText('No brief recorded yet.')
+  await expect(card).toContainText('Also connected: Codex')
+  await expect(dot).toHaveAttribute('data-brief', 'false')
+  await page.screenshot({ path: info.outputPath('no-brief.png') })
+
+  uses = [
+    { client_id: 'claude-1', last_used: '2026-12-28T10:00:00Z', last_brief: null },
+    {
+      client_id: 'codex-1',
+      last_used: '2026-12-27T10:00:00Z',
+      last_brief: '2026-12-27T10:00:00Z',
+      brief_project: 'Studio site',
+    },
+  ]
+  await back()
+  await expect(card.locator('h4')).toHaveText('Codex')
+  await expect(card).toContainText('Last brief: Studio site')
+  await expect(card).toContainText('Also connected: Claude')
+  await expect(dot).toHaveAttribute('data-brief', 'true')
+  await page.screenshot({ path: info.outputPath('desktop.png') })
+  await page.keyboard.press('Escape')
+  await expect(card).toBeHidden()
+
+  await row.click()
+  await card.getByRole('button', { name: 'Use it in a project' }).click()
+  await expect(card).toBeHidden()
+  const dialog = page.getByRole('dialog', { name: 'Build a brief' })
+  await dialog.getByLabel('Project').selectOption('Studio site')
+  await dialog.getByLabel('What are you designing?').fill('A poster & a flyer, 50% off')
+  await dialog.getByRole('button', { name: 'Generate brief' }).click()
+  const links = dialog.getByRole('link', { name: /^Open in/ })
+  await expect(links).toHaveText(['Open in Codex', 'Open in Claude'])
+  const sent = async (name: string, start: string) => {
+    const href = (await dialog.getByRole('link', { name }).getAttribute('href'))!
+    expect(href.startsWith(start)).toBe(true)
+    return decodeURIComponent(href.slice(start.length))
+  }
+  const prompt = await sent('Open in Codex', 'codex://threads/new?prompt=')
+  expect(prompt).toContain('get_design_brief')
+  expect(prompt).toContain('A poster & a flyer, 50% off')
+  expect(prompt).toContain('Studio site')
+  expect(await sent('Open in Claude', 'claude://claude.ai/new?q=')).toBe(prompt)
+  await page.screenshot({ path: info.outputPath('open-in.png') })
+
+  // A phone has no app to open these links in, and the card must fit beside its navigation.
+  await page.setViewportSize({ width: 375, height: 812 })
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await row.click()
+  await expect(card).toBeInViewport({ ratio: 1 })
+  await page.screenshot({ path: info.outputPath('phone.png') })
+  await page.keyboard.press('Escape')
+  await expect(card).toBeHidden()
+  await expect(page.getByRole('dialog', { name: 'Navigation' })).toBeVisible()
+  await row.click()
+  await card.getByRole('button', { name: 'Use it in a project' }).click()
+  await dialog.getByLabel('What are you designing?').fill('A poster')
+  await dialog.getByRole('button', { name: 'Generate brief' }).click()
+  await expect(dialog.getByRole('button', { name: 'Copy for connected agent' })).toBeVisible()
+  await expect(links).toHaveCount(0)
 })
 
 test('MCP agent setup and revocation', async ({ page, context }, info) => {
@@ -487,7 +599,7 @@ test('MCP agent setup and revocation', async ({ page, context }, info) => {
   })
   await page.getByText('Continue with Google').click()
   await page.getByText('Skip to library').click()
-  await page.getByRole('button', { name: 'Connect MCP' }).click()
+  await connectPanel(page)
   const dialog = page.getByRole('dialog')
   const toggle = dialog.getByRole('switch', { name: 'Disconnect Codex' })
   await expect(toggle).toBeChecked()
@@ -562,7 +674,7 @@ test('repeat sign-ins share one row and older ones can be removed', async ({ pag
   })
   await page.getByText('Continue with Google').click()
   await page.getByText('Skip to library').click()
-  await page.getByRole('button', { name: 'Connect MCP' }).click()
+  await connectPanel(page)
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('switch')).toHaveCount(2)
   await dialog.getByText('3 sign-ins').click()

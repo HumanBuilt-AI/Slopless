@@ -711,7 +711,10 @@ export function createSloplessServer(store: Store, origin: string) {
         include_images !== false,
         image_detail === 'full',
       )
-      const links = include_images !== false ? await imageLinks(store, loaded.rows) : []
+      const [links] = await Promise.all([
+        include_images !== false ? imageLinks(store, loaded.rows) : [],
+        store.markBrief?.(loaded.name),
+      ])
       const plan = reviewPlan(args.task)
       const style = isStill(args.task) ? stillGuardrails : guardrails
       // Some clients consume only structuredContent. Keep both representations identical.

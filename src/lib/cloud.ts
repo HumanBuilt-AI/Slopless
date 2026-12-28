@@ -329,6 +329,10 @@ export async function cloudStore(
       const { error } = await db.rpc('slo_agent_used')
       if (error) console.warn('Slopless agent use not recorded', error.code)
     },
+    async markBrief(project) {
+      const { error } = await db.rpc('slo_agent_brief', { for_project: project || null })
+      if (error) console.warn('Slopless agent brief not recorded', error.code)
+    },
     async issue(digest, data) {
       check((await db.from('slo_tickets').delete().lt('expires', Date.now())).error)
       check((await db.from('slo_tickets').insert({ digest, ...data })).error)

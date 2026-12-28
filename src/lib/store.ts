@@ -54,6 +54,8 @@ export interface Store {
   links?(refs: Reference[]): Promise<Map<string, string>>
   // Hosted agents only. Notes when this sign-in last made a request.
   markUsed?(): Promise<void>
+  // Hosted agents only. Notes the latest brief this sign-in pulled. No project is an empty name.
+  markBrief?(project: string): Promise<void>
   issue(hash: string, data: Ticket): Promise<void>
   lookup(hash: string, consume: boolean): Promise<Ticket | null>
   cleanImages?: () => Promise<boolean>

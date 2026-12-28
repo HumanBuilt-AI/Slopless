@@ -1,13 +1,15 @@
 import { SourceStack } from './SourceStack'
 import { KeyReveal } from './KeyReveal'
 import { AgentMark } from './agent-mark'
-import { earlierGrants, groupGrants, type AgentUse } from './agent-grants'
+import { earlierGrants, groupGrants } from './agent-grants'
 import { ClaudeDesktop } from './claude-desktop'
 import { antigravityCommand, mcpEndpoint } from './mcp-setup'
 import { useEffect, useState } from 'react'
 import type { OAuthAuthorizationDetails, OAuthGrant } from '@supabase/supabase-js'
 import { api, cloud, message } from './client'
 import { ActionButton, Brand, CopyButton, useAction } from './shared'
+import { useAgents } from './use-agents'
+import { when } from './when'
 
 export function Consent({ id }: { id: string }) {
   const [info, set] = useState<OAuthAuthorizationDetails>(),
@@ -198,18 +200,6 @@ export function Connection({
   )
 }
 
-function when(value: string) {
-  const date = new Date(value)
-  return isNaN(date.getTime())
-    ? 'an unknown date'
-    : date.toLocaleString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric',
-        hour: 'numeric',
-        minute: '2-digit',
-      })
-}
 const signedIn = ({ granted_at }: OAuthGrant) => when(granted_at)
 
 function AgentSetup({
@@ -221,12 +211,13 @@ function AgentSetup({
   defaultName: string
   prompt: string
 }) {
-  const [grants, list] = useState<OAuthGrant[]>()
-  const [used, setUsed] = useState<AgentUse>({})
-  const [problem, setProblem] = useState('')
+  const { pending, error, run } = useAction()
+  const { grants, setGrants: list, activity, problem } = useAgents(!pending)
+  const used = activity?.used ?? {}
   const [agent, select] = useState(0)
   const [open, setOpen] = useState<boolean>()
-  const { pending, error, run } = useAction()
+  // The first check opens the steps for someone with no agent connected yet.
+  if (open === undefined && (grants || problem)) setOpen(!grants?.length)
   const agents = [
     {
       name: 'Codex',
@@ -246,43 +237,6 @@ function AgentSetup({
     },
   ]
   const current = agents[agent]
-  useEffect(() => {
-    let version = 0
-    async function refresh() {
-      const request = ++version
-      // Separate, so connections still list without their last use if this lookup is slow or fails.
-      void cloud!
-        .from('slo_agent_use')
-        .select('client_id,last_used')
-        .then(({ data }) => {
-          if (data && request === version)
-            setUsed(Object.fromEntries(data.map((u) => [u.client_id, u.last_used])))
-        })
-      try {
-        const { data, error } = await cloud!.auth.oauth.listGrants()
-        if (error) throw error
-        if (request === version) {
-          list(data)
-          setProblem('')
-          // The first check opens the steps for someone with no agent connected yet.
-          setOpen((previous) => previous ?? !data.length)
-        }
-      } catch (e) {
-        if (request === version) {
-          setProblem(message(e))
-          setOpen((previous) => previous ?? true)
-        }
-      }
-    }
-    if (!pending) {
-      void refresh()
-      window.addEventListener('focus', refresh)
-    }
-    return () => {
-      version++
-      window.removeEventListener('focus', refresh)
-    }
-  }, [pending])
   function disconnect(targets: OAuthGrant[], question: string) {
     if (!window.confirm(question + ' You’ll need to sign in again to reconnect.')) return
     run(async () => {

@@ -1,3 +1,4 @@
+import { OpenInAgent } from './ai-tools'
 import { BriefDelivery } from './brief-delivery'
 import './infinite-menu.css'
 import { GooeyNav } from './GooeyNav'
@@ -1341,6 +1342,7 @@ export function Brief({
   onBrief,
   onSaved,
   openProject,
+  agents,
 }: {
   library: State
   start: string
@@ -1352,6 +1354,8 @@ export function Brief({
   onBrief: (matches: Reference[]) => void
   onSaved: (brief: BriefSummary) => void
   openProject: (project: string) => void
+  // The names of the connected agents, the most recently used first.
+  agents: string[]
 }) {
   const [restored] = useState(() =>
     from
@@ -1525,6 +1529,7 @@ export function Brief({
           text={brief.portable.text}
           task={brief.portable.publication?.task ?? task.trim()}
         />
+        <OpenInAgent names={agents} prompt={brief.prompt(mcpLibrary)} />
         <BriefDelivery brief={brief.portable}>
           <BriefCopyButton kind="agent" value={brief.prompt(mcpLibrary)} />
         </BriefDelivery>
