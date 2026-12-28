@@ -19,7 +19,7 @@ All are under the [SIL Open Font License 1.1](https://openfontlicense.org/). The
 - Big Shoulders, copyright 2019 The Big Shoulders Project Authors
 - Figtree, copyright 2022 The Figtree Project Authors
 - Gabarito, copyright 2023 The Gabarito Project Authors
-- Syne, copyright 2017 The Syne Project Authors
+- Instrument Sans, copyright 2022 The Instrument Sans Project Authors
 
 ## Photographs
 
