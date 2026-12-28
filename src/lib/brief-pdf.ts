@@ -275,9 +275,9 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
     page.drawRectangle({ width: 680, height: 880, color: paper })
     mark.forEach((path) =>
       page.drawSvgPath(path, {
-        x: 39,
-        y: 854,
-        scale: 0.26,
+        x: 40.3,
+        y: 852.7,
+        scale: 0.234,
         color: ink,
       }),
     )
