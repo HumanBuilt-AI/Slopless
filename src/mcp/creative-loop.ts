@@ -30,7 +30,7 @@ export const planFields = {
     .default(1)
     .describe('Extra attempts total, spent improving the strongest candidate.'),
   max_calls: ordinal.describe(
-    'Explicit ceiling in paid image requests, including failed attempts. No USD caps.',
+    'Explicit ceiling in paid image requests, including failed attempts. The shared $10 spending limit also applies.',
   ),
   target: score.default(90),
   checkpoint: z
@@ -116,7 +116,7 @@ const active = (s: State) => ['ready', 'generating', 'review'].includes(s.phase)
 const best = (s: State) => s.ranking.find((x) => x.eligible)
 const limit = (s: State) => Math.min(s.max_calls, s.concepts + s.refinements)
 const amount =
-  'Budget counts provider attempts, including failures. It does not cap the dollar bill. Never convert a dollar-only request into approval.'
+  'Attempt limits include failures. The shared $10 limit also covers prior charges and reservations across sessions. Never convert a dollar-only request into approval.'
 const criteria = {
   weights,
   scoring:
@@ -203,7 +203,13 @@ export async function startLoop(
   db: LoopStore,
   p: Plan,
   archive?: HistoryBrief,
-  autonomous?: { owner: string; model: string; hashes: string[]; preview_id?: string },
+  autonomous?: {
+    owner: string
+    model: string
+    hashes: string[]
+    spending: object
+    preview_id?: string
+  },
 ) {
   if (p.max_calls < p.concepts)
     throw Error('Choose fewer concepts or explicitly approve a larger call limit.')
@@ -237,6 +243,7 @@ export async function startLoop(
       plan,
       costs,
       worker.hashes,
+      autonomous.spending,
     ])
     if (p.action === 'start' && confirmation !== autonomous.preview_id)
       throw Error('Preview the current autonomous plan and approve its exact preview_id first.')

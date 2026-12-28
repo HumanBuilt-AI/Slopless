@@ -1,3 +1,4 @@
+import { simulateBudget } from './spending-fixture'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { findTopic, guideAnswer, instructions, mayMuse } from '../src/lib/helper'
@@ -94,6 +95,7 @@ test('the route streams a private model answer, falls back to the guide and limi
   assert.equal(written.headers.get('x-helper'), 'guide')
   assert.match(await written.text(), /learns what you like/)
 
+  simulateBudget(t)
   process.env.OPENAI_API_KEY = 'test-key'
   t.after(() => delete process.env.OPENAI_API_KEY)
   t.mock.method(console, 'error', () => {})

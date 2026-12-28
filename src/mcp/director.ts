@@ -1,3 +1,4 @@
+import { profile, reserveSpend } from '../lib/spending'
 import { getVercelOidcTokenSync } from '@vercel/oidc'
 import { z } from 'zod'
 import { concept } from './autonomy'
@@ -40,6 +41,7 @@ export async function askClaude(
   const endpoint = gateway
     ? 'https://ai-gateway.vercel.sh/v1/messages'
     : 'https://api.anthropic.com/v1/messages'
+  await reserveSpend(profile(planning ? 'claude-plan' : 'claude-review', model))
   const response = await fetch(endpoint, {
     method: 'POST',
     redirect: 'error',
