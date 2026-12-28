@@ -54,7 +54,7 @@ Ratings save every few votes and when the window closes. They add up on the serv
 
 What it learns belongs to the default direction, which is Master unless you change it. The summary appears in automatic briefs that use that direction, even without a project. Briefs that use another direction leave it out. The MCP response includes only the inferred suggestions in `gut_check`. Clients that read structured results also get the full written brief in `brief_text`, including the priority rules, Direction and review checks. It never expands folder scope, changes stars or adds quiz images. Explicit selections in `only` mode and `include_analysis: false` omit the summary. Task requirements, brand rules, Directions and reference notes take precedence.
 
-The lemon in `src/app/lemon.tsx` is a set of still layers moved with CSS. It reacts after a vote and never comments on a design before one.
+The three characters on the vote buttons are in `src/app/votes.tsx`. Each is a stack of still layers from `public/votes`, moved with CSS. They look toward the pointer and react on hover and after a vote. The line under the buttons never comments on a design before one.
 
 ### Discover sources and privacy
 

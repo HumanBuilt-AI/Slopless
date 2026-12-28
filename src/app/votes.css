@@ -1,0 +1,181 @@
+.gut-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.gut-buttons button {
+  width: min(33%, 150px);
+  font-size: clamp(12px, 3vw, 15px);
+  padding: 10px 0 6px;
+  border-radius: var(--control);
+  line-height: 1.4;
+}
+.gut-buttons button:hover {
+  background: var(--tint);
+}
+/* Idle movement uses the rotate, scale and translate properties. Looking around and reactions use
+   transform, so they add up instead of replacing each other. */
+.vote-figure {
+  --look-x: 0;
+  --look-y: 0;
+  position: relative;
+  display: block;
+  height: 78px;
+  margin: 0 auto 6px;
+  transform-origin: 50% 96%;
+  transition: scale 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
+  animation: vote-sway 4.6s ease-in-out infinite alternate;
+  /* The soft light keeps the black arms visible on the dark panel. */
+  filter: drop-shadow(0 0 5px #f6ead82e);
+}
+.gut-buttons button:is(:hover, :focus-visible, [data-aim='true']) .vote-figure {
+  scale: 1.12;
+}
+.vote-layer,
+.vote-layer img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.vote-layer {
+  transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.vote-layer img {
+  max-width: none;
+}
+.vote-body img {
+  transform-origin: 50% 98%;
+}
+
+/* The frowning lemon */
+[data-vote='no'] {
+  transform-origin: 62% 96%;
+}
+[data-vote='no'] .vote-leaf {
+  transform-origin: 40% 14%;
+  animation: vote-leaf 3.7s ease-in-out infinite alternate;
+}
+[data-vote='no'] .vote-brow {
+  animation: vote-brow 6.4s ease-in-out infinite;
+}
+[data-vote='no'] :is(.vote-eye-left, .vote-eye-right) {
+  transform: translateX(calc(var(--look-x) * 3%));
+}
+[data-vote='no'] .vote-eye-left img {
+  clip-path: inset(0 39% 0 0);
+  transform-origin: 50% 42.2%;
+  animation: vote-blink 5.2s linear infinite;
+}
+[data-vote='no'] .vote-eye-right img {
+  clip-path: inset(0 0 0 61%);
+  transform-origin: 50% 38.1%;
+  animation: vote-blink 5.2s linear infinite;
+}
+
+/* The noodle ball rolls gently behind its steady bowl. */
+[data-vote='neutral'] {
+  animation-duration: 5.8s;
+}
+[data-vote='neutral'] .vote-body {
+  transform-origin: 48% 50%;
+  transform: rotate(calc(var(--look-x) * 5deg));
+  animation: vote-roll 5.1s ease-in-out infinite alternate;
+}
+[data-vote='neutral'] .vote-bowl {
+  animation: vote-bowl 2.6s ease-in-out infinite alternate;
+}
+
+/* The pink one, thumbs up */
+[data-vote='love'] {
+  animation-duration: 3.2s;
+  transform-origin: 38% 98%;
+}
+[data-vote='love'] .vote-left {
+  transform-origin: 27.7% 72%;
+  animation: vote-arm 1.9s ease-in-out infinite alternate;
+}
+[data-vote='love'] .vote-right {
+  transform-origin: 55.4% 85%;
+  animation: vote-arm 1.9s ease-in-out -0.7s infinite alternate-reverse;
+}
+[data-vote='love'] :is(.vote-eye-left, .vote-eye-right) {
+  transform: translate(calc(var(--look-x) * 1.1%), calc(var(--look-y) * 0.8%));
+}
+[data-vote='love'] .vote-eye-left img {
+  clip-path: inset(0 50.6% 0 0);
+  transform-origin: 50% 46.4%;
+  animation: vote-blink 4.3s linear 1.4s infinite;
+}
+[data-vote='love'] .vote-eye-right img {
+  clip-path: inset(0 0 0 49.4%);
+  transform-origin: 50% 52.9%;
+  animation: vote-blink 4.3s linear 1.4s infinite;
+}
+
+@keyframes vote-sway {
+  from {
+    rotate: -2.2deg;
+    translate: 0 0.8%;
+  }
+  to {
+    rotate: 2.2deg;
+    translate: 0 -1.2%;
+  }
+}
+@keyframes vote-leaf {
+  from {
+    rotate: -5deg;
+  }
+  to {
+    rotate: 7deg;
+  }
+}
+@keyframes vote-brow {
+  0%,
+  55%,
+  85%,
+  100% {
+    translate: 0 0;
+  }
+  62%,
+  78% {
+    translate: 0 -2.6%;
+  }
+}
+@keyframes vote-roll {
+  from {
+    rotate: -3deg;
+  }
+  to {
+    rotate: 3deg;
+  }
+}
+@keyframes vote-bowl {
+  from {
+    translate: 0 0.8%;
+  }
+  to {
+    translate: 0 -1.4%;
+  }
+}
+@keyframes vote-arm {
+  from {
+    rotate: -3.5deg;
+  }
+  to {
+    rotate: 4.5deg;
+  }
+}
+@keyframes vote-blink {
+  0%,
+  95%,
+  99%,
+  100% {
+    scale: 1 1;
+  }
+  96.6%,
+  97.4% {
+    scale: 1 0.08;
+  }
+}
