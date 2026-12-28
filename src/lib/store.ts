@@ -5,7 +5,14 @@ import { type Invite, type Library, type Reference, Problem } from './model'
 import type { BriefInput, BriefSummary, SavedBrief } from './briefs'
 import type { Settings } from './directions'
 export type Ticket = Invite & { expires: number }
+export interface LoopStore {
+  current(): Promise<{ revision: string; state: unknown } | null>
+  // A null expected revision means insert. A competing writer must lose.
+  swap(expected: string | null, revision: string, state: object): Promise<boolean>
+}
 export interface Store {
+  readonly loops?: LoopStore
+  readonly generationOwner?: string
   readonly guest?: boolean
   readonly kind: 'local' | 'hosted'
   readonly setupScope?: string

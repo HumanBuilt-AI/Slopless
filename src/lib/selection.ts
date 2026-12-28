@@ -1,8 +1,10 @@
 import { type Direction, starters } from './directions'
-import { same, type Reference } from './model'
+import { isLogo, same, type Reference } from './model'
 
 export const previewLimit = 6
 export const selectionLimit = 12
+// Room for a light version, a dark version and a symbol.
+export const logoLimit = 3
 export type Selection = {
   reference_ids?: string[]
   reference_titles?: string[]
@@ -142,6 +144,15 @@ export function selectReferences(
     throw Error('A requested reference is also excluded. Remove it from one list.')
   const eligible = scope.filter((r) => !blocked.has(r.id))
   const exact = new Set(requested.map((r) => r.id))
+  // A marked logo joins every automatic brief for its project, beside the matches and not in place of one.
+  const logos =
+    mode === 'only'
+      ? []
+      : eligible
+          .filter((r) => isLogo(r, project) && !exact.has(r.id))
+          .sort((a, b) => b.created.localeCompare(a.created) || a.id.localeCompare(b.id))
+          .slice(0, Math.min(logoLimit, selectionLimit - Math.max(requested.length, 3)))
+  const separate = new Set([...exact, ...logos.map((r) => r.id)])
   const picked = new Map(direction.picks.map((p) => [p.id, p.focus]))
   const byId = new Map(eligible.map((r) => [r.id, r]))
   const projectRefs = refs.filter((r) => project && same(r.project, project) && !blocked.has(r.id))
@@ -166,7 +177,7 @@ export function selectReferences(
   const pins = (mode === 'only' ? [] : direction.picks.filter((p) => automatic.has(p.id)))
     .flatMap(({ id, focus }) => {
       const r = byId.get(id)
-      if (!r || exact.has(id)) return []
+      if (!r || separate.has(id)) return []
       const { score, positive } = scoring(r)
       return [
         {
@@ -181,7 +192,7 @@ export function selectReferences(
     .sort((a, b) => b.points - a.points)
 
   const ranked = (mode === 'only' ? [] : projectRefs)
-    .filter((r) => !exact.has(r.id))
+    .filter((r) => !separate.has(r.id))
     .map((r) => {
       const { score, positive } = scoring(r)
       const tags = r.tags.join(' ')
@@ -221,7 +232,7 @@ export function selectReferences(
     .join(' ')
   const count = slots - anchors.length
   const direct = diversify(relevant, query, count, covered).slice(0, count)
-  const focused = [...selected, ...direct.map((x) => x.r)]
+  const focused = [...selected, ...direct.map((x) => x.r), ...logos]
   const shown = new Set(focused.map((r) => r.id))
   const remaining = ranked.filter(({ r }) => !shown.has(r.id))
   const offset = options.offset ?? 0
@@ -240,11 +251,13 @@ export function selectReferences(
     )
     const why = exact.has(r.id)
       ? 'Selected for this brief'
-      : candidate
-        ? 'Project preview · ' + project
-        : focus
-          ? direction.name
-          : 'Project match · ' + project + (sources.length ? ' · ' + sources.join(', ') : '')
+      : isLogo(r, project)
+        ? 'Brand logo · ' + project
+        : candidate
+          ? 'Project preview · ' + project
+          : focus
+            ? direction.name
+            : 'Project match · ' + project + (sources.length ? ' · ' + sources.join(', ') : '')
     return {
       ...r,
       note: starter ? '' : r.note,

@@ -91,6 +91,16 @@ Choose **Build brief** and describe the task. With **Slopless picks**, you get u
 Every brief you generate for a project is saved there, under **Briefs** beside **References**. Open one to copy, rename or delete it. It stays exactly as it was generated. **Use as a starting point** fills in the form again so you can change it and make a new one. A brief without a project isn't saved.`,
   },
   {
+    id: 'logo',
+    title: 'Your logo',
+    also: 'logo brand mark wordmark switch this is our logo possible guess use my logo',
+    text: `Open a reference and turn on **This is our logo**, then save. You can also turn it on while adding one. Slopless then adds that image to briefs for its project, beside the three matches, and tells your agent to place that exact file. A small **Logo** label shows on its card.
+
+You can mark more than one, such as a light and a dark version. A brief includes up to three, newest first. With **I’ll pick**, the logo goes in only if you pick it. If nothing is marked, Slopless guesses from titles and tags and calls it a possible logo.
+
+Slopless keeps a JPEG copy, so a clear background becomes white. Keep the original file for your agent when that matters.`,
+  },
+  {
     id: 'gut',
     title: 'Gut Check',
     also: 'gut check quiz rate swipe vote preferences taste test pairs reactions',
@@ -224,7 +234,7 @@ Briefs with images include private links to the originals for agents that can't 
   {
     id: 'trouble',
     title: 'When Slopless won’t connect',
-    also: 'troubleshoot problem broken error not working missing fails wrong library expired cannot find project unauthorized 401',
+    also: 'troubleshoot problem broken error not working missing fails wrong library expired cannot find project unauthorized 401 oauth token refresh failed parse server response resources/list startup replace earlier sign-in',
     text: `Try these in order:
 
 1. Start a new chat. Most agents load their tools when a session begins.
@@ -233,6 +243,7 @@ Briefs with images include private links to the originals for agents that can't 
 4. If the sign-in link expired, start over from the agent instead of reusing the old tab.
 5. Check that the address ends in \`/mcp\`.
 6. If the agent says **slopless_cloud** is missing but Slopless is connected under another name, copy a fresh prompt from **Build brief**. Older prompts asked for that exact name.
+7. If Codex says **OAuth token refresh failed: Failed to parse server response**, its saved sign-in may have ended. Run \`codex mcp logout slopless_cloud\`, then \`codex mcp login slopless_cloud\`, using your own server name if it differs. Leave **Replace my earlier Codex sign-ins** off, then quit Codex and start a new chat.
 
 A local copy of Slopless keeps its own library, so it won't show hosted references. If you're still stuck, see [support](/support).`,
   },

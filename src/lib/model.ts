@@ -44,6 +44,8 @@ export const fields = z.object({
   tags: z.array(z.string().trim().min(1).max(40)).max(12),
   description: z.string().trim().max(1600),
   starred: z.boolean(),
+  // The designer says this is their brand's own logo. It counts only in this reference's project.
+  logo: z.boolean().optional(),
 })
 // The text saved when only colors were measured. It says nothing a designer can act on.
 export const measuredOnly = (r: { description: string }) =>
@@ -108,6 +110,8 @@ export class Problem extends Error {
     super(message)
   }
 }
+export const isLogo = (r: Reference, project: string) =>
+  !!r.logo && !!project && same(r.project, project)
 export function unfiledProject(projects: string[], source: string) {
   const name = same(source, 'Unfiled') ? 'Unfiled 2' : 'Unfiled'
   return projects.find((p) => same(p, name)) ?? name

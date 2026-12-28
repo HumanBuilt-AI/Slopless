@@ -37,6 +37,12 @@ export function ReferenceBack({ item, open }: { item: Reference; open: () => voi
         )}
       </div>
       <dl>
+        {item.logo && (
+          <>
+            <dt>Logo</dt>
+            <dd>Added to {item.project} briefs</dd>
+          </>
+        )}
         {item.tags.length > 0 && (
           <>
             <dt>Tags</dt>

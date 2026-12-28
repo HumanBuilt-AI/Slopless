@@ -1,0 +1,247 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import sharp from 'sharp'
+import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
+import { examples } from '../src/lib/examples'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { localStore } from '../src/lib/local'
+import { createSloplessServer } from '../src/mcp/server'
+import { generate, providers } from '../src/mcp/generate'
+
+test('generation is opt-in per owner and provider', () => {
+  process.env.SLOPLESS_IMAGE_USERS = 'owner'
+  process.env.GEMINI_API_KEY = 'fake'
+  delete process.env.OPENAI_API_KEY
+  assert.deepEqual(providers('other'), [])
+  assert.deepEqual(providers('owner'), ['gemini'])
+})
+test('both providers accept selected references and return MCP images', async () => {
+  const data = (
+    await sharp({ create: { width: 10, height: 10, channels: 3, background: 'red' } })
+      .jpeg()
+      .toBuffer()
+  ).toString('base64')
+  for (const provider of ['gemini', 'openai'] as const) {
+    const result = await generate(provider, 'A felt owl', [data], async (_, init) => {
+      if (provider === 'gemini') {
+        const body = JSON.parse(String(init?.body))
+        assert.equal(body.input[1].data, data)
+        return Response.json({
+          steps: [{ type: 'model_output', content: [{ type: 'image', data }] }],
+        })
+      }
+      assert.ok(init?.body instanceof FormData)
+      assert.equal(init.body.getAll('image[]').length, 1)
+      return Response.json({ data: [{ b64_json: data }] })
+    })
+    assert.equal(result.image.mimeType, 'image/webp')
+  }
+  await assert.rejects(
+    generate('gemini', 'owl', [data], async () => new Response('secret', { status: 429 })),
+    /HTTP 429/,
+  )
+})
+
+test('MCP exposes paid artwork only to enabled users and checks the brief before sending', async (t) => {
+  process.env.SLOPLESS_IMAGE_USERS = 'owner'
+  process.env.OPENAI_API_KEY = 'fake'
+  delete process.env.GEMINI_API_KEY
+  const dir = mkdtempSync(join(tmpdir(), 'slopless-artwork-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const db = localStore(dir)
+  const library = examples()
+  const jpeg = await sharp({ create: { width: 16, height: 16, channels: 3, background: 'green' } })
+    .jpeg()
+    .toBuffer()
+  library.references[0].example = undefined
+  const connect = async (generationOwner: string, guest = false) => {
+    const server = createSloplessServer(
+      {
+        ...db,
+        kind: 'hosted',
+        generationOwner,
+        guest,
+        list: async () => library,
+        image: async () => jpeg,
+      },
+      'https://example.org',
+    )
+    const [left, right] = InMemoryTransport.createLinkedPair()
+    const client = new Client({ name: 'artwork-test', version: '1' })
+    t.after(async () => {
+      await client.close()
+      await server.close()
+    })
+    await server.connect(left)
+    await client.connect(right)
+    return client
+  }
+  const artwork = async (client: Client) =>
+    (await client.listTools()).tools.find((tool) => tool.name === 'generate_artwork')
+  assert.equal(await artwork(await connect('other')), undefined)
+  assert.equal(await artwork(await connect('owner', true)), undefined)
+  const client = await connect('owner')
+  assert.equal((await artwork(client))?.annotations?.readOnlyHint, false)
+  const selection = {
+    task: 'Make a botanical print',
+    expected_library: 'hosted',
+    project: 'Studio site',
+    reference_ids: ['example-forma'],
+  }
+  const brief = CallToolResultSchema.parse(
+    await client.callTool({ name: 'get_design_brief', arguments: selection }),
+  )
+  assert.ok(!brief.isError, JSON.stringify(brief.content[0]))
+  assert.ok(brief.structuredContent?.brief_id)
+  const request = {
+    ...selection,
+    brief_id: brief.structuredContent.brief_id,
+    style_ids: selection.reference_ids,
+    provider: 'openai',
+    approved: true,
+    prompt: 'A pea shoot',
+    mode: 'generate',
+  }
+  const call = async (changes: object) =>
+    CallToolResultSchema.parse(
+      await client.callTool({ name: 'generate_artwork', arguments: { ...request, ...changes } }),
+    )
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    calls++
+    assert.equal(url, 'https://api.openai.com/v1/images/edits')
+    assert.ok(init.body instanceof FormData)
+    assert.equal(init.body.getAll('image[]').length, 1)
+    return Response.json({ data: [{ b64_json: jpeg.toString('base64') }] })
+  })
+  for (const invalid of [
+    { approved: false },
+    { approved: undefined },
+    { task: 'changed' },
+    { style_ids: ['example-offset'] },
+    { style_ids: ['example-forma', 'example-forma'] },
+    { provider: 'gemini' },
+    { expected_library: 'local' },
+  ]) {
+    assert.ok((await call(invalid)).isError)
+  }
+  assert.equal(calls, 0)
+  const result = await call({})
+  assert.equal(calls, 1)
+  assert.ok(!result.isError)
+  const image = result.content[1]
+  assert.ok(image.type === 'image')
+  assert.equal((await sharp(Buffer.from(image.data, 'base64')).metadata()).format, 'webp')
+
+  const tool = async (name: string, args: Record<string, unknown>, ok = true) => {
+    const r = CallToolResultSchema.parse(await client.callTool({ name, arguments: args }))
+    assert.equal(!r.isError, ok, JSON.stringify(r.content[0]))
+    return r.structuredContent ?? {}
+  }
+  const plan = {
+    ...selection,
+    brief_id: request.brief_id,
+    style_ids: request.style_ids,
+    provider: 'openai',
+    concepts: 2,
+    refinements: 2,
+    max_calls: 3,
+  }
+  const start = { ...plan, action: 'start', approved: true }
+  const preview = await tool('start_creative_loop', plan)
+  assert.equal(preview.preview, true)
+  assert.equal(preview.maximum_attempts, 3)
+  assert.equal(preview.available_refinements, 1)
+  assert.equal(await db.loops!.current(), null)
+  await tool('start_creative_loop', { ...start, approved: false }, false)
+  await tool('start_creative_loop', { ...start, style_ids: ['example-offset'] }, false)
+  await tool('start_creative_loop', { ...start, max_calls: 1 }, false)
+  const { loop_id } = await tool('start_creative_loop', start)
+  assert.equal(typeof loop_id, 'string')
+  await tool('start_creative_loop', start, false)
+  const step = { loop_id, attempt: 1, confirmed_now: true }
+  assert.ok((await call({})).isError)
+  assert.ok((await call({ ...step, confirmed_now: false })).isError)
+  assert.ok((await call({ ...step, attempt: 2 })).isError)
+  assert.equal(calls, 1)
+  const pair = await Promise.all([call(step), call(step)])
+  assert.equal(pair.filter((r) => !r.isError).length, 1)
+  assert.equal(calls, 2)
+  const fresh = await connect('owner')
+  const resumed = CallToolResultSchema.parse(
+    await fresh.callTool({ name: 'creative_loop_status', arguments: {} }),
+  )
+  assert.equal(resumed.structuredContent?.phase, 'review')
+  assert.equal(resumed.structuredContent?.loop_id, loop_id)
+  assert.ok((await call({ ...step, attempt: 2 })).isError)
+  const review = {
+    loop_id,
+    attempt: 1,
+    scores: {
+      taste: 98,
+      direction: 98,
+      composition: 98,
+      originality: 98,
+      typography: null,
+      craft: 98,
+      specificity: 98,
+    },
+    hard_failures: ['facts'],
+    observation: 'Incorrect date',
+    preserve: 'Rough edges',
+    change: 'Correct date',
+  }
+  const first = await tool('review_creative_round', review)
+  assert.equal(first.winner, null)
+  await tool('review_creative_round', review, false)
+  assert.ok(!(await call({ ...step, attempt: 2 })).isError)
+  const second = await tool('review_creative_round', {
+    ...review,
+    attempt: 2,
+    hard_failures: [],
+    scores: { ...review.scores, taste: 50 },
+  })
+  assert.equal(second.winner, 2)
+  assert.equal((second.next as { refine_from: number }).refine_from, 2)
+  assert.ok(!(await call({ ...step, attempt: 3 })).isError)
+  const end = await tool('review_creative_round', { ...review, attempt: 3 })
+  assert.equal(end.phase, 'budget_reached')
+  assert.equal(end.winner, 2)
+  assert.equal(end.remaining, 0)
+  assert.ok((await call({ ...step, attempt: 4 })).isError)
+  assert.equal(calls, 4)
+  const next = await tool('start_creative_loop', { ...start, concepts: 1, checkpoint: 'final' })
+  assert.ok(!(await call({ loop_id: next.loop_id, attempt: 1 })).isError)
+  const early = await tool('review_creative_round', {
+    ...review,
+    loop_id: next.loop_id,
+    hard_failures: [],
+  })
+  assert.equal(early.phase, 'target_met')
+  assert.equal(early.used, 1)
+  assert.ok(!JSON.stringify(await db.loops!.current()).includes('Rough edges'))
+  const last = await tool('start_creative_loop', start)
+  await tool('creative_loop_status', { stop_loop_id: loop_id }, false)
+  assert.equal(
+    (await tool('creative_loop_status', { stop_loop_id: last.loop_id })).phase,
+    'stopped',
+  )
+  assert.ok((await call({ ...step, loop_id: last.loop_id })).isError)
+  const expiring = await tool('start_creative_loop', start)
+  const clock = t.mock.method(Date, 'now', () => Date.parse(String(expiring.expires)) + 1)
+  assert.equal((await tool('creative_loop_status', {})).phase, 'expired')
+  assert.ok((await call({ ...step, loop_id: expiring.loop_id })).isError)
+  assert.equal(calls, 5)
+  const interrupted = await tool('start_creative_loop', start)
+  clock.mock.restore()
+  t.mock.method(globalThis, 'fetch', async () => new Response('denied', { status: 429 }))
+  assert.ok((await call({ ...step, loop_id: interrupted.loop_id })).isError)
+  const after = await tool('creative_loop_status', {})
+  assert.equal(after.phase, 'interrupted')
+  assert.equal(after.used, 1)
+  assert.equal(after.remaining, 0)
+})

@@ -807,6 +807,12 @@ textarea::placeholder {
   width: 10px;
   height: 10px;
 }
+.clip-tag.logo-tag {
+  padding-inline: 9px;
+}
+.list .logo-tag {
+  display: none;
+}
 .list .clip-tag {
   left: 5px;
   bottom: 5px;
@@ -1256,6 +1262,9 @@ dialog nav .group-title {
   height: 19px;
   flex: none;
   accent-color: var(--accent);
+}
+.stack .logo-mark label.opt {
+  align-items: center;
 }
 .stack :is(input:not([type='checkbox']), textarea, select) {
   width: 100%;
@@ -2202,7 +2211,7 @@ dialog:has(.brief-builder) {
 .agent-row .used {
   color: var(--good);
 }
-.agent-row button {
+button[role='switch'] {
   display: flex;
   align-items: center;
   position: relative;
@@ -2210,14 +2219,14 @@ dialog:has(.brief-builder) {
   height: 40px;
   flex: none;
 }
-.agent-row button::before {
+button[role='switch']::before {
   content: '';
   background: #7f8a38;
   width: 44px;
   height: 26px;
   border-radius: 20px;
 }
-.agent-row button::after {
+button[role='switch']::after {
   content: '';
   position: absolute;
   right: 3px;
@@ -2226,6 +2235,12 @@ dialog:has(.brief-builder) {
   border-radius: 50%;
   background: white;
   box-shadow: 0 1px 4px #1235;
+}
+button[role='switch'][aria-checked='false']::before {
+  background: #6b655c;
+}
+button[role='switch'][aria-checked='false']::after {
+  right: 21px;
 }
 .agent-list details {
   font-size: 13px;
