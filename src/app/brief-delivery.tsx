@@ -58,9 +58,54 @@ export function BriefDelivery({
       while (queue.length && !signal.aborted) {
         const a = queue.shift()!
         try {
-          const preview = await load(a, signal)
-          const file = a.original ? await load(a, signal, true).catch(() => undefined) : preview
-          files.set(a.id, { preview, file })
+          const file = await load(a, signal, !!a.original).catch(() => undefined)
+          let light = false
+          let preview = a.original ? undefined : file
+          if (file && a.original) {
+            // Resize a decoded copy for the page, never replace the attachment.
+            const image = new Image()
+            const url = URL.createObjectURL(
+              new Blob([new Uint8Array(file)], {
+                type:
+                  a.original === 'svg'
+                    ? 'image/svg+xml'
+                    : 'image/' + (a.original === 'jpg' ? 'jpeg' : a.original),
+              }),
+            )
+            try {
+              image.src = url
+              await image.decode()
+              const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight))
+              const canvas = document.createElement('canvas')
+              canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
+              canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
+              canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height)
+              if (a.role === 'Official logo') {
+                const pixels = canvas
+                  .getContext('2d')!
+                  .getImageData(0, 0, canvas.width, canvas.height).data
+                let weight = 0,
+                  luminance = 0
+                for (let j = 0; j < pixels.length; j += 4) {
+                  weight += pixels[j + 3]
+                  luminance +=
+                    pixels[j + 3] *
+                    (0.213 * pixels[j] + 0.715 * pixels[j + 1] + 0.072 * pixels[j + 2])
+                }
+                light = weight > 0 && luminance / weight > 160
+              }
+              const blob = await new Promise<Blob | null>((resolve) =>
+                canvas.toBlob(resolve, 'image/png'),
+              )
+              if (blob) preview = new Uint8Array(await blob.arrayBuffer())
+            } catch {
+              /* Use the private still when this browser cannot decode an original. */
+            } finally {
+              URL.revokeObjectURL(url)
+            }
+          }
+          if (!preview && a.original) preview = await load(a, signal).catch(() => undefined)
+          if (preview || file) files.set(a.id, { preview, file, light })
         } catch {
           /* Keep the name and the missing-file warning, never substitute a different asset. */
         }
@@ -96,12 +141,7 @@ export function BriefDelivery({
   return (
     <>
       <div className="brief-copy">
-        <BriefCopyButton
-          primary={primary}
-          kind="chat"
-          disabled={!ready}
-          value={handoff(brief, missing)}
-        />
+        <BriefCopyButton primary={primary} kind="chat" value={handoff(brief, missing)} />
         {children}
       </div>
       <div className="delivery">
@@ -130,7 +170,7 @@ export function BriefDelivery({
         <p className="helper">
           Copy sends text only.{' '}
           {brief.assets.length
-            ? 'Attach the PDF and required originals, or unzip and attach the images directly. Original files may contain metadata.'
+            ? 'Attach the PDF next. If the chat can’t read its files, unzip and attach the originals individually. Originals may contain metadata.'
             : ''}
         </p>
         <div className="downloads">
@@ -140,7 +180,7 @@ export function BriefDelivery({
             disabled={!ready || pending}
             onClick={() => exportFiles(false)}
           >
-            Download PDF
+            Download brief (PDF)
           </button>
           <button
             type="button"

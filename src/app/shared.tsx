@@ -212,7 +212,7 @@ const briefCopies = {
   },
   agent: {
     label: 'Copy for connected agent',
-    note: 'Copies a short request for an agent you’ve connected to Slopless. The agent then gets the brief and your images itself.',
+    note: 'Copies a short request for an agent you’ve connected to Slopless. Ask the agent to confirm which reference images it can see.',
   },
 }
 // The note is a tooltip with a mouse or keyboard. Touch and narrow screens always show it.

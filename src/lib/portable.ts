@@ -1,3 +1,4 @@
+import { publicationSchema } from './publication'
 import { z } from 'zod'
 import { fields, isLogo, originals, same, type Reference } from './model'
 
@@ -25,9 +26,12 @@ export const assetSchema = fields
     original: z.enum(originals).optional(),
     still: z.boolean(),
     colors: z.array(z.string().max(30)).max(12),
+    linkedSource: z.boolean().optional(),
+    cropped: z.boolean().optional(),
     sourceName: z.string().max(200).optional(),
   })
 export const portableSchema = z.object({
+  publication: publicationSchema.optional(),
   project: z.string().max(60),
   direction: z.string().max(60),
   guidelines: z.string().max(12000),
@@ -68,10 +72,12 @@ export function inventory(
   return refs.map((r): Asset => {
     const official = isLogo(r, project)
     return {
+      linkedSource: r.source ? true : undefined,
+      cropped: r.tags.some((t) => /^crop$/i.test(t)),
       id: r.id,
       project: r.project,
       title: r.title,
-      sourceName: r.file,
+      sourceName: r.file?.split(/[\\/]/).pop()?.split(/[?#]/)[0],
       original: r.original,
       still: !!r.clip,
       role: r.purpose?.inspirationOnly
@@ -105,8 +111,15 @@ export function issues(p: Portable, missing: string[] = []) {
       warnings.push(a.title + ' is unavailable. Reattach it or rebuild the brief.')
     else if (production(a) && !a.original)
       warnings.push(a.title + ' is a JPEG preview. Attach the original for production.')
+    if (
+      a.role !== 'Official logo' &&
+      /\b(logo|wordmark|logotype)\b/i.test([a.title, a.sourceName].join(' ').replace(/[_-]/g, ' '))
+    )
+      warnings.push(a.title + ' is not an approved logo. Confirm the standalone mark separately.')
     if (a.role === 'Reference sheet')
       warnings.push(a.title + ' is a sheet. Supply a standalone file before placing a logo.')
+    if (a.linkedSource && missing.includes(a.id))
+      warnings.push(a.title + ' has a source link in the library. No link or file was exported.')
     if (a.still)
       warnings.push(a.title + ' is a still frame. Attach the clip separately for motion.')
     if (!same(a.project, p.project) && !a.id.startsWith('starter-'))
@@ -120,4 +133,24 @@ export function handoff(p: Portable, missing: string[] = []) {
     p.text,
     ...(warnings.length ? ['', 'Preflight', ...warnings.map((w) => '• ' + w)] : []),
   ].join('\n')
+}
+
+// Do not pass storage links, embedded data or credentials from pasted documents into a handoff.
+export function portableContent(p: Portable): Portable {
+  let changed = false
+  function clean(s: string) {
+    const result = s.replace(
+      /(?:https?:\/\/[^\s<>"]+(?:[?&](?:token|signature|x-amz-signature|sig|access_token|expires)=|\/storage\/v1\/object\/sign\/)[^\s<>"]*|data:[^,\s]+;base64,[a-z0-9+\/=]+|(?:file:\/\/|\/(?:Users|private|home)\/)[^\s<>"]+|Bearer [a-z0-9_.~-]{16,}|sk-[a-z0-9_-]{20,})/gi,
+      '[private value omitted]',
+    )
+    if (result !== s) changed = true
+    return result
+  }
+  // IDs and project keys are for authorized local lookup, never generated from text.
+  const sanitized = JSON.parse(JSON.stringify(p), (key, value) =>
+    typeof value === 'string' && !['id', 'project'].includes(key) ? clean(value) : value,
+  ) as Portable
+  if (changed)
+    sanitized.warnings.push('Private values were omitted. Review the exact wording before sharing.')
+  return sanitized
 }

@@ -188,11 +188,32 @@ test('portable files match the copied selection and a missing original is not su
   expect(copied).toContain('01-Slice-2.jpg')
   expect(copied).toContain('#AA9988')
   expect(copied).not.toContain('Slice 1')
+  // Inspect the actual paste event in a clean document without Slopless.
+  const target = await context.newPage()
+  await target.setContent('<textarea></textarea>')
+  await target.evaluate(() =>
+    document.addEventListener('paste', (e) => {
+      document.title = String(e.clipboardData?.files.length)
+    }),
+  )
+  await target.locator('textarea').focus()
+  await target.keyboard.press('ControlOrMeta+v')
+  await expect(target.locator('textarea')).toHaveValue(copied)
+  await expect(target).toHaveTitle('0')
+  await target.close()
+  const pdfDownloading = page.waitForEvent('download')
+  await dialog.getByRole('button', { name: 'Download brief (PDF)' }).click()
+  const pdf = readFileSync(await (await pdfDownloading).path())
+  const { PDFDocument } = await import('pdf-lib')
+  expect((await PDFDocument.load(pdf)).getPage(0).getSize()).toEqual({ width: 680, height: 880 })
+  await dialog.locator('.delivery').screenshot({ path: 'test-results/downloads.png' })
   const downloading = page.waitForEvent('download')
   await dialog.getByText('Brief + assets (.zip)').click()
   const { unzipSync, strFromU8 } = await import('fflate')
   const zip = unzipSync(readFileSync(await (await downloading).path()))
   expect(strFromU8(zip['Brief.txt'])).toEqual(copied)
+  expect(strFromU8(zip['Brief.md'])).toContain(task)
+  expect(strFromU8(zip['manifest.json'])).not.toContain('Font unavailable')
   expect(Buffer.from(zip['References/01-Slice-2.jpg'])).toEqual(
     readFileSync('public/examples/ledger.jpg'),
   )

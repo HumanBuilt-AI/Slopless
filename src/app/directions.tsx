@@ -88,19 +88,21 @@ export function ProjectDirection({ library, project, save }: { project: string }
           </label>
           <p className="helper">
             These rules take priority over your Direction. Start a line with [social], [print] or
-            [web] to use it only for that medium. Include only text you want to share.
+            [web] to use it only for that medium. Include only text you want to share. For swatches
+            and specimens, use one line per item, such as “Color: Ink #202020” or “Typeface: Inter |
+            Body, 16 px”.
           </p>
           <label>
-            Append a text or Markdown file
+            Append text, Markdown or design tokens
             <input
               type="file"
-              accept=".md,.txt"
+              accept=".md,.txt,.json"
               onChange={async (e) => {
                 const file = e.target.files?.[0]
                 e.target.value = ''
                 if (!file) return
-                if (file.size > 48000 || !/\.(txt|md)$/i.test(file.name))
-                  return setNotice('Choose a shorter text or Markdown file.')
+                if (file.size > 48000 || !/\.(txt|md|json)$/i.test(file.name))
+                  return setNotice('Choose a shorter text, JSON or Markdown file.')
                 try {
                   const added = (rules + '\n' + file.name + '\n' + (await file.text())).trim()
                   if (added.length > 12000 || added.includes('\0'))

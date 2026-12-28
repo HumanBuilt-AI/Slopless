@@ -1520,7 +1520,10 @@ export function Brief({
             Edit task
           </button>
         </div>
-        <BriefText text={brief.portable.text} task={task.trim()} />
+        <BriefText
+          text={brief.portable.text}
+          task={brief.portable.publication?.task ?? task.trim()}
+        />
         <BriefDelivery brief={brief.portable}>
           <BriefCopyButton kind="agent" value={brief.prompt(mcpLibrary)} />
         </BriefDelivery>
@@ -1740,6 +1743,10 @@ export function Brief({
             onChange={(e) => change(e.target.value)}
           />
         </label>
+        <p className="helper">
+          For the PDF, put the title and exact copy on their own lines starting with “Title:” and
+          “Exact copy:”.
+        </p>
         {items.length > 0 && (
           <ReferencePicker
             key={JSON.stringify([project, override])}

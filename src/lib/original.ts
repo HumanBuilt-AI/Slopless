@@ -70,6 +70,11 @@ export async function originalFormat(bytes: Buffer): Promise<Original> {
     const meta = await sharp(bytes, { limitInputPixels: 24000000, failOn: 'warning' }).metadata()
     if (meta.format !== kind || (meta.pages ?? 1) > 1 || meta.width * meta.height > 24000000)
       throw Error()
+    // Metadata alone can succeed on a truncated image. Force a bounded decode.
+    await sharp(bytes, { limitInputPixels: 24000000, failOn: 'warning' })
+      .resize(8, 8)
+      .raw()
+      .toBuffer()
     return kind === 'jpeg' ? 'jpg' : kind
   } catch {
     throw new Problem(422, 'Choose a valid still image under 24 megapixels.')
