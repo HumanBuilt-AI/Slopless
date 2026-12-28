@@ -8,6 +8,7 @@ export function setupProgress(references: Reference[], settings: Settings, previ
     direction.prefer.trim() ||
     direction.avoid.trim() ||
     direction.decisions?.length ||
+    direction.learned?.length ||
     direction.picks.length,
   )
   const steps = [personal.length > 0, styled, previewed]

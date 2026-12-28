@@ -13,11 +13,19 @@ import { api } from './client'
 import { saveChanges, setSession, unsavedChanges, useGutEntry } from './gut-store'
 import { playVote, VoteButtons, voteImage } from './votes'
 import type { Settings } from '@/lib/directions'
-import { addGutChanges, gutDraftKey, gutPreferences, type GutRunning } from '@/lib/gut-check'
-import { cardAxis, isBoth, react, startSession, undo, type GutCard } from '@/lib/gut-session'
-import { designImage } from '@/lib/gut-art'
-import { photoById, photoCredit, photoSource, photoSrc, type Photo } from '@/lib/gut-photos'
-import { pairKey, pairTask, type Axis, type Side } from '@/lib/gut-pairs'
+import {
+  addExamples,
+  addGutChanges,
+  exampleAxis,
+  examplesOf,
+  gutDraftKey,
+  gutPreferences,
+  type GutRunning,
+} from '@/lib/gut-check'
+import { GutLines, shown, type Shown } from './evidence'
+import { cardAxis, isBoth, react, recentExamples, startSession, undo } from '@/lib/gut-session'
+import { photoCredit, photoSource, photoSrc, type Photo } from '@/lib/gut-photos'
+import { pairKey, type Axis, type Side } from '@/lib/gut-pairs'
 import './gut-check.css'
 
 const questions: Record<Axis, string> = {
@@ -56,13 +64,6 @@ const traits = (result: GutRunning) => {
   const prefs = gutPreferences({ ...result, enabled: true })
   return prefs ? [...prefs.favor, ...(prefs.usability ?? [])] : []
 }
-// What a card looks like, whether it is drawn or a real image.
-type Shown = { src: string; name: string; photo?: Photo }
-function shown(card: GutCard, side: Side = card.side): Shown {
-  if ('pair' in card) return { src: designImage(card.pair, side), name: pairTask(card.pair) }
-  const photo = photoById(card.photo)!
-  return { src: photoSrc(photo.id), name: photo.name, photo }
-}
 // Real images load after the page, so reserve their shape.
 const frame = ({ photo }: Shown) =>
   photo && ({ '--ratio': photo.width / photo.height } as CSSProperties)
@@ -95,7 +96,16 @@ export function GutCheck({
   const { side } = card
   const both = isBoth(card)
   const design = shown(card)
-  const total = addGutChanges(settings.gutCheck, unsavedChanges(entry))
+  const unsent = unsavedChanges(entry)
+  const total = addGutChanges(settings.gutCheck, unsent)
+  const saved = addExamples(settings.gutEvidence, unsent.examples)
+  // Traits learned before designs were remembered fall back to this browser's last ratings.
+  const examples = [
+    ...saved,
+    ...addExamples(recentExamples(session)).filter(
+      (e) => !saved.some((s) => exampleAxis(s) === exampleAxis(e) && s.side === e.side),
+    ),
+  ]
   const direction = settings.directions.find((d) => d.id === settings.defaultId)!.name
   const prefs = gutPreferences({ ...total, enabled: true })
   const [picks, showPicks] = useState(false),
@@ -345,19 +355,24 @@ export function GutCheck({
             {prefs ? (
               <>
                 {prefs.favor.length > 0 && (
-                  <p>
-                    <strong>Favor</strong> {prefs.favor.join(' · ')}
-                  </p>
+                  <>
+                    <strong>Favor</strong>
+                    <GutLines traits={prefs.favor} examples={examples} open={zoom} />
+                  </>
                 )}
+                {[...prefs.favor, ...(prefs.usability ?? [])].some(
+                  (trait) => !examplesOf(trait, examples).length,
+                ) && <p>Where no designs show, they’ll appear as you rate more.</p>}
                 {prefs.avoid.length > 0 && (
                   <p>
                     <strong>Use less of</strong> {prefs.avoid.join(' · ')}
                   </p>
                 )}
                 {prefs.usability && (
-                  <p>
-                    <strong>Usability priorities</strong> {prefs.usability.join(' · ')}
-                  </p>
+                  <>
+                    <strong>Usability priorities</strong>
+                    <GutLines traits={prefs.usability} examples={examples} open={zoom} />
+                  </>
                 )}
               </>
             ) : (

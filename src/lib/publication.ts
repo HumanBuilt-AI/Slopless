@@ -11,6 +11,8 @@ export const publicationSchema = z.object({
   prefer: z.string(),
   avoid: z.string(),
   decisions: z.array(z.string()),
+  // Missing from briefs saved before profiles could be made from references.
+  learned: z.array(z.string()).optional(),
   preferences: z.string(),
 })
 

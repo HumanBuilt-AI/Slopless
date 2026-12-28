@@ -26,9 +26,11 @@ import {
   Images,
   Monitor,
   SearchX,
+  Sparkle,
 } from 'lucide-react'
 import { purposeLines, type Reference } from '@/lib/model'
 import { DirectionFlow, Directions, ProjectDirection } from './directions'
+import { SpinUp } from './spin-up'
 import { PointOfView } from './point-of-view'
 import { FlipCard } from './FlipCard'
 import { ReferenceBack } from './reference-back'
@@ -118,6 +120,7 @@ function Workspace({ user }: { user: string }) {
   const guest = user === 'Guest'
   const account = useProfile(guest)
   const [flow, setFlow] = useState<{ tour: boolean; editing?: Direction }>()
+  const [spinning, spinFrom] = useState<{ project: string }>()
   const [override, prefer] = useState('')
   const seen = 'slopless-guide-v1-' + user
   const [lib, save] = useState<State>(),
@@ -280,7 +283,7 @@ function Workspace({ user }: { user: string }) {
     open(current ? 'upload' : 'project')
   }
   useEffect(() => {
-    if (flow) return
+    if (flow || spinning) return
     function key(e: KeyboardEvent) {
       if (
         !panel &&
@@ -326,6 +329,11 @@ function Workspace({ user }: { user: string }) {
     setFlow({ tour, editing })
     window.scrollTo(0, 0)
   }
+  function spin(project = '') {
+    close()
+    spinFrom({ project })
+    window.scrollTo(0, 0)
+  }
   function exitFlow() {
     localStorage.setItem(seen, 'yes')
     setFlow(undefined)
@@ -360,6 +368,38 @@ function Workspace({ user }: { user: string }) {
           }}
         />
       </>
+    )
+  if (spinning)
+    return (
+      <SpinUp
+        library={lib}
+        project={spinning.project}
+        updateLibrary={(change) => save((prev) => prev && change(prev))}
+        exit={() => {
+          spinFrom(undefined)
+          window.scrollTo(0, 0)
+        }}
+        review={(draft, back) => (
+          <DirectionFlow
+            key={draft.id}
+            library={lib}
+            gutCheck={() => {}}
+            tour={false}
+            spun={{ draft, project: spinning.project, back }}
+            onBrief={setup.onBrief}
+            updateLibrary={save}
+            save={(settings) => {
+              updateSettings(settings)
+              say('Profile saved')
+            }}
+            exit={() => {
+              spinFrom(undefined)
+              window.scrollTo(0, 0)
+            }}
+            connect={() => {}}
+          />
+        )}
+      />
     )
   if (view === 'pov')
     return (
@@ -730,13 +770,23 @@ function Workspace({ user }: { user: string }) {
                 Build brief
               </button>
               {view === 'directions' ? (
-                <ActionButton
-                  disabled={lib.settings.directions.length >= 32}
-                  onClick={() => begin(false)}
-                >
-                  <Plus />
-                  New direction
-                </ActionButton>
+                <>
+                  <button
+                    className="btn"
+                    disabled={lib.settings.directions.length >= 32}
+                    onClick={() => begin(false)}
+                  >
+                    <Plus />
+                    New direction
+                  </button>
+                  <ActionButton
+                    disabled={lib.settings.directions.length >= 32}
+                    onClick={() => spin()}
+                  >
+                    <Sparkle />
+                    Spin up a profile
+                  </ActionButton>
+                </>
               ) : (
                 <ActionButton onClick={() => add()}>
                   <Plus />
@@ -767,6 +817,9 @@ function Workspace({ user }: { user: string }) {
             key={project}
             library={lib}
             project={project}
+            spinUp={
+              refs.length && lib.settings.directions.length < 32 ? () => spin(project) : undefined
+            }
             save={(settings) => {
               updateSettings(settings)
               say('Design direction saved')

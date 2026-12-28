@@ -1,7 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import { examples } from '../src/lib/examples'
 import { initialSettings, type Settings } from '../src/lib/directions'
-import { addGutChanges } from '../src/lib/gut-check'
+import { addExamples, addGutChanges } from '../src/lib/gut-check'
+import { randomPair } from '../src/lib/gut-pairs'
+import { photos } from '../src/lib/gut-photos'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 // Stands in for the library so tests can inspect what was saved.
@@ -15,8 +17,10 @@ async function serve(page: Page, settings: Settings, options: { preview?: boolea
     if (state.fail) return route.fulfill({ status: 503, json: { error: 'Try again.' } })
     const body = route.request().postDataJSON()
     const next = structuredClone(state.settings)
-    if (body.action === 'gut-add') next.gutCheck = addGutChanges(next.gutCheck, body.changes)
-    else {
+    if (body.action === 'gut-add') {
+      next.gutCheck = addGutChanges(next.gutCheck, body.changes)
+      next.gutEvidence = addExamples(next.gutEvidence, body.changes.examples)
+    } else {
       expect(body.action).toBe('gut-check')
       expect(body.revision).toBe(next.revision)
       if (body.result) next.gutCheck = body.result
@@ -196,4 +200,52 @@ test('a hosted preview never saves over the live library', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(page.locator('.gut')).toHaveCount(0)
   expect(state.saves).toBe(0)
+})
+
+test('each learned trait shows the designs that led to it', async ({ page }) => {
+  const settings: Settings = { ...initialSettings(), revision: 1 }
+  settings.gutCheck = {
+    version: 3,
+    enabled: true,
+    count: 30,
+    scores: { type: [9, 1], tone: [0, 8] },
+  }
+  const pair = { ...randomPair('type', []), family: 13 }
+  const real = photos.find((p) => p.traits.type === 0)!
+  settings.gutEvidence = [
+    { pair, side: 0 },
+    { pair: { ...pair, family: 2 }, side: 0 },
+    { pair: { ...pair, family: 5 }, side: 1 },
+    { photo: real.id, axis: 'type', side: 0 },
+  ]
+  const state = await serve(page, settings)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await button(page, 'Gut Check').click()
+  await button(page, 'Your picks').click()
+  const serif = page.locator('.evidence li').filter({ hasText: 'Serif headlines' })
+  // The design that won for the opposite side is left out.
+  await expect(serif.getByRole('button')).toHaveCount(3)
+  await expect(page.locator('.gut-summary')).toContainText('they’ll appear as you rate more')
+  await page.screenshot({ path: 'test-results/gut-evidence.png' })
+  await button(page, 'Inspect Magazine cover').click()
+  await expect(page.getByRole('img', { name: 'Magazine cover full size' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  // A real image opens with its credit.
+  await button(page, 'Inspect ' + real.name).click()
+  await expect(page.locator('.gut-credit').last()).toContainText(real.by)
+  await page.keyboard.press('Escape')
+  await button(page, 'Back to rating').click()
+  // The first choice between two versions adds its winner.
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('.gut-pair')).toBeVisible()
+  await button(page, 'Choose A').click()
+  await page.keyboard.press('Escape')
+  await expect.poll(() => state.settings.gutCheck!.version === 3 && count(state)).toBe(32)
+  expect(state.settings.gutEvidence!.length).toBe(5)
+  await page.getByRole('button', { name: /^Directions/ }).click()
+  await page.getByText('Designs behind this').click()
+  await expect(serif.getByRole('img').first()).toBeVisible()
+  await expect(serif.getByRole('link')).toHaveAttribute('href', new RegExp(real.ref))
+  await page.screenshot({ path: 'test-results/gut-evidence-directions.png' })
 })
