@@ -87,7 +87,7 @@ test('swipes, undo, inspection and progress work on desktop and phone', async ({
   const gut = page.locator('.gut')
   const card = page.locator('.gut-card')
   await expect(card.locator('img')).toBeVisible()
-  await expect(page.locator('.lemon-figure')).toBeVisible()
+  await expect(page.locator('.vote-figure')).toHaveCount(3)
   const first = await card.locator('img').getAttribute('src')
   const r = (await card.boundingBox())!
   const x = r.x + r.width / 2,
@@ -95,9 +95,11 @@ test('swipes, undo, inspection and progress work on desktop and phone', async ({
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.mouse.move(x + 120, y, { steps: 6 })
+  // The character for that vote shows on the card while it is dragged.
+  await expect(card.locator('span')).toHaveCSS('background-image', /love\.webp/)
   await page.mouse.up()
   await expect(gut).toContainText('1 rated')
-  await expect(page.locator('.lemon-say')).toContainText('Look at you, having feelings.')
+  await expect(gut.locator('p[role=status]')).toContainText('Look at you, having feelings.')
   await button(page, 'Undo').click()
   await expect(gut).toContainText('0 rated')
   await expect(card.locator('img')).toHaveAttribute('src', first!)
@@ -114,10 +116,9 @@ test('swipes, undo, inspection and progress work on desktop and phone', async ({
   await expect(card).toBeVisible()
 
   await page.setViewportSize({ width: 375, height: 812 })
-  const lemon = (await page.locator('.lemon').boundingBox())!
-  const surface = (await page.locator('dialog > section').first().boundingBox())!
-  expect(lemon.y).toBeGreaterThanOrEqual(0)
-  expect(lemon.y + lemon.height).toBeLessThanOrEqual(surface.y + 1)
+  const surface = (await page.locator('dialog').first().boundingBox())!
+  expect(surface.y).toBeGreaterThanOrEqual(0)
+  expect(surface.y + surface.height).toBeLessThanOrEqual(812)
   await button(page, 'Inspect').click()
   await expect(page.locator('.gut-zoom img')).toBeVisible()
   await page.keyboard.press('Escape')

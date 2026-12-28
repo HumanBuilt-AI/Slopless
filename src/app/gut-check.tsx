@@ -7,12 +7,11 @@ import {
   type CSSProperties,
   type PointerEvent,
 } from 'react'
-import { createPortal } from 'react-dom'
 import { Undo2, Maximize2 } from 'lucide-react'
 import { ActionButton, Modal, useAction } from './shared'
 import { api } from './client'
 import { saveChanges, setSession, unsavedChanges, useGutEntry } from './gut-store'
-import { Lemon, moodOf, type Mood } from './lemon'
+import { playVote, VoteButtons, voteImage } from './votes'
 import type { Settings } from '@/lib/directions'
 import {
   addExamples,
@@ -29,7 +28,6 @@ import { photoCredit, photoSource, photoSrc, type Photo } from '@/lib/gut-photos
 import { pairKey, type Axis, type Side } from '@/lib/gut-pairs'
 import './gut-check.css'
 
-const labels = ['👎 Not for me', '😐 Neutral', '❤️ Love it']
 const questions: Record<Axis, string> = {
   type: 'Which headline font do you prefer?',
   density: 'How much detail feels right?',
@@ -114,9 +112,8 @@ export function GutCheck({
     [inspect, zoom] = useState<Shown | null>(null),
     [confirming, confirm] = useState(false),
     [unsaved, setUnsaved] = useState(false)
-  const [mood, feel] = useState<{ mood: Mood; beat: number }>({ mood: 'rest', beat: 0 }),
-    [say, speak] = useState('First reaction only. Don’t overthink it.'),
-    [dialog, setDialog] = useState<Element | null>(null)
+  const [say, speak] = useState(''),
+    [aim, setAim] = useState(-1)
   const visit = useRef({ votes: 0, saved: false, used: new Set<number>() })
   const front = useRef<HTMLDivElement>(null),
     back = useRef<HTMLImageElement>(null),
@@ -140,19 +137,9 @@ export function GutCheck({
   const leave = useEffectEvent(() => void sync())
   useEffect(() => () => leave(), [])
   useEffect(() => {
-    if (mood.mood === 'rest') return
-    const timer = setTimeout(() => feel((m) => ({ ...m, mood: 'rest' })), 1500)
-    return () => clearTimeout(timer)
-  }, [mood])
-  useEffect(() => {
     // Fetch real images a card or two early, so they are there when their turn comes.
     for (const c of session.queue) if ('photo' in c) new Image().src = photoSrc(c.photo)
   }, [session.queue])
-  function look(x: number, y: number) {
-    const el = dialog?.querySelector<HTMLElement>('.lemon')
-    el?.style.setProperty('--look-x', String(Math.max(-1, Math.min(1, x))))
-    el?.style.setProperty('--look-y', String(Math.max(-1, Math.min(1, y))))
-  }
   function record(k: number) {
     const after = react(session, k)
     const { current } = visit
@@ -181,12 +168,12 @@ export function GutCheck({
     const el = front.current,
       under = back.current
     if (busy.current || drag.current || inspect || picks) return
-    feel((m) => ({ mood: both && k !== 1 ? 'love' : moodOf(k), beat: m.beat + 1 }))
     if (both) return record(k)
     if (!el) return
     busy.current = true
+    setAim(-1)
+    playVote(el.closest('.gut')?.querySelectorAll('.gut-buttons button')[k])
     if (!reduced()) {
-      look(k - 1, k === 1 ? -1 : 0)
       const duration = Math.max(165, 285 - speed * 55)
       const end = k === 1 ? pose(0, -innerHeight) : pose((k ? 1 : -1) * innerWidth, 0)
       const leave = el.animate(
@@ -209,7 +196,6 @@ export function GutCheck({
           { duration, easing: 'cubic-bezier(.2,.78,.3,1)', fill: 'forwards' },
         )
       await leave.finished.catch(() => {})
-      look(0, 0)
     }
     busy.current = false
     if (el.isConnected) record(k)
@@ -256,10 +242,10 @@ export function GutCheck({
     const t = dir < 0 ? 0 : Math.min(1, distance / d.limit)
     const commit = dir >= 0 && (t === 1 || (distance >= 24 && speed > 0.62))
     if (stamp.current) {
-      stamp.current.textContent = labels[dir]?.split(' ')[0] ?? ''
+      if (dir >= 0) stamp.current.style.backgroundImage = 'url(' + voteImage(dir) + ')'
       stamp.current.style.opacity = String(commit ? 1 : t * 0.78)
     }
-    look(x / d.limit, y / d.limit)
+    setAim(t > 0.35 ? dir : -1)
     if (!reduced()) {
       e.currentTarget.style.transform = pose(x, y)
       const under = back.current
@@ -279,8 +265,8 @@ export function GutCheck({
   function cancel(e: PointerEvent<HTMLDivElement>) {
     if (drag.current?.id !== e.pointerId) return
     drag.current = null
-    look(0, 0)
-    if (stamp.current) stamp.current.textContent = ''
+    setAim(-1)
+    if (stamp.current) stamp.current.style.opacity = '0'
     for (const el of [front.current, back.current]) {
       if (!el) continue
       const from = { transform: el.style.transform, opacity: el.style.opacity || '1' }
@@ -320,12 +306,12 @@ export function GutCheck({
     })
   }
   const { name } = design
+  const line = picks ? verdict(total) : say
   const other: Side = side ? 0 : 1
   const cardId = ('pair' in card ? pairKey(card.pair) : card.photo + card.match) + side
   const under = next && !isBoth(next) ? shown(next) : null
   return (
-    <div className="gut" ref={(node) => setDialog(node?.closest('dialog') ?? null)}>
-      {dialog && createPortal(<Lemon {...mood} say={picks ? verdict(total) : say} />, dialog)}
+    <div className="gut">
       <div className="gut-top">
         <span aria-live="polite">
           {picks ? 'Your picks so far' : total.count + ' rated · ' + name}
@@ -492,14 +478,7 @@ export function GutCheck({
               <span ref={stamp} aria-hidden="true" />
             </div>
           </div>
-          <div className="gut-buttons">
-            {labels.map((l, i) => (
-              <button key={l} onClick={() => vote(i)}>
-                <span>{l.split(' ')[0]}</span>
-                {['←', '↑', '→'][i]} {l.slice(l.indexOf(' ') + 1)}
-              </button>
-            ))}
-          </div>
+          <VoteButtons aim={aim} vote={(k) => void vote(k)} />
           <div className="gut-top">
             {design.photo ? <Credit photo={design.photo} /> : <span>Swipe or use arrow keys</span>}
             <button className="text-link" onClick={() => zoom(design)}>
@@ -509,12 +488,13 @@ export function GutCheck({
         </>
       )}
       {error && <p role="alert">{error}</p>}
-      <p role="status">
+      <p role="status" data-say={!unsaved && !!line}>
         {unsaved
           ? 'Couldn’t save just now. Your ratings are kept here and will be sent with your next ones.'
-          : preview
-            ? 'This preview stays in your browser.'
-            : 'Stop whenever you like. Your ratings save as you go.'}
+          : line ||
+            (preview
+              ? 'First reaction only. This preview stays in your browser.'
+              : 'First reaction only. Your ratings save as you go.')}
         {!entry.stored && ' Browser storage is unavailable, so keep this window open.'}
       </p>
     </div>
