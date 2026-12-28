@@ -914,7 +914,8 @@ details pre {
     gap: 6px;
   }
   .flow-header .brand svg:first-child {
-    width: 27px;
+    width: 24px;
+    height: 24px;
   }
   .flow-header > span {
     font-size: 13px;

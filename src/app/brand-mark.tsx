@@ -1,12 +1,12 @@
-import { bands, beta } from '../lib/brand'
+import { beta, mark } from '../lib/brand'
 import React from 'react'
 export const copyright = '© 2026 Scott Anthony Galetto. All rights reserved.'
 export function BrandMark() {
   return (
     <svg width="32" height="32" viewBox="0 0 100 100" fill="currentColor" aria-hidden="true">
-      <path d={bands[0]} />
-      <path fillOpacity="0.84" d={bands[1]} />
-      <path fillOpacity="0.68" d={bands[2]} />
+      {mark.map((d) => (
+        <path key={d} d={d} />
+      ))}
     </svg>
   )
 }

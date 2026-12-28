@@ -18,18 +18,21 @@ html[data-splash] #sl-splash {
 #sl-splash mask path {
   fill: none;
   stroke: white;
-  stroke-width: 9;
+  stroke-width: 27;
   stroke-linecap: butt;
   stroke-dasharray: 1 2;
   animation: sl-splash-draw 1.2s both;
 }
-#sl-band-2 path {
-  animation-delay: 200ms;
+#sl-part-2 path {
+  animation-delay: 130ms;
 }
-#sl-band-3 path {
+#sl-part-3 path {
+  animation-delay: 270ms;
+}
+#sl-part-4 path {
   animation-delay: 400ms;
 }
-/* Ease out of the top cut, hold speed through the curves, then settle into the bottom cut. */
+/* Ease out of the first tip, hold speed through the curves, then settle into the last. */
 @keyframes sl-splash-draw {
   0% {
     stroke-dashoffset: 1;

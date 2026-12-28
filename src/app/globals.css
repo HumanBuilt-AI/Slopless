@@ -229,14 +229,9 @@ aside {
   font-size: 26px;
 }
 .brand svg:first-child {
-  width: 32px;
-  height: 32px;
+  width: 29px;
+  height: 29px;
   flex: none;
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
-  .brand path {
-    fill-opacity: 1;
-  }
 }
 .rail-top,
 .page-title {
@@ -258,8 +253,8 @@ aside {
   gap: 0.29em;
 }
 .rail-top .brand svg:first-child {
-  width: 1.167em;
-  height: 1.167em;
+  width: 1.05em;
+  height: 1.05em;
 }
 .focused .sidebar-resize {
   display: none;
@@ -1756,8 +1751,8 @@ dialog header {
     font-size: 23px;
   }
   .mobile .brand svg:first-child {
-    width: 28px;
-    height: 28px;
+    width: 25px;
+    height: 25px;
   }
   .mobile .icon svg {
     width: 21px;
@@ -1983,8 +1978,8 @@ dialog header {
   margin-bottom: 6px;
 }
 .access .brand svg:first-child {
-  width: 27px;
-  height: 27px;
+  width: 24px;
+  height: 24px;
 }
 .access-heading h1 {
   font-size: clamp(29px, 8vw, 36px);
