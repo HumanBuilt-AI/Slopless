@@ -1,4 +1,5 @@
 import { localHistory, appendHistory } from './history-local'
+import { issuePass } from './finished'
 import { summarize, type SavedBrief } from './briefs'
 import { conflict, settingsSchema } from './directions'
 import { DatabaseSync } from 'node:sqlite'
@@ -48,10 +49,15 @@ function database(folder: string) {
   return db
 }
 
-export function localStore(
-  folder = process.env.SLOPLESS_DATA_DIR || '.local/data',
-  token?: string,
-): Store {
+const defaultFolder = () => process.env.SLOPLESS_DATA_DIR || '.local/data'
+// The MCP process and the app sign and check with the same key, so it lives in the database.
+export function finishedKey(folder = defaultFolder()) {
+  const db = database(folder)
+  db.prepare("INSERT OR IGNORE INTO settings VALUES('finished_key',?)").run(secret())
+  return String(db.prepare("SELECT value FROM settings WHERE name='finished_key'").get()!.value)
+}
+
+export function localStore(folder = defaultFolder(), token?: string): Store {
   const db = database(folder)
   const hasKey = () => db.prepare("SELECT value FROM settings WHERE name='mcp'").get()?.value
   if (token !== undefined && (!token || digest(token) !== hasKey()))
@@ -60,6 +66,7 @@ export function localStore(
     kind: 'local',
     generationOwner: 'local',
     history: localHistory(db),
+    finishedPass: (piece) => issuePass('local', piece, finishedKey(folder)),
     loops: {
       async current() {
         const row = db.prepare('SELECT revision,state FROM creative_loop WHERE id=1').get()
