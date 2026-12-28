@@ -633,6 +633,86 @@ for (const provider of ['gemini', 'openai'] as const) {
   })
 }
 
+test('Gemini accepts a complete plan with a longer rationale and total-only input accounting', async (t) => {
+  process.env.GEMINI_API_KEY = 'mock'
+  const { start, worker, db } = await fixture(t)
+  t.after(() => {
+    delete process.env.GEMINI_API_KEY
+  })
+  const loop = await start({
+    provider: 'gemini',
+    director_provider: 'gemini',
+    concepts: 1,
+    refinements: 0,
+    max_calls: 1,
+  })
+  const plan = { name: 'A'.repeat(24), rationale: 'B'.repeat(314), prompt: 'C'.repeat(668) }
+  const text = JSON.stringify({ concepts: [plan] })
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    calls++
+    const { generationConfig } = JSON.parse(String(init.body))
+    assert.deepEqual(
+      generationConfig.responseJsonSchema.properties.concepts.items.properties.rationale,
+      { type: 'string' },
+    )
+    return Response.json({
+      candidates: [
+        { finishReason: 'STOP', content: { parts: [{ text, thoughtSignature: 'opaque' }] } },
+      ],
+      usageMetadata: { candidatesTokenCount: 259, thoughtsTokenCount: 574, totalTokenCount: 3711 },
+    })
+  })
+  assert.equal(await tick(worker(), loop), 'planned')
+  assert.equal(calls, 1)
+  assert.deepEqual((await db.history!.get(loop))?.events, [
+    {
+      kind: 'plan',
+      attempt: 0,
+      concepts: [plan],
+      directorTokens: { input: 2878, output: 833 },
+    },
+  ])
+})
+
+test('invalid Gemini usage and oversized text stop before generation without a retry', async (t) => {
+  process.env.GEMINI_API_KEY = 'mock'
+  const { start, worker } = await fixture(t)
+  t.after(() => {
+    delete process.env.GEMINI_API_KEY
+  })
+  const valid = { candidatesTokenCount: 50, totalTokenCount: 150 }
+  const cases = [
+    { usage: { candidatesTokenCount: 50 } },
+    { usage: { ...valid, totalTokenCount: 49 } },
+    { usage: { ...valid, promptTokenCount: 99 } },
+    { usage: { ...valid, toolUsePromptTokenCount: 1 } },
+    { usage: valid, rationale: 'A'.repeat(601) },
+    { usage: valid, prompt: 'A'.repeat(1201) },
+  ]
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async () => {
+    const { usage, ...fields } = cases[calls++]
+    const text = JSON.stringify({ concepts: [{ ...concepts[0], ...fields }] })
+    return Response.json({
+      candidates: [{ finishReason: 'STOP', content: { parts: [{ text }] } }],
+      usageMetadata: usage,
+    })
+  })
+  for (const [index] of cases.entries()) {
+    const loop = await start({
+      provider: 'gemini',
+      director_provider: 'gemini',
+      concepts: 1,
+      refinements: 0,
+      max_calls: 1,
+    })
+    assert.equal(await tick(worker(), loop), 'interrupted')
+    assert.equal(await tick(worker(), loop), 'idle')
+    assert.equal(calls, index + 1)
+  }
+})
+
 test('missing credentials or invalid Gemini output never triggers a Claude retry', async (t) => {
   delete process.env.GEMINI_API_KEY
   const { run, worker, start } = await fixture(t)
