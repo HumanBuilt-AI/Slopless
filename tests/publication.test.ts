@@ -145,3 +145,19 @@ test('project documents, notes and inventory never export private links, paths o
   assert.match(p.text, /source.svg/)
   assert.ok(p.warnings.some((w) => w.includes('Private values')))
 })
+
+test('only confirmed paper logo crops blend with the light backing', async () => {
+  const { refs, selection } = fixture(1)
+  Object.assign(refs[0], { logo: true, tags: ['crop'], original: 'png', file: 'mark.png' })
+  const p = makeBrief(refs, project, task, initialSettings(), undefined, false, selection).portable
+  const file = await sharp(svg).flatten({ background: '#fff' }).png().toBuffer()
+  for (const paperCrop of [false, true]) {
+    const files: Files = new Map([[refs[0].id, { file, paperCrop }]])
+    const doc = await PDFDocument.load(await briefPDF(p, files, load))
+    const states = doc.getPage(1).node.Resources()!.lookup(PDFName.of('ExtGState'), PDFDict)
+    const blended = states
+      .keys()
+      .some((key) => states.lookup(key, PDFDict).get(PDFName.of('BM')) === PDFName.of('Darken'))
+    assert.equal(blended, paperCrop)
+  }
+})

@@ -2,7 +2,12 @@ import { strToU8, zipSync } from 'fflate'
 import { filename, handoff, issues, production, type Portable } from './portable'
 import { renderBrief, type FontLoader } from './brief-pdf'
 
-export type Attachment = { darkBacking?: boolean; preview?: Uint8Array; file?: Uint8Array }
+export type Attachment = {
+  paperCrop?: boolean
+  darkBacking?: boolean
+  preview?: Uint8Array
+  file?: Uint8Array
+}
 export type Files = Map<string, Attachment>
 
 export function delivery(p: Portable, files: Files) {

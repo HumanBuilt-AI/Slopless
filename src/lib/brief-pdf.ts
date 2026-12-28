@@ -1,5 +1,11 @@
 import fontkit from '@pdf-lib/fontkit'
 import {
+  BlendMode,
+  fill,
+  fillAndStroke,
+  setFillingColor,
+  setStrokingColor,
+  setLineWidth,
   PDFDocument,
   StandardFonts,
   rgb,
@@ -192,46 +198,39 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
       color: line,
     })
   }
-  function rect(x: number, t: number, w: number, h: number, r: number, fill: typeof ink) {
-    page.drawSvgPath(
-      'M' +
-        (x + r) +
-        ' ' +
-        t +
-        ' h' +
-        (w - 2 * r) +
-        ' q' +
-        r +
-        ' 0 ' +
-        r +
-        ' ' +
-        r +
-        ' v' +
-        (h - 2 * r) +
-        ' q0 ' +
-        r +
-        ' ' +
-        -r +
-        ' ' +
-        r +
-        ' h' +
-        (2 * r - w) +
-        ' q' +
-        -r +
-        ' 0 ' +
-        -r +
-        ' ' +
-        -r +
-        ' v' +
-        (2 * r - h) +
-        ' q0 ' +
-        -r +
-        ' ' +
-        r +
-        ' ' +
-        -r +
-        ' Z',
-      { x: 0, y: 880, color: fill },
+  function roundedPath(x: number, t: number, w: number, h: number, r: number) {
+    const b = 880 - t - h,
+      top = b + h,
+      k = r * 0.5528
+    return [
+      moveTo(x + r, b),
+      lineTo(x + w - r, b),
+      appendBezierCurve(x + w - r + k, b, x + w, b + r - k, x + w, b + r),
+      lineTo(x + w, top - r),
+      appendBezierCurve(x + w, top - r + k, x + w - r + k, top, x + w - r, top),
+      lineTo(x + r, top),
+      appendBezierCurve(x + r - k, top, x, top - r + k, x, top - r),
+      lineTo(x, b + r),
+      appendBezierCurve(x, b + r - k, x + r - k, b, x + r, b),
+      closePath(),
+    ]
+  }
+  function rect(
+    x: number,
+    t: number,
+    w: number,
+    h: number,
+    r: number,
+    bg: typeof ink,
+    border?: typeof ink,
+  ) {
+    page.pushOperators(
+      pushGraphicsState(),
+      setFillingColor(bg),
+      ...(border ? [setStrokingColor(border), setLineWidth(0.75)] : []),
+      ...roundedPath(x, t, w, h, r),
+      border ? fillAndStroke() : fill(),
+      popGraphicsState(),
     )
   }
   function photo(
@@ -243,27 +242,12 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
     r = 10,
     contain = false,
     focus?: number[],
+    blendMode?: BlendMode,
   ) {
     const im = images.get(item)
     if (!im) return
-    const b = 880 - t - h,
-      top = b + h,
-      k = r * 0.5523
-    page.pushOperators(
-      pushGraphicsState(),
-      moveTo(x + r, b),
-      lineTo(x + w - r, b),
-      appendBezierCurve(x + w - r + k, b, x + w, b + r - k, x + w, b + r),
-      lineTo(x + w, top - r),
-      appendBezierCurve(x + w, top - r + k, x + w - r + k, top, x + w - r, top),
-      lineTo(x + r, top),
-      appendBezierCurve(x + r - k, top, x, top - r + k, x, top - r),
-      lineTo(x, b + r),
-      appendBezierCurve(x, b + r - k, x + r - k, b, x + r, b),
-      closePath(),
-      clip(),
-      endPath(),
-    )
+    const top = 880 - t
+    page.pushOperators(pushGraphicsState(), ...roundedPath(x, t, w, h, r), clip(), endPath())
     const [cx, cy, zoom] = focus || [50, 50, 1]
     const scale = (contain ? Math.min : Math.max)(w / im.width, h / im.height) * zoom
     const iw = im.width * scale,
@@ -272,11 +256,15 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
       contain
         ? (size - img) / 2
         : Math.min(0, Math.max(size - img, size / 2 - (img * center) / 100))
+    // Use the print edition’s seven significant digits for image matrices.
+    // Tiny floating point residues at whole-point edges can shift raster sampling.
+    const pt = (n: number) => Number(n.toPrecision(7))
     page.drawImage(im, {
-      x: x + offset(w, iw, cx),
-      y: top - ih - offset(h, ih, cy),
-      width: iw,
-      height: ih,
+      x: pt(x + offset(w, iw, cx)),
+      y: pt(top - ih - offset(h, ih, cy)),
+      width: pt(iw),
+      height: pt(ih),
+      blendMode,
     })
     page.pushOperators(popGraphicsState())
   }
@@ -295,8 +283,8 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
       }),
     )
     draw('Slopless', 72, 46, word, 21, ink, -0.378)
-    const tag = 72 + width('Slopless', word, 21, -0.378) + 8
-    rect(tag, 31.8, 33, 14.4, 7.2, color('#35322F'))
+    const tag = 72 + width('Slopless', word, 21, -0.378) + 7
+    rect(tag + 0.4, 31.8, 32.8, 14.4, 7.2, color('#35322F'))
     page.drawSvgPath(beta, { x: tag, y: 848.6, scale: 0.8, color: ink })
     draw('Creative brief', 640 - width('Creative brief', semi, 13, -0.1), 44, semi, 13, ink, -0.1)
     rule(72)
@@ -362,7 +350,7 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
     while (width(t, display, fs, -0.035 * fs) > tw && fs > 20) fs--
     const top = 216 + i * (title.length >= 4 ? 50 : 59)
     draw(s + (i < title.length - 1 ? ' ' : ''), 37, top, display, fs, ink, -0.035 * fs)
-    if (period) draw('.', 37 + width(s, display, fs, -0.035 * fs) - 1, top, display, fs, accent)
+    if (period) draw('.', 37 + width(s, display, fs, -0.035 * fs) - 1.3, top, display, fs, accent)
   }
   const medium = data.medium
   draw(short(medium, tw, semi, 16.5, -0.2), 41, 421, semi, 16.5, ink, -0.2)
@@ -436,7 +424,7 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
       ]
         .filter(Boolean)
         .join('\n')
-      const lines = wrap(meta, w - 6, body, 12.6)
+      const lines = wrap(meta, w - 5, body, 12.6)
       const titles = wrap(a.title, w, display, 17.2, -0.602)
       if (lines.length > 11 || titles.length > 2)
         overflow.push([two(a.priority) + ' / ' + a.title, meta])
@@ -472,8 +460,20 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
         draw(s, x, y + h + 87 + (titles.length - 1) * 20 + k * 17.6, body, 12.6),
       )
     })
-    y += block + 42
+    y = Math.round(y + block + 42)
     i += cols
+  }
+  // A light paper crop can be composited on a light page without a white box.
+  // Never darken transparent marks, light variants or artwork on a dark ground.
+  function logoBlend(a: Item, bg: typeof ink) {
+    if (
+      a.cropped &&
+      a.original === 'png' &&
+      a.logoVariant !== 'Light' &&
+      files.get(a.id)?.paperCrop &&
+      Math.min(bg.red, bg.green, bg.blue) > 0.9
+    )
+      return BlendMode.Darken
   }
   for (const a of logos) {
     const name = a.attachment || filename(a, a.priority - 1)
@@ -485,15 +485,21 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
     ensure(h)
     rule(y)
     if (images.has(a)) {
-      rect(
-        40,
-        y + 28,
-        196,
-        126,
-        10,
-        a.logoVariant === 'Light' || files.get(a.id)?.darkBacking ? line : color('#FBF7F1'),
+      const bg = a.logoVariant === 'Light' || files.get(a.id)?.darkBacking ? line : color('#FBF7F1')
+      rect(40, y + 28, 196, 126, 10, bg)
+      const mark = images.get(a)!
+      const height = Math.min(116.28, (178 * mark.height) / mark.width)
+      photo(
+        a,
+        49,
+        y + 33 + Math.round((116.28 - height) / 2),
+        178,
+        height,
+        0,
+        true,
+        undefined,
+        logoBlend(a, bg),
       )
-      photo(a, 49, y + 33, 178, 116.28, 0, true)
     } else label('Missing logo', 40, y + 56, 196)
     label('Required logo' + (a.logoVariant ? ' / ' + a.logoVariant : ''), 260, y + 41, 380)
     titles.forEach((s, j) => draw(s, 259, y + 72 + 24 * j, display, 21, ink, -0.735))
@@ -575,20 +581,35 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
         m = Number(inset[1]) * scale,
         x = 359 + m
       const [bg, fg, , ruleColor] = colors.map((c) => color(c.hex))
-      page.drawRectangle({ x: 359, y: 880 - top - 358.25, width: 281, height: 351.25, color: bg })
-      photo(hero, x, top + 7 + m, 281 - 2 * m, 168.34, 0, false, [50, 100, 1])
+      // Keep the study on its own pixel grid until the final PDF transform.
+      const at = (px: number) => top + 7 + px * scale
+      page.drawRectangle({ x: 359, y: 880 - at(1350), width: 281, height: 1350 * scale, color: bg })
+      photo(hero, x, at(0) + m, 281 - 2 * m, 647 * scale, 0, false, [50, 100, 1])
       page.drawLine({
-        start: { x, y: 880 - top - 220.6 },
-        end: { x: x + 40.6, y: 880 - top - 220.6 },
-        thickness: 0.9,
+        start: { x, y: 880 - at(821) },
+        end: { x: x + 156 * scale, y: 880 - at(821) },
+        thickness: 2 * scale,
         color: ruleColor,
       })
-      draw(kicker, x, top + 255.48, leadFont, 28.62, fg, -0.286)
+      draw(kicker, x, at(955), leadFont, 110 * scale, fg, -1.1 * scale)
       headline.forEach((text, i) =>
-        draw(text, x, top + 282 + i * 20.31, leadFont, 20.815, fg, -0.26),
+        draw(text, x, at(1057 + i * 78), leadFont, 80 * scale, fg, -scale),
       )
-      draw(date, x, top + 327.03, dateFont, 8.846, fg, -0.052)
-      photo(logos[0], 640 - m - 62.7, top + 283, 62.7, 41, 0, true)
+      draw(date, x, at(1230), dateFont, 34 * scale, fg, -0.2 * scale)
+      const mark = images.get(logos[0])!
+      const box = 241 * scale
+      const height = Math.min(158 * scale, (box * mark.height) / mark.width)
+      photo(
+        logos[0],
+        640 - m - box,
+        at(1061),
+        box,
+        height,
+        0,
+        true,
+        undefined,
+        logoBlend(logos[0], bg),
+      )
       label('Layout study    /    4:5', 359, top + 389, 281, 9.4)
       draw(short(inset[2], 281, body, 12.5), 359, top + 413, body, 12.5)
     } else if (get('layout study'))
@@ -624,7 +645,7 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
         const size = Math.min(i ? 20.5 : 30, left / width(name, font, 1))
         ensure(lines.length * 18 + 6)
         draw(name, i ? 40 : 39, y, font, size, ink, i ? -0.65 : -0.8)
-        lines.forEach((s, j) => draw(s, 40, y + 24 + j * 18, body, 12.5))
+        lines.forEach((s, j) => draw(s, 40, y + (i ? 23 : 24) + j * 18, body, 12.5))
         y += 42 + 18 * lines.length
       })
       y -= 13
@@ -636,7 +657,9 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
       label('Project palette', 40, y + 27)
       colors.slice(i, i + 4).forEach(({ name, hex }, j) => {
         const x = 40 + j * 153
-        rect(x, y + 43, 141, 34, 5, color(hex))
+        const swatch = color(hex)
+        const dark = Math.max(swatch.red, swatch.green, swatch.blue) < 0.3
+        rect(x, y + 43, 141, 34, 5, swatch, dark ? color('#49433E') : undefined)
         draw(name, x, y + 97, semi, Math.min(11.6, 140 / width(name, semi, 1)), ink)
         draw(hex, x, y + 114, body, 11.3)
       })
@@ -661,7 +684,7 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
     rule(827)
     const name = short(project, 245, semi, 11.6)
     draw(name, 40, 853, semi, 11.6, ink)
-    const x = Math.max(112, 52 + width(name, semi, 11.6))
+    const x = Math.max(112, 52 + Math.round(width(name, semi, 11.6)))
     if (medium) {
       draw('/', x, 853, body, 12)
       draw(short(medium.replace(/ post$/i, ''), 440 - x), x + 14, 853, body, 11.6)
@@ -669,7 +692,7 @@ export async function renderBrief(p: Portable, files: Files, record: Delivery, l
     draw(sections[i], 582 - width(sections[i], semi, 11.5), 853, semi, 11.5)
     const total = '/  ' + two(pages.length)
     const right = 640 - width(total, body, 11.5)
-    draw(two(i + 1), right - 4 - width(two(i + 1), semi, 11.5), 853, semi, 11.5, ink)
+    draw(two(i + 1), right - 0.28 * 11.5 - width(two(i + 1), semi, 11.5), 853, semi, 11.5, ink)
     draw(total, right, 853, body, 11.5)
   })
   if (warnings.includes(glyphWarning))

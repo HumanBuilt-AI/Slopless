@@ -60,6 +60,7 @@ export function BriefDelivery({
         try {
           const file = await load(a, signal, !!a.original).catch(() => undefined)
           let darkBacking = false
+          let paperCrop = false
           let preview = a.original ? undefined : file
           if (file && a.original) {
             // Resize a decoded copy for the page, never replace the attachment.
@@ -95,6 +96,14 @@ export function BriefDelivery({
                 // For opaque crops, extend the existing backing. For transparent marks,
                 // contrast with the visible ink, ignoring invisible pixels.
                 const opaque = weight >= 0.99 * 255 * (pixels.length / 4)
+                // Limit paper blending to fully opaque crops with light corners.
+                const bottom = (canvas.height - 1) * canvas.width
+                paperCrop =
+                  a.cropped === true &&
+                  weight === 255 * (pixels.length / 4) &&
+                  [0, canvas.width - 1, bottom, bottom + canvas.width - 1].every(
+                    (i) => Math.min(pixels[i * 4], pixels[i * 4 + 1], pixels[i * 4 + 2]) > 230,
+                  )
                 darkBacking =
                   weight > 0 && (opaque ? luminance / weight < 110 : luminance / weight > 160)
               }
@@ -109,7 +118,7 @@ export function BriefDelivery({
             }
           }
           if (!preview && a.original) preview = await load(a, signal).catch(() => undefined)
-          if (preview || file) files.set(a.id, { preview, file, darkBacking })
+          if (preview || file) files.set(a.id, { preview, file, darkBacking, paperCrop })
         } catch {
           /* Keep the name and the missing-file warning, never substitute a different asset. */
         }
