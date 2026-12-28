@@ -7,6 +7,8 @@ import { Problem } from './model'
 export type Operation =
   | 'openai-image'
   | 'gemini-image'
+  | 'gemini-plan'
+  | 'gemini-review'
   | 'claude-plan'
   | 'claude-review'
   | 'openai-helper'

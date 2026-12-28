@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { ledger, preflight, reserveSpend } from '../src/lib/spending'
 import { generate } from '../src/mcp/generate'
-import { askClaude } from '../src/mcp/director'
+import { askDirector } from '../src/mcp/director'
 import { describeSaved } from '../src/lib/images'
 import { join } from 'node:path'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -35,10 +35,10 @@ test('an unresolved balance prevents every provider path, including the guide an
   })
   for (const provider of ['gemini', 'openai'] as const)
     await assert.rejects(generate(provider, 'test', ['test']), /unreconciled/)
-  for (const model of ['claude-test', 'anthropic/claude-test']) {
-    await assert.rejects(askClaude(model, 'test', [], { kind: 'plan', count: 1 }), /unreconciled/)
+  for (const model of ['claude-test', 'anthropic/claude-test', 'gemini-3.6-flash']) {
+    await assert.rejects(askDirector(model, 'test', [], { kind: 'plan', count: 1 }), /unreconciled/)
     await assert.rejects(
-      askClaude(model, 'test', [], { kind: 'review', image: 'test', prompt: 'test' }),
+      askDirector(model, 'test', [], { kind: 'review', image: 'test', prompt: 'test' }),
       /unreconciled/,
     )
   }
@@ -52,7 +52,7 @@ test('an unresolved balance prevents every provider path, including the guide an
     }),
   )
   assert.equal(response.headers.get('x-helper'), 'guide')
-  assert.equal(profiles.length, 8)
+  assert.equal(profiles.length, 10)
   assert.equal(calls, 0)
 })
 

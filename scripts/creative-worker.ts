@@ -15,10 +15,19 @@ async function main() {
   ]
   if (
     !owners.length ||
-    !process.env.ANTHROPIC_API_KEY ||
-    owners.some((id) => !director(id) || !providers(id).length)
+    owners.some((id) => {
+      const claude = director(id, 'claude')
+      const canUseClaude =
+        claude &&
+        (claude.startsWith('anthropic/')
+          ? process.env.VERCEL_OIDC_TOKEN
+          : process.env.ANTHROPIC_API_KEY)
+      return !providers(id).length || (!canUseClaude && !director(id, 'gemini'))
+    })
   )
-    throw Error('Configure the autonomous allowlist, Claude model and both provider keys first.')
+    throw Error(
+      'Configure the autonomous allowlist, director and image provider credentials first.',
+    )
   const stores = owners.map((owner): WorkerStore => {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL
     const key = process.env.SUPABASE_SECRET_KEY

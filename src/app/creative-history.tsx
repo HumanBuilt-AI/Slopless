@@ -82,11 +82,14 @@ function Art({
   )
 }
 
+const directorName = (s: Session) =>
+  s.brief.autonomous?.director_provider === 'gemini' ? 'Gemini' : 'Claude'
+
 function runStatus(session: Session, active: boolean, attempts: number) {
   if (active) {
     const stage =
       session.phase === 'review'
-        ? 'Claude is reviewing attempt ' + attempts
+        ? directorName(session) + ' is reviewing attempt ' + attempts
         : session.phase === 'generating'
           ? 'Generating attempt ' + attempts
           : attempts
@@ -95,7 +98,7 @@ function runStatus(session: Session, active: boolean, attempts: number) {
     return stage + '. You can close this page.'
   }
   if (session.phase === 'interrupted')
-    return 'Run interrupted. Check both providers before starting again.'
+    return 'Run interrupted. Check provider usage before starting again.'
   if (session.phase === 'stopped') return 'Run stopped.'
   if (['ready', 'generating', 'review', 'expired'].includes(session.phase)) return 'Run expired.'
   return session.winner
@@ -256,8 +259,14 @@ function SessionView({
 }) {
   const background = s.brief.autonomous
   const plan = s.events.find((e) => e.kind === 'plan')
+  const director = directorName(s)
+  const directionEstimate = background?.director_estimate_usd ?? background?.claude_estimate_usd
+  const lastReview = s.events.filter((e) => e.kind === 'review').at(-1)
   const usage =
-    s.events.filter((e) => e.kind === 'review').at(-1)?.claudeTokens ?? plan?.claudeTokens
+    lastReview?.directorTokens ??
+    lastReview?.claudeTokens ??
+    plan?.directorTokens ??
+    plan?.claudeTokens
   const provider =
     s.brief.provider === 'openai'
       ? 'OpenAI'
@@ -389,17 +398,17 @@ function SessionView({
             )}
           </div>
           <details>
-            <summary>Background run · Claude and {provider}</summary>
+            <summary>
+              Background run · {director} direction · {provider} images
+            </summary>
             <p className="ch-meta">
-              {background.model} · Up to {background.claude_requests} Claude requests and{' '}
+              {background.model} · Up to{' '}
+              {background.director_requests ?? background.claude_requests} {director} requests and{' '}
               {background.image_attempts} image requests
             </p>
             <p className="ch-meta">
-              Estimated for the full run · Claude{' '}
-              {background.claude_estimate_usd == null
-                ? 'unknown'
-                : money(background.claude_estimate_usd)}{' '}
-              · Images{' '}
+              Estimated for the full run · {director} direction{' '}
+              {directionEstimate == null ? 'unknown' : money(directionEstimate)} · Images{' '}
               {background.image_estimate_usd == null
                 ? 'unknown'
                 : money(background.image_estimate_usd)}
@@ -411,7 +420,7 @@ function SessionView({
             ))}
             {usage && (
               <p className="ch-meta">
-                Claude usage so far · {usage.input} input tokens · {usage.output} output tokens
+                {director} usage so far · {usage.input} input tokens · {usage.output} output tokens
               </p>
             )}
           </details>

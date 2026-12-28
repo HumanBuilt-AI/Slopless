@@ -319,3 +319,55 @@ do $$begin
   assert (select count(*) from slo_spend.reservations)=2;
   assert (select sum(maximum) from slo_spend.reservations)=2000000;
 end$$;
+
+-- Test the Gemini pilot with a previously used ledger. The migration must
+-- retain the two existing reservations and the new floor cannot enable calls.
+\ir ../supabase/migrations/20261228133153_gemini_spending_floors.sql
+do $$begin
+  assert (select held from slo_spend.budget)=2000000;
+  assert not has_column_privilege('service_role','slo_spend.budget','openai_floor','update');
+  begin
+    update slo_spend.budget set prior_other=1;
+    raise exception 'Budget was enabled over the limit';
+  exception when check_violation then null;
+  end;
+end$$;
+begin;
+-- This transaction simulates a fresh, locked installation.
+update slo_spend.budget set enabled=false, prior_openai=null, prior_claude=null,
+  prior_other=null, reconciled_at=null, evidence=null, held=0, openai_floor=540000;
+do $$declare
+  names text[] := array['v1:claude-plan:anthropic/claude-sonnet-4.6',
+    'v1:gemini-image:gemini-nano-banana-3','v1:claude-review:anthropic/claude-sonnet-4.6'];
+  floors bigint[] := array[3070000,2170000,3030000];
+begin
+  assert public.slo_ai_spending(names,null)->>'state'='unreconciled';
+  begin
+    update slo_spend.budget set prior_openai=490000;
+    raise exception 'Stale provider statement accepted';
+  exception when check_violation then null;
+  end;
+  update slo_spend.budget set prior_openai=540000,prior_claude=0,prior_other=0,
+    reconciled_at=clock_timestamp(),evidence='fixture', enabled=true;
+  assert public.slo_ai_spending(names,null)->>'state'='unbounded';
+  for i in 1..3 loop
+    begin
+      insert into slo_spend.ceilings values (names[i],floors[i]-1,now()+interval '1 day','fixture');
+      raise exception 'Underpriced certificate accepted';
+    exception when check_violation then null;
+    end;
+    insert into slo_spend.ceilings values (names[i],floors[i],now()+interval '1 day','fixture');
+  end loop;
+  assert public.slo_ai_spending(names,null) =
+    '{"state":"available","maximum":8270000,"remaining":9460000}'::jsonb;
+  assert public.slo_ai_spending(array['v1:openai-image:gpt-image-2'],gen_random_uuid())->>'state'='unbounded';
+  update slo_spend.budget set prior_other=1190001;
+  assert public.slo_ai_spending(names,null)->>'state'='insufficient';
+  update slo_spend.budget set prior_other=1190000;
+  for i in 1..3 loop
+    assert public.slo_ai_spending(array[names[i]],gen_random_uuid())->>'state'='reserved';
+  end loop;
+  assert public.slo_ai_spending(array[names[2]],gen_random_uuid())->>'state'='insufficient';
+  assert (select held from slo_spend.budget)=8270000;
+end$$;
+rollback;
