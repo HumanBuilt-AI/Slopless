@@ -1,6 +1,6 @@
 # Creative Loop Phase 3
 
-A connected MCP agent previews and starts an autonomous session. A private queue consumer or standalone Node process reads the approved work from the existing loop record. It keeps going after the client disconnects. Open **Creative history** to see the concepts, compare artwork, read critiques or stop the run. Your final pick stays separate from the director’s ranking.
+A connected MCP agent previews and starts an autonomous session. A private queue consumer or standalone Node process reads the approved work from the existing loop record. It keeps going after the client disconnects. Open **Work** to see the concepts, compare artwork, read critiques or stop the run. Your final pick stays separate from the director’s ranking.
 
 ## Choose the services independently
 
@@ -22,7 +22,7 @@ The hosted MCP server publishes the account and loop IDs after an approved start
 
 Use the existing production Supabase settings, both pilot lists, an image provider key and at least one director. Keep the lists empty in previews. For Claude via Vercel AI Gateway, use an ID such as `anthropic/claude-sonnet-4.6`. The function uses its Vercel OIDC identity and restricts routing to Anthropic. The preview discloses Gateway processing. This option requires available Gateway credits or billing. For direct Anthropic instead, configure a direct model ID and a server-only Anthropic key. Do not run a second poller for accounts on the queue.
 
-Deploy the app and vercel.json together. Verify the free preview with a signed-in pilot account before any paid test. Watch Creative history during a separately approved run. Removing an account from a future deployment does not cancel an already approved run. Stop the session first.
+Deploy the app and vercel.json together. Verify the free preview with a signed-in pilot account before any paid test. Watch **Work** during a separately approved run. Removing an account from a future deployment does not cancel an already approved run. Stop the session first.
 
 ## Standalone worker outside Vercel
 
@@ -31,7 +31,7 @@ Use the same revision as the web app, Node 24 or later, and `npm ci --include=de
 1. Apply the library, history and spending migrations, including the Gemini spending floors. Keep the web and worker environments on the same Supabase project. Keep preview environments separate.
 2. Set the following server environment variables in your hosting platform. The standalone worker reads its process environment. It does not load a Next.js environment file automatically.
 3. Start `npm run creative:worker` on the worker host. Enable the web allowlist only when the worker is ready. Restart the web app, refresh the MCP connection and try the free preview above.
-4. Check Creative history after an explicitly approved test. The worker polls every ten seconds when idle. For an external scheduler, `npm run creative:worker -- --once` processes at most one step per configured account. Allow time for provider calls and schedule often enough to finish within the one-hour session window.
+4. Check **Work** after an explicitly approved test. The worker polls every ten seconds when idle. For an external scheduler, `npm run creative:worker -- --once` processes at most one step per configured account. Allow time for provider calls and schedule often enough to finish within the one-hour session window.
 
 | Setting | Where | Purpose |
 | --- | --- | --- |

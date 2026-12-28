@@ -21,7 +21,8 @@ import {
   purposeLines,
   unfiledProject,
 } from '@/lib/model'
-import { resolveDirection } from '@/lib/directions'
+import { findDirection, resolveDirection } from '@/lib/directions'
+import { about } from './panel-about'
 import { gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
 import { titleFor, type BriefSummary, type SavedBrief } from '@/lib/briefs'
@@ -669,7 +670,12 @@ export function Editor({
     <>
       {editor}
       {creating && (
-        <Modal title="New project" icon="folder" close={() => setCreating(false)}>
+        <Modal
+          title="New project"
+          about={about.project}
+          icon="folder"
+          close={() => setCreating(false)}
+        >
           <NewProject
             done={(name) => {
               onProjectCreated(name)
@@ -1317,8 +1323,7 @@ function reopen(
   library: State,
   { project, choices }: SavedBrief,
 ): Omit<BriefChoices, 'start' | 'initial'> {
-  const known = library.settings.directions.some((d) => d.name === choices.override)
-  const override = known ? choices.override : ''
+  const override = findDirection(library.settings, choices.override)?.name ?? ''
   const { direction } = resolveDirection(library.settings, project, override)
   const ids = new Set(referenceScope(library.references, project, direction).map((r) => r.id))
   return {

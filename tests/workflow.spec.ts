@@ -188,7 +188,7 @@ test('glass actions and layout controls respect accessibility settings', async (
   await expect(bar).toContainText('0 selected')
 })
 
-test('All references groups artwork by project and keeps search and stars at image level', async ({
+test('Library groups artwork by project and keeps search and stars at image level', async ({
   page,
 }) => {
   await page.route('**/api/library', (route) =>
@@ -213,7 +213,7 @@ test('All references groups artwork by project and keeps search and stars at ima
   await expect(page.getByRole('heading', { name: 'Studio site', exact: true })).toBeVisible()
   await expect(page.locator('.list .ref')).toHaveCount(5)
   await expect(button('Open Forma Studio')).toBeVisible()
-  const back = button('Back to all references')
+  const back = button('Back to Library')
   await expect(back).toBeFocused()
   await back.press('Enter')
   await expect(studio).toBeFocused()
@@ -222,7 +222,7 @@ test('All references groups artwork by project and keeps search and stars at ima
   await expect(page.locator('.list .ref')).toHaveCount(2)
   await button('Clear search').click()
   await expect(folders).toHaveCount(3)
-  await page.getByRole('navigation').getByText('Starred').click()
+  await page.getByRole('button', { name: /^Starred/ }).click()
   await expect(page.locator('.list .ref')).toHaveCount(3)
   await expect(button('Open Wildland Journal')).toBeVisible()
 })
@@ -479,11 +479,11 @@ test('MCP SDK client completes a real tool and upload round trip', async ({
     expect(prompts.prompts.map((p) => p.name)).toContain('slopless')
     const prompt = await client.getPrompt({
       name: 'slopless',
-      arguments: { task: 'Design a portfolio', direction: 'Master' },
+      arguments: { task: 'Design a portfolio', direction: 'House style' },
     })
     expect(prompt.messages[0].content).toMatchObject({
       type: 'text',
-      text: expect.stringContaining('"direction":"Master"'),
+      text: expect.stringContaining('"direction":"House style"'),
     })
     const get = async (project: string, task: string) =>
       CallToolResultSchema.parse(
@@ -601,9 +601,10 @@ test('workspace removes only starter content and works with an empty library', a
   await page.getByRole('button', { name: 'Create project', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Blank project' })).toBeVisible()
   await page.getByRole('button', { name: 'Workspace', exact: true }).click()
+  await page.getByRole('button', { name: 'Workspace settings' }).click()
   await page.getByText('Clear starter examples').click()
   await page.getByRole('button', { name: 'Remove examples' }).click()
-  await expect(page.getByRole('button', { name: 'All references 0', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('button', { name: 'Library 0', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   )
@@ -748,7 +749,8 @@ test('first brief, new direction, project assignment, MCP override and replay', 
     await client.close()
     await request.post('/api/library', { headers, data: { action: 'key', mode: 'revoke' } })
   }
-  await button('Quick start').click()
+  await button('Workspace').click()
+  await button('Replay the tour').click()
   await button('Skip to library').click()
   await page.getByRole('button', { name: /Directions/ }).click()
   await expect(page.locator('.direction-list article')).toHaveCount(2)
@@ -785,7 +787,8 @@ test('phone quick start accepts an upload and keeps it selected with an individu
   await page.locator('.intro,.mobile').first().waitFor()
   if (!(await button('Get started').count())) {
     await button('Open navigation').click()
-    await button('Quick start').click()
+    await button('Workspace').click()
+    await button('Replay the tour').click()
   }
   await button('Get started').click()
   await button('Add your own').click()
@@ -809,6 +812,7 @@ test('phone quick start accepts an upload and keeps it selected with an individu
   await page.screenshot({ path: 'test-results/mobile-preview.jpg', quality: 90, fullPage: true })
   await button('Open library').click()
   await button('Open navigation').click()
+  await button('Workspace').click()
   await button('Get started').click()
   await expect(page.locator('.setup li').last()).toContainText('Completed')
 })
@@ -820,7 +824,7 @@ test('Codex setup separates the project server from token-based HTTP', async ({ 
   if (await page.getByText('Skip to library').count())
     await page.getByText('Skip to library').click()
   await page.getByLabel('Open navigation').click()
-  await page.getByRole('button', { name: 'Connect MCP' }).click()
+  await page.getByRole('button', { name: 'Connect AI tools' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('npm run mcp:connect')
   await expect(dialog.getByRole('button', { name: 'Copy test prompt' })).toBeVisible()
@@ -1074,7 +1078,7 @@ test('direction images are listed apart and join a brief only when selected', as
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('combobox', { name: 'Project', exact: true }).selectOption('Studio site')
   await button('I’ll pick').click()
-  const shared = dialog.getByRole('group', { name: 'From your Master direction' })
+  const shared = dialog.getByRole('group', { name: 'From your House style direction' })
   await expect(shared.locator('.pick-row')).toHaveCount(1)
   await expect(shared).toContainText('Wildland Journal')
   await shared.scrollIntoViewIfNeeded()
@@ -1136,7 +1140,7 @@ test('a single project stays flat until a second project is created', async ({ p
   await button('New project').click()
   await page.getByLabel('Project name').fill('Empty')
   await button('Create project').click()
-  await button('Back to all references').click()
+  await button('Back to Library').click()
   await expect(button('Open Empty folder')).toHaveAccessibleDescription('0 references')
   await expect(page.locator('.folder')).toHaveCount(2)
   await button('Open Empty folder').click()
@@ -1211,11 +1215,11 @@ test('rename and delete a project while keeping its references', async ({ page }
   await page.getByLabel('Title', { exact: true }).fill('A saved reference')
   await button('Save reference').click()
   await expect(button('Open A saved reference')).toBeVisible()
-  await button('Back to all references').click()
+  await button('Back to Library').click()
   await button('New project').click()
   await field.fill('Destination')
   await button('Create project').click()
-  await button('Back to all references').click()
+  await button('Back to Library').click()
   await button('Open Second name folder').click()
   await page.setViewportSize({ width: 390, height: 844 })
   await button('Edit project').click()
@@ -1387,7 +1391,7 @@ test('the sidebar project list collapses, stays collapsed and opens for a new pr
     }),
   )
   await page.goto('/')
-  const nav = page.getByRole('navigation', { name: 'Library' })
+  const nav = page.getByRole('navigation', { name: 'Main' })
   const toggle = nav.getByRole('button', { name: 'Projects', exact: true })
   const first = nav.getByRole('button', { name: /Studio site/ })
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
@@ -1424,7 +1428,7 @@ test('the logo and account stay in view while a short window scrolls the menu', 
   await page.goto('/')
   const sidebar = page.locator('#library-sidebar')
   const menu = sidebar.locator('.menu')
-  const connect = sidebar.getByRole('button', { name: 'Connect MCP' })
+  const connect = sidebar.getByRole('button', { name: 'Connect AI tools' })
   await expect(menu).toHaveAttribute('data-below')
   await expect(menu).not.toHaveAttribute('data-above')
   await expect(connect).not.toBeInViewport()

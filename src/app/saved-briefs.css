@@ -1,16 +1,16 @@
-.project-tabs {
+.page-tabs {
   display: flex;
   gap: 4px;
   width: fit-content;
   margin: 14px 0 18px;
 }
-.project-tabs button {
+.page-tabs button {
   min-height: 38px;
   padding: 0 16px;
   font-size: 14px;
   font-weight: 550;
 }
-.project-tabs span {
+.page-tabs span {
   margin-left: 7px;
   font-weight: 400;
 }

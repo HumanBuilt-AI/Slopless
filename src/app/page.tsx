@@ -21,7 +21,6 @@ import {
   FolderPlus,
   ArrowDownToLine,
   LoaderCircle,
-  Settings2,
   PanelLeft,
   Images,
   Monitor,
@@ -34,6 +33,8 @@ import { FlipCard } from './FlipCard'
 import { ReferenceBack } from './reference-back'
 import { ProjectFolders } from './project-folders'
 import { AiTools } from './ai-tools'
+import { AccountMenu } from './account-menu'
+import { about } from './panel-about'
 import { connectedAgents } from './agent-grants'
 import { useAgents } from './use-agents'
 import { AppIcon, type AppIconName } from './app-icon'
@@ -78,10 +79,11 @@ const titles = {
   manage: 'Edit project',
   brief: 'Build a brief',
   'saved-brief': 'Saved brief',
-  connect: 'Connect MCP',
+  connect: 'Connect AI tools',
   settings: cloud ? 'Settings' : 'Workspace',
   menu: 'Navigation',
 }
+const lines: Partial<Record<Panel, string>> = { ...about, 'saved-brief': about.savedBrief }
 const icons: Partial<Record<Panel, AppIconName>> = {
   gut: 'lemon',
   upload: 'add',
@@ -95,6 +97,8 @@ const icons: Partial<Record<Panel, AppIconName>> = {
 }
 type View =
   'history' | 'pov' | 'guide' | 'directions' | 'discover' | 'all' | 'starred' | 'rules' | 'project'
+
+const checks = [...guidelines, ...printGuidelines, ...socialGuidelines, ...digitalGuidelines]
 
 // Keep portrait and landscape shots in the same row without cutting off their edges.
 // Limit extreme aspect ratios so long pages and wide banners remain easy to open.
@@ -129,6 +133,7 @@ function Workspace({ user }: { user: string }) {
   const [tab, switchTab] = useState<'references' | 'briefs'>('references')
   const [openBrief, setOpenBrief] = useState<BriefSummary>()
   const [startingPoint, startFrom] = useState<SavedBrief>()
+  const [poster, showPoster] = useState('')
   const [view, show] = useState<View>('all'),
     [project, choose] = useState(''),
     [query, search] = useState(''),
@@ -207,7 +212,7 @@ function Workspace({ user }: { user: string }) {
     source: '',
     project: '',
   })
-  // Guests and local libraries have no agent sign-ins. Connect MCP keeps its own list while open,
+  // Guests and local libraries have no agent sign-ins. The connect panel keeps its own list while open,
   // so closing it reloads this one.
   const signIns = !!cloud && !guest
   const agents = useAgents(signIns && panel !== 'connect')
@@ -334,14 +339,15 @@ function Workspace({ user }: { user: string }) {
   const gut = (
     <GutCheck preview={lib.gutPreview} user={user} settings={lib.settings} save={updateSettings} />
   )
+  const gutPanel = panel === 'gut' && (
+    <Modal title={titles.gut} about={about.gut} icon={icons.gut} wide close={close}>
+      {gut}
+    </Modal>
+  )
   if (flow)
     return (
       <>
-        {panel === 'gut' && (
-          <Modal title="Gut Check" icon="lemon" wide close={close}>
-            {gut}
-          </Modal>
-        )}
+        {gutPanel}
         <DirectionFlow
           library={lib}
           gutCheck={() => open('gut')}
@@ -364,15 +370,14 @@ function Workspace({ user }: { user: string }) {
   if (view === 'pov')
     return (
       <>
-        {panel === 'gut' && (
-          <Modal title="Gut Check" icon="lemon" wide close={close}>
-            {gut}
-          </Modal>
-        )}
+        {gutPanel}
         <PointOfView
           library={lib}
           author={account.profile?.display_name}
-          exit={() => go('all')}
+          id={poster}
+          choose={showPoster}
+          exit={() => go('directions')}
+          browse={() => go('all')}
           gutCheck={() => open('gut')}
           edit={(d) => begin(false, d)}
         />
@@ -390,23 +395,31 @@ function Workspace({ user }: { user: string }) {
     },
   ]
   const playing = replay.frame !== null && progress.next === -1
-  const reminder = playing || (!setup.dismissed && progress.next !== -1)
+  const settingUp = !setup.dismissed && progress.next !== -1
+  const reminder = playing || settingUp
   const title =
     view === 'history'
-      ? 'Creative history'
+      ? 'Work'
       : view === 'guide'
         ? 'Get started'
-        : view === 'directions'
+        : view === 'directions' || view === 'rules'
           ? 'Directions'
           : view === 'discover'
             ? 'Discover'
             : view === 'project'
               ? project
-              : view === 'starred'
-                ? 'Starred'
-                : view === 'rules'
-                  ? 'Design rules'
-                  : 'All references'
+              : 'Library'
+  // Pages that share a sidebar row switch between their parts with these.
+  const parts: [View, string, number][] | false =
+    view === 'all' || view === 'starred'
+      ? references.length > 0 && [
+          ['all', 'All', references.length],
+          ['starred', 'Starred', references.filter((r) => r.starred).length],
+        ]
+      : (view === 'directions' || view === 'rules') && [
+          ['directions', 'Directions', lib.settings.directions.length],
+          ['rules', 'Design checks', checks.length],
+        ]
   const projectBriefs = view === 'project' ? lib.briefs?.filter((b) => b.project === project) : null
   const folders = view === 'all' && projects.length > 1 && !query.trim()
   const refs = references.filter((r) =>
@@ -499,18 +512,14 @@ function Workspace({ user }: { user: string }) {
     </button>
   )
   const navigation = (
-    <nav aria-label="Library">
+    <nav aria-label="Main">
       <SidebarMenu>
-        <button aria-current={view === 'all' ? 'page' : undefined} onClick={() => go('all')}>
-          <AppIcon name="library" />
-          All references<span>{references.length}</span>
-        </button>
         <button
-          aria-current={view === 'starred' ? 'page' : undefined}
-          onClick={() => go('starred')}
+          aria-current={view === 'all' || view === 'starred' ? 'page' : undefined}
+          onClick={() => go('all')}
         >
-          <AppIcon name="star" />
-          Starred<span>{references.filter((x) => x.starred).length}</span>
+          <AppIcon name="library" />
+          Library<span>{references.length}</span>
         </button>
         <button
           aria-current={view === 'discover' ? 'page' : undefined}
@@ -523,20 +532,12 @@ function Workspace({ user }: { user: string }) {
           <AppIcon name="lemon" />
           Gut Check
         </button>
-        <button onClick={() => go('pov')}>
-          <AppIcon name="clapper" />
-          Point of View
-        </button>
         <button
-          aria-current={view === 'directions' ? 'page' : undefined}
+          aria-current={view === 'directions' || view === 'rules' ? 'page' : undefined}
           onClick={() => go('directions')}
         >
           <AppIcon name="signpost" />
           Directions<span>{lib.settings.directions.length}</span>
-        </button>
-        <button aria-current={view === 'rules' ? 'page' : undefined} onClick={() => go('rules')}>
-          <AppIcon name="rules" />
-          Design rules
         </button>
         {!guest && (
           <button
@@ -544,7 +545,7 @@ function Workspace({ user }: { user: string }) {
             onClick={() => go('history')}
           >
             <AppIcon name="history" />
-            Creative history
+            Work
           </button>
         )}
         <SidebarProjects
@@ -571,39 +572,43 @@ function Workspace({ user }: { user: string }) {
                 ]
           }
         />
-        <button
-          className="guide-link"
-          aria-current={view === 'guide' ? 'page' : undefined}
-          onClick={() => go('guide')}
-        >
-          <AppIcon name="rocket" />
-          Get started
-        </button>
+        {(settingUp || view === 'guide') && (
+          <button
+            className="guide-link"
+            aria-current={view === 'guide' ? 'page' : undefined}
+            onClick={() => go('guide')}
+          >
+            <AppIcon name="rocket" />
+            Get started
+          </button>
+        )}
         {playing && <SidebarReplay replay={replay} />}
         {!setup.dismissed && view !== 'guide' && (
           <SetupReminder progress={progress} actions={setupActions} />
         )}
-        <div className="lower">
-          <button onClick={() => begin(true)}>
-            <AppIcon name="play" />
-            Quick start
-          </button>
-          {!signIns && (
+        {!signIns && (
+          <div className="lower">
             <button onClick={() => open('connect')}>
               <AppIcon name="plug" />
-              Connect MCP{lib.keyActive && <i className="active-key" />}
+              Connect AI tools{lib.keyActive && <i className="active-key" />}
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </SidebarMenu>
       {signIns && (
         <AiTools agents={agents} brief={() => open('brief')} manage={() => open('connect')} />
       )}
-      <button
-        aria-label={cloud ? 'Account settings' : 'Workspace'}
-        title={cloud ? 'Account settings' : 'Workspace settings'}
-        className="account"
-        onClick={() => open('settings')}
+      <AccountMenu
+        label={cloud ? 'Your account' : 'Workspace'}
+        items={[
+          {
+            label: cloud ? 'Account settings' : 'Workspace settings',
+            icon: 'gear',
+            select: () => open('settings'),
+          },
+          { label: 'Get started', icon: 'rocket', select: () => go('guide') },
+          { label: 'Replay the tour', icon: 'play', select: () => begin(true) },
+        ]}
       >
         {cloud ? (
           <Avatar profile={account.profile} email={user} />
@@ -620,8 +625,7 @@ function Workspace({ user }: { user: string }) {
             : 'Workspace'}
           <em>{guest ? 'Temporary access' : cloud ? user : 'On this device'}</em>
         </b>
-        <Settings2 />
-      </button>
+      </AccountMenu>
     </nav>
   )
   return (
@@ -691,8 +695,8 @@ function Workspace({ user }: { user: string }) {
               <button
                 className="icon back-to-folders"
                 ref={backButton}
-                aria-label="Back to all references"
-                title="All references"
+                aria-label="Back to Library"
+                title="Library"
                 onClick={() => {
                   go('all')
                   requestAnimationFrame(() => {
@@ -729,7 +733,7 @@ function Workspace({ user }: { user: string }) {
                 <FileText />
                 Build brief
               </button>
-              {view === 'directions' ? (
+              {view === 'directions' || view === 'rules' ? (
                 <ActionButton
                   disabled={lib.settings.directions.length >= 32}
                   onClick={() => begin(false)}
@@ -773,8 +777,18 @@ function Workspace({ user }: { user: string }) {
             }}
           />
         )}
+        {parts && (
+          <GooeyNav key={title} className="page-tabs" label={title + ' views'} active={view}>
+            {parts.map(([part, label, count]) => (
+              <button key={part} aria-pressed={view === part} onClick={() => show(part)}>
+                {label}
+                <span>{count}</span>
+              </button>
+            ))}
+          </GooeyNav>
+        )}
         {projectBriefs && (
-          <GooeyNav className="project-tabs" label="Project contents" active={tab}>
+          <GooeyNav className="page-tabs" label="Project contents" active={tab}>
             <button aria-pressed={tab === 'references'} onClick={() => switchTab('references')}>
               References<span>{refs.length}</span>
             </button>
@@ -802,6 +816,11 @@ function Workspace({ user }: { user: string }) {
         ) : view === 'directions' ? (
           <Directions
             library={lib}
+            author={account.profile?.display_name}
+            pointOfView={(id) => {
+              showPoster(id)
+              go('pov')
+            }}
             gutCheck={() => open('gut')}
             edit={(d) => begin(false, d)}
             brief={(name) => {
@@ -830,17 +849,15 @@ function Workspace({ user }: { user: string }) {
               Each brief includes a short set of checks based on the task. Your project requirements
               and design system take priority.
             </p>
-            {[...guidelines, ...printGuidelines, ...socialGuidelines, ...digitalGuidelines].map(
-              (g, i) => (
-                <article key={g.name}>
-                  <small>{String(i + 1).padStart(2, '0')}</small>
-                  <div>
-                    <h3>{g.name}</h3>
-                    <p>{g.advice}</p>
-                  </div>
-                </article>
-              ),
-            )}
+            {checks.map((g, i) => (
+              <article key={g.name}>
+                <small>{String(i + 1).padStart(2, '0')}</small>
+                <div>
+                  <h3>{g.name}</h3>
+                  <p>{g.advice}</p>
+                </div>
+              </article>
+            ))}
           </div>
         ) : (
           <>
@@ -1017,6 +1034,7 @@ function Workspace({ user }: { user: string }) {
         <Modal
           key={panel}
           title={titles[panel]}
+          about={lines[panel]}
           icon={icons[panel]}
           close={close}
           wide={panel === 'gut' || panel === 'upload' || panel === 'edit'}

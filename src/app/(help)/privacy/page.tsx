@@ -45,8 +45,7 @@ export default function Privacy() {
         A brief with images also includes a private link to each normalized JPEG preview. A link
         works without signing in and expires after 60 minutes, so avoid sharing a chat that contains
         one. We record when each connected agent last made a request, when it last pulled a brief
-        and which project that brief was for. You can see this under <strong>AI tools</strong> and{' '}
-        <strong>Connect MCP</strong>.
+        and which project that brief was for. You can see this under <strong>AI tools</strong>.
       </p>
       <p>
         Slopless processes the arguments Claude sends, such as a task, reference choices, review
@@ -56,23 +55,23 @@ export default function Privacy() {
         any supplied note or source. You choose and confirm the file in Slopless before it is saved.
       </p>
       <p>
-        <strong>Creative history.</strong> Approved generation sends your prompt and chosen images
-        to OpenAI or Google. By default, Slopless keeps only the latest loop’s identifiers, limits,
-        status and ranking. If you opt in to history, we also keep the brief, reference names and
-        IDs, prompts, generated images, reviews, usage, costs and decisions in your account. Each
-        snapshot remains until you delete that session or account, even if you remove a project or
-        reference. Copying a branch prompt includes saved content. Review it before sharing.
+        <strong>Work.</strong> Approved generation sends your prompt and chosen images to OpenAI or
+        Google. By default, Slopless keeps only the latest loop’s identifiers, limits, status and
+        ranking. If you choose to save a session to Work, we also keep the brief, reference names
+        and IDs, prompts, generated images, reviews, usage, costs and decisions in your account.
+        Each snapshot remains until you delete that session or account, even if you remove a project
+        or reference. Copying a branch prompt includes saved content. Review it before sharing.
         Finished pieces you add, or ask a connected agent to add, are kept the same way with their
         title and note.
       </p>
       <p>
         <strong>Background runs.</strong> When you approve an autonomous session, Slopless saves it
-        in Creative history. Anthropic receives your brief, selected references and generated
-        artwork for planning and visual review. When the preview lists Vercel AI Gateway, Vercel
-        also processes those inputs to connect to Claude. OpenAI or Google receives the generation
-        prompts, selected references and any generated image chosen for editing. Closing the app
-        leaves the run active. Stop it in Creative history to prevent further requests. A request
-        already sent may still be billed.
+        in Work. Anthropic receives your brief, selected references and generated artwork for
+        planning and visual review. When the preview lists Vercel AI Gateway, Vercel also processes
+        those inputs to connect to Claude. OpenAI or Google receives the generation prompts,
+        selected references and any generated image chosen for editing. Closing the app leaves the
+        run active. Stop it in Work to prevent further requests. A request already sent may still be
+        billed.
       </p>
       <h2>Services that process data</h2>
       <p>
@@ -114,7 +113,7 @@ export default function Privacy() {
         unless revoked earlier. Expiration alone does not delete guest data.
       </p>
       <p>
-        Use <strong>AI tools → Manage in Connect MCP</strong> to revoke a connection. To delete the
+        Use <strong>AI tools → Manage connections</strong> to revoke a connection. To delete the
         account, sign in again and use <strong>Account settings → Account → Delete account</strong>{' '}
         within ten minutes. Successful deletion removes hosted images, the sign-in account and
         associated database records. Separately stored backups, technical logs and analytics follow

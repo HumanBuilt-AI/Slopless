@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowDown, ArrowLeft, Heart, Pencil } from 'lucide-react'
-import type { Direction } from '@/lib/directions'
+import { resolveDirection, type Direction } from '@/lib/directions'
 import {
   inkOn,
   pointOfView,
@@ -148,6 +148,12 @@ function Poster({
       </small>
     </div>
   )
+}
+
+// The same poster at the size of a card. Only the pictures on it are loaded.
+export function PosterPreview({ pov, author }: { pov: View; author?: string }) {
+  const refs = useMemo(() => posterCast(pov.refs, posterColors(pov).type).slice(0, 5), [pov])
+  return <Poster pov={pov} urls={usePictures(refs)} author={author?.trim() ?? ''} />
 }
 
 /* ---------- The long walk ---------- */
@@ -338,19 +344,25 @@ function Walk({ pov, urls }: { pov: View; urls: Record<string, string> }) {
 export function PointOfView({
   library,
   author,
+  id,
+  choose,
   exit,
+  browse,
   gutCheck,
   edit,
 }: {
   library: State
   author?: string
+  id: string
+  choose: (id: string) => void
   exit: () => void
+  browse: () => void
   gutCheck: () => void
   edit: (direction: Direction) => void
 }) {
   const { settings } = library
-  const [id, choose] = useState(settings.defaultId)
-  const direction = settings.directions.find((d) => d.id === id) ?? settings.directions[0]
+  const direction =
+    settings.directions.find((d) => d.id === id) ?? resolveDirection(settings, '').direction
   const pov = useMemo(
     () => pointOfView(library, settings, direction),
     [library, settings, direction],
@@ -368,7 +380,7 @@ export function PointOfView({
     <div className="pov">
       <header className="pov-bar">
         <button className="text-link" onClick={exit}>
-          <ArrowLeft /> Library
+          <ArrowLeft /> Directions
         </button>
         {settings.directions.length > 1 && (
           <label>
@@ -482,7 +494,7 @@ export function PointOfView({
               through your design direction.
             </p>
             <div className="actions">
-              <button className="btn primary" onClick={exit}>
+              <button className="btn primary" onClick={browse}>
                 Go to your library
               </button>
               <button className="btn" onClick={() => edit(direction)}>

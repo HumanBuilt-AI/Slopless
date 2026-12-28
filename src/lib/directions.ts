@@ -42,12 +42,16 @@ export const settingsSchema = z.object({
 })
 export type Settings = z.infer<typeof settingsSchema>
 export type Direction = z.infer<typeof direction>
+// Every library starts with this one. It was called Master at first, and saved settings, briefs
+// and prompts may still say so.
+const houseStyle = 'House style'
+const oldName = 'Master'
 export function initialSettings(): Settings {
   return {
     revision: 0,
     defaultId: 'master',
     assignments: [],
-    directions: [{ id: 'master', name: 'Master', prefer: '', avoid: '', picks: [] }],
+    directions: [{ id: 'master', name: houseStyle, prefer: '', avoid: '', picks: [] }],
   }
 }
 // These are public, read-only examples. An edited library copy has its own ID.
@@ -67,10 +71,17 @@ export function currentSettings(raw: unknown, library: Library): Settings {
   if (!raw) return initialSettings()
   const s = settingsSchema.parse(raw)
   const valid = new Set(optionsFor(library).map((r) => r.id))
+  const taken = s.directions.some((d) => same(d.name, houseStyle))
+  const name = (d: Direction) =>
+    d.id === 'master' && d.name === oldName && !taken ? houseStyle : d.name
   return {
     ...s,
     assignments: s.assignments.filter((a) => library.projects.includes(a.project)),
-    directions: s.directions.map((d) => ({ ...d, picks: d.picks.filter((p) => valid.has(p.id)) })),
+    directions: s.directions.map((d) => ({
+      ...d,
+      name: name(d),
+      picks: d.picks.filter((p) => valid.has(p.id)),
+    })),
   }
 }
 export function validateSettings(raw: unknown, library: Library): Settings {
@@ -99,10 +110,18 @@ export function validateSettings(raw: unknown, library: Library): Settings {
   }
   return s
 }
+export function findDirection({ directions }: Settings, name: string) {
+  return (
+    directions.find((d) => same(d.name, name)) ??
+    (same(name, oldName)
+      ? directions.find((d) => d.id === 'master' && d.name === houseStyle)
+      : undefined)
+  )
+}
 export function resolveDirection(s: Settings, project: string, override?: string) {
   const assigned = s.assignments.find((a) => same(a.project, project))
   const direction = override
-    ? s.directions.find((d) => same(d.name, override))
+    ? findDirection(s, override)
     : s.directions.find((d) => d.id === (assigned?.directionId || s.defaultId))
   if (!direction)
     throw new Problem(

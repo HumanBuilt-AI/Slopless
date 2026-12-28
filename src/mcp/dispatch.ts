@@ -21,7 +21,7 @@ export async function dispatch(db: LoopStore, job: Job, publish = enqueue) {
     // the named loop and never submit another start on the client's behalf.
     await status(db, job.loop).catch(() => undefined)
     throw Error(
-      'Could not confirm worker delivery. Check Creative history and provider usage. Do not retry.',
+      'Could not confirm worker delivery. Check Work in Slopless and provider usage. Do not retry.',
     )
   }
 }

@@ -75,7 +75,13 @@ test('starter cleanup preserves original uploads, notes and custom projects afte
   assert.equal(String(await db.image(state.references[0])), 'my-file')
 })
 
-import { initialSettings, validateSettings, currentSettings, starters } from '../src/lib/directions'
+import {
+  initialSettings,
+  validateSettings,
+  currentSettings,
+  resolveDirection,
+  starters,
+} from '../src/lib/directions'
 import { artwork, searchArt } from '../src/lib/discovery'
 test('named directions resolve in order, share only pinned items, and separate observations from notes', () => {
   const library = examples()
@@ -115,13 +121,36 @@ test('named directions resolve in order, share only pinned items, and separate o
   assert.throws(() => validateSettings({ ...s, defaultId: 'oops' }, library))
   assert.throws(() =>
     validateSettings(
-      { ...s, directions: [...s.directions, { ...s.directions[0], name: 'maSTer', id: 'new' }] },
+      {
+        ...s,
+        directions: [...s.directions, { ...s.directions[0], name: 'house STYLE', id: 'new' }],
+      },
       library,
     ),
   )
   s.directions[0].picks.push({ id: 'invalid', focus: [] })
   assert.throws(() => validateSettings(s, library))
   assert.deepEqual(currentSettings(s, { projects: [], references: [] }).directions[0].picks, [])
+})
+test('a first direction still called Master reads as House style, and prompts can use either name', () => {
+  const library = examples()
+  const first = (name: string, others: string[] = []) => {
+    const s = initialSettings()
+    s.directions[0].name = name
+    for (const [i, name] of others.entries())
+      s.directions.push({ id: 'other-' + i, name, prefer: '', avoid: '', picks: [] })
+    return currentSettings(s, library)
+  }
+  const saved = first('Master')
+  assert.equal(saved.directions[0].name, 'House style')
+  for (const name of ['Master', 'master', 'house style'])
+    assert.equal(resolveDirection(saved, '', name).direction.id, 'master')
+  // A name someone chose is left alone, and the old one finds nothing.
+  assert.equal(first('Editorial').directions[0].name, 'Editorial')
+  assert.throws(() => resolveDirection(first('Editorial'), '', 'Master'), /Choose a direction/)
+  assert.equal(first('Master', ['House Style']).directions[0].name, 'Master')
+  const both = first('House style', ['Master'])
+  assert.equal(resolveDirection(both, '', 'Master').direction.id, 'other-0')
 })
 test('memory accepts explicit, bounded decisions and leaves older directions empty', () => {
   const library = examples()

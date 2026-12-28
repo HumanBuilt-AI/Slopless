@@ -22,6 +22,7 @@ async function open(page: Page, count = 9, phone = false) {
   await page.goto('/')
   await btn('Skip to library').click()
   if (phone) await btn('Open navigation').click()
+  await page.getByRole('button', { name: /^Directions/ }).click()
   await btn('Point of View').click()
   return btn
 }
@@ -59,12 +60,16 @@ test('reduced motion leaves out the walk and a phone fits', async ({ page }) => 
   await expect(page.locator('.pov-wall')).toBeVisible()
   await expect(page.locator('.pov-world')).toBeHidden()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await btn('Library').click()
-  await expect(page.getByRole('heading', { name: 'All references' })).toBeVisible()
+  await btn('Directions').click()
+  await expect(page.getByRole('heading', { name: 'Directions' })).toBeVisible()
+  // The default direction wears its own poster, and the poster opens the page again.
+  await expect(page.locator('.mini-poster img')).not.toHaveCount(0)
+  await btn('See the poster for House style').click()
+  await expect(page.locator('.pov-poster')).toBeVisible()
 })
 test('a nearly empty library explains what the page needs', async ({ page }) => {
   const btn = await open(page, 2)
   await expect(page.getByText('Save at least three references')).toBeVisible()
   await btn('Go to your library').click()
-  await expect(page.getByRole('heading', { name: 'All references' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible()
 })

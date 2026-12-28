@@ -45,7 +45,7 @@ export function Consent({ id }: { id: string }) {
         return
       }
       // Leaving the page would cancel the clean-up, so redirect after it. A sign-in that could not
-      // be removed stays listed in Connect MCP and must not block the new one.
+      // be removed stays listed in this panel and must not block the new one.
       const { data, error } = await oauth.approveAuthorization(id, { skipBrowserRedirect: true })
       if (error) throw error
       await Promise.allSettled(earlier.map((g) => oauth.revokeGrant({ clientId: g.client.id })))

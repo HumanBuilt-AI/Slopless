@@ -1,6 +1,6 @@
 import { BriefDelivery } from './brief-delivery'
 import { ReferenceTransform } from './reference-transform'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -25,7 +25,11 @@ import {
 import { purposeLines, same, type Reference } from '@/lib/model'
 import { gutPreferences, gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
+import { pointOfView } from '@/lib/point-of-view'
 import { Editor, NewProject } from './forms'
+import { about } from './panel-about'
+import { AppIcon } from './app-icon'
+import { PosterPreview } from './point-of-view'
 import { GlassSurface } from './GlassSurface'
 import { ActionButton, Artwork, Brand, BriefCopyButton, Modal, useAction } from './shared'
 import { api, mcpLibrary, type State } from './client'
@@ -136,18 +140,27 @@ export function ProjectDirection({ library, project, save }: { project: string }
 
 export function Directions({
   library,
+  author,
   gutCheck,
   edit,
   brief,
+  pointOfView: openPointOfView,
 }: {
   library: State
+  author?: string
   gutCheck: () => void
   edit: (d?: Direction) => void
   brief: (name: string) => void
+  pointOfView: (id: string) => void
 }) {
   const s = library.settings
   const refs = optionsFor(library)
   const learned = gutSummary(gutPreferences(s.gutCheck))
+  // The default direction shows its own poster instead of a stack of pictures.
+  const main = useMemo(
+    () => pointOfView(library, s, resolveDirection(s, '').direction),
+    [library, s],
+  )
   return (
     <div className="direction-list">
       <p>
@@ -161,17 +174,27 @@ export function Directions({
           .filter((r): r is Reference => !!r)
         return (
           <article key={d.id}>
-            <button
-              className="mini-set"
-              onClick={() => edit(d)}
-              aria-label={'Edit references for ' + d.name}
-            >
-              {items.length ? (
-                items.slice(0, 3).map((r) => <Artwork key={r.id} item={r} />)
-              ) : (
-                <Plus />
-              )}
-            </button>
+            {main.ready && s.defaultId === d.id ? (
+              <button
+                className="mini-poster"
+                onClick={() => openPointOfView(d.id)}
+                aria-label={'See the poster for ' + d.name}
+              >
+                <PosterPreview pov={main} author={author} />
+              </button>
+            ) : (
+              <button
+                className="mini-set"
+                onClick={() => edit(d)}
+                aria-label={'Edit references for ' + d.name}
+              >
+                {items.length ? (
+                  items.slice(0, 3).map((r) => <Artwork key={r.id} item={r} />)
+                ) : (
+                  <Plus />
+                )}
+              </button>
+            )}
             <div className="summary">
               <h2>
                 {d.name} {s.defaultId === d.id && <span>Default</span>}
@@ -197,6 +220,10 @@ export function Directions({
               )}
             </div>
             <div className="actions">
+              <button className="btn" onClick={() => openPointOfView(d.id)}>
+                <AppIcon name="clapper" />
+                Point of View
+              </button>
               <button className="btn" onClick={() => edit(d)}>
                 <Pencil />
                 Edit
@@ -532,6 +559,7 @@ export function DirectionFlow({
                   <Modal
                     key="upload"
                     title="Add reference"
+                    about={about.upload}
                     icon="add"
                     wide
                     close={() => setUpload(false)}
@@ -562,6 +590,7 @@ export function DirectionFlow({
                   <Modal
                     key="project"
                     title="Create a project for your uploads"
+                    about={about.project}
                     icon="folder"
                     close={() => setUpload(false)}
                   >

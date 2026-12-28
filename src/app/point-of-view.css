@@ -1,6 +1,9 @@
+.pov,
+.mini-poster {
+  --shout: 'Big Shoulders Variable', 'Arial Narrow', sans-serif;
+}
 .pov {
   --bar: 60px;
-  --shout: 'Big Shoulders Variable', 'Arial Narrow', sans-serif;
   min-height: 100svh;
   background: #070706;
   color: #f1e8d9;
@@ -218,6 +221,26 @@
   justify-content: space-between;
   gap: 4cqw;
   font: 700 2.6cqw var(--text);
+}
+.mini-poster {
+  --wide: 132px;
+  flex: none;
+  border-radius: 6px;
+}
+.mini-poster .pov-poster {
+  border-radius: inherit;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 45%);
+  transition: scale 0.2s ease;
+}
+.mini-poster :is(.pov-poster, .pov-piece, .pov-piece img) {
+  animation: none;
+}
+.mini-poster:hover .pov-poster {
+  scale: 1.03;
+}
+/* Too small to read at this size. */
+.mini-poster small {
+  display: none;
 }
 @keyframes pov-fade {
   from {

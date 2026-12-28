@@ -11,7 +11,7 @@ async function open(token: string) {
     return { pass: readPass(token, finishedKey()), history: localStore().history! }
   }
   const key = process.env.SUPABASE_SECRET_KEY
-  if (!key) throw new Problem(503, 'Creative history is unavailable.')
+  if (!key) throw new Problem(503, 'Work is unavailable.')
   const pass = readPass(token, key)
   // The signature proves Slopless issued this pass to a verified account.
   return {
