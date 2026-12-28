@@ -36,7 +36,8 @@ export interface Store {
     options?: { keep?: boolean; confirmedIds?: string[] },
   ): Promise<void>
   addProject(name: string): Promise<void>
-  create(ref: Reference, bytes: Buffer, clip?: Buffer): Promise<void>
+  create(ref: Reference, bytes: Buffer, clip?: Buffer, original?: Buffer): Promise<void>
+  original?(ref: Reference): Promise<Buffer>
   update(ref: Reference): Promise<void>
   remove(ref: Reference): Promise<void>
   image(ref: Reference): Promise<Buffer>

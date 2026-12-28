@@ -16,6 +16,7 @@ export type State = Library & {
   briefs?: BriefSummary[] | null
   setupScope?: string
   settings: Settings
+  retainsOriginals?: boolean
   vision: boolean
   keyActive: boolean
 }
@@ -28,12 +29,13 @@ export async function authHeaders(init?: HeadersInit) {
   }
   return headers
 }
-export async function request(query = '', body?: unknown) {
+export async function request(query = '', body?: unknown, signal?: AbortSignal) {
   const headers = await authHeaders()
   if (body && !(body instanceof FormData)) headers.set('Content-Type', 'application/json')
   const res = await fetch('/api/library' + query, {
     cache: query.startsWith('?preview=') ? 'default' : 'no-store',
     headers,
+    signal,
     method: body ? 'POST' : 'GET',
     body: body instanceof FormData ? body : JSON.stringify(body),
   })

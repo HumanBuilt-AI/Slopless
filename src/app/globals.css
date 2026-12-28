@@ -2333,3 +2333,42 @@ button[role='switch'][aria-checked='false']::after {
 .beta-tag path {
   fill: currentColor;
 }
+
+.delivery,
+.project-guidelines {
+  flex: 1 0 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.delivery {
+  display: grid;
+  gap: 6px;
+}
+.downloads {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  align-items: baseline;
+}
+.downloads button {
+  min-height: 32px;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+.delivery .text-link,
+.project-guidelines summary {
+  font-size: 14px;
+  cursor: pointer;
+}
+.project-guidelines .stack {
+  max-width: 640px;
+  margin-block: 16px;
+}
+.project-guidelines textarea {
+  width: 100%;
+}
+.project-guidelines input {
+  max-width: 100%;
+}

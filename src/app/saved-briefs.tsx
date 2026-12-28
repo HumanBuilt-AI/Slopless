@@ -1,3 +1,4 @@
+import { BriefDelivery } from './brief-delivery'
 import './saved-briefs.css'
 import { useEffect, useState } from 'react'
 import { ArrowRight, FileText, ImageOff, LoaderCircle, Pencil, Trash2 } from 'lucide-react'
@@ -158,14 +159,25 @@ export function SavedBriefView({
       {brief ? (
         <>
           <BriefText text={brief.text} task={brief.task} />
+          {brief.portable && brief.portable.project === brief.project ? (
+            <BriefDelivery brief={{ ...brief.portable, text: brief.text }}>{null}</BriefDelivery>
+          ) : (
+            <BriefCopyButton
+              primary
+              kind="chat"
+              value={
+                'Historical text only. No files attached. Request any required originals before producing artwork.\n' +
+                brief.text
+              }
+            />
+          )}
           <div className="brief-copy">
-            <BriefCopyButton primary kind="chat" value={brief.text} />
             <button className="btn" onClick={() => reuse(brief)}>
               Use as a starting point <ArrowRight />
             </button>
             <p className="helper">
               This is the brief as it was generated. To use your current references and Direction,
-              or to copy it for a connected agent, use it as a starting point.
+              or to refresh the files and project guidelines, use it as a starting point.
             </p>
           </div>
         </>

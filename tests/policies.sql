@@ -24,6 +24,7 @@ grant select,insert,delete on storage.objects to authenticated;
 \ir ../supabase/migrations/20261226120000_saved_briefs.sql
 \ir ../supabase/migrations/20261227213904_slopless_creative_loops.sql
 \ir ../supabase/migrations/20261228105328_creative_history.sql
+\ir ../supabase/migrations/20261228150000_brief_originals.sql
 insert into auth.users values ('10000000-0000-0000-0000-000000000001'),('20000000-0000-0000-0000-000000000002');
 set role authenticated;
 set test.uid='10000000-0000-0000-0000-000000000001';
@@ -33,6 +34,19 @@ update public.slo_directions set revision=2;
 insert into public.slo_projects(name) values('Garden');
 insert into public.slo_refs(id,project,meta) values(gen_random_uuid(),'Garden','{}');
 insert into storage.objects values('slopless','10000000-0000-0000-0000-000000000001/test.jpg');
+insert into storage.objects values('slopless-originals','10000000-0000-0000-0000-000000000001/test.bin');
+do $$begin
+ assert (select count(*) from storage.objects where bucket_id='slopless-originals')=1;
+ begin
+   insert into storage.objects values('slopless-originals','20000000-0000-0000-0000-000000000002/test.bin');
+   raise exception 'Foreign original upload succeeded';
+ exception when insufficient_privilege then null;
+ end;
+end$$;
+set test.claims='{"is_anonymous":true}';
+do $$begin
+ assert not exists (select 1 from storage.objects where bucket_id='slopless-originals');
+end$$;
 set test.claims='{"client_id":"tool"}';
 insert into public.slo_tickets(digest,expires,project,note,source) values(repeat('a',64),189,'Garden','','');
 do $$begin

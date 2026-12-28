@@ -39,6 +39,8 @@ function database(folder: string) {
     db.exec("INSERT OR IGNORE INTO settings VALUES('setup_scope', lower(hex(randomblob(16))))")
     if (!db.prepare("SELECT 1 FROM pragma_table_info('refs') WHERE name='clip'").get())
       db.exec('ALTER TABLE refs ADD COLUMN clip BLOB')
+    if (!db.prepare("SELECT 1 FROM pragma_table_info('refs') WHERE name='original'").get())
+      db.exec('ALTER TABLE refs ADD COLUMN original BLOB')
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')
@@ -193,13 +195,13 @@ export function localStore(folder = defaultFolder(), token?: string): Store {
         throw error
       }
     },
-    async create(r, data, clip) {
+    async create(r, data, clip, original) {
       if (
         !db
           .prepare(
-            'INSERT INTO refs(id,meta,image,clip) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM projects WHERE name=? COLLATE BINARY)',
+            'INSERT INTO refs(id,meta,image,clip,original) SELECT ?,?,?,?,? WHERE EXISTS (SELECT 1 FROM projects WHERE name=? COLLATE BINARY)',
           )
-          .run(r.id, JSON.stringify(r), data, clip ?? null, r.project).changes
+          .run(r.id, JSON.stringify(r), data, clip ?? null, original ?? null, r.project).changes
       )
         throw conflict()
     },
@@ -215,6 +217,13 @@ export function localStore(folder = defaultFolder(), token?: string): Store {
     },
     async remove(r) {
       db.prepare('DELETE FROM refs WHERE id=?').run(r.id)
+    },
+    async original(r) {
+      const bytes = db
+        .prepare("SELECT original FROM refs WHERE id=? AND json_extract(meta,'$.project')=?")
+        .get(r.id, r.project)?.original
+      if (!(bytes instanceof Uint8Array)) throw new Problem(404, 'Original unavailable.')
+      return Buffer.from(bytes)
     },
     async image(r) {
       if (r.example) return demoImage(r.example)

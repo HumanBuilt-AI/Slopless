@@ -1,8 +1,9 @@
+import { filename, inventory, sheet, type Portable } from './portable'
 import { formatLines, pieceFormat } from './format'
 import { gutPreferences, gutSummary } from './gut-check'
 import { preferences } from './preferences'
 import { initialSettings, resolveDirection, type Settings } from './directions'
-import { isLogo, measuredOnly, purposeLines, type Reference } from './model'
+import { same, isLogo, measuredOnly, purposeLines, type Reference } from './model'
 import { automaticScope, referenceScope, selectReferences, type Selection } from './selection'
 
 // The first medium named decides. "Poster for our app" is print, "landing page for a poster shop" is not.
@@ -345,6 +346,25 @@ export function makeBrief(
       : null
   const still = isStill(task)
   const details = taskDetails(task)
+  const rules = settings.assignments.find((a) => same(a.project, project))?.guidelines || ''
+  const medium =
+    socialMedium(task) ||
+    (/\b(instagram|facebook|tiktok|social media)\b/i.test(task) &&
+      !/\b(website|dashboard|web app)\b/i.test(task))
+      ? 'social'
+      : printMedium(task)
+        ? 'print'
+        : /\b(website|web|homepage|landing page|dashboard|app)\b/i.test(task)
+          ? 'web'
+          : ''
+  const guidelines = rules
+    .split('\n')
+    .filter((line) => {
+      const scope = /^\s*\[(social|print|web)\]/i.exec(line)
+      return !scope || scope[1].toLowerCase() === medium
+    })
+    .join('\n')
+    .trim()
   const priority =
     'Follow the task, brand, design system, direction, approved decisions and reference notes before applying optional preferences. Preserve legibility' +
     (still ? '' : ' and clear controls') +
@@ -375,11 +395,20 @@ export function makeBrief(
     ? null
     : likelyLogo([...matches, ...candidates], project, task)
   const onlyLogos = matches.length > 0 && matches.every((r) => isLogo(r, project))
-  const logoLine = (r: Reference) =>
-    isLogo(r, project)
+  const logoLine = (r: Reference, portable = false) => {
+    if (sheet(r)) return 'Reference sheet — Ask for a standalone logo before placement.'
+    if (r.purpose?.inspirationOnly) return false
+    if (isLogo(r, project) && portable)
+      return (
+        'Brand logo — The designer marked this as the approved ' +
+        (r.logoVariant?.toLowerCase() || 'brand') +
+        ' logo. Place the original unchanged, preserving proportions. Never redraw or typeset it.'
+      )
+    return isLogo(r, project)
       ? 'Brand logo — The designer marked this as the brand’s approved logo. Place this exact file and leave it as it is, unless the task is to change the logo. Do not use any other version you find, such as one from an earlier exploration, chat or file, unless it is also marked here. It is a JPEG without transparency, so ask for the original if the piece needs a clear background or a vector.'
       : r.id === guess &&
-        'Possible logo — Going by its title or tags, this may be the brand’s logo.'
+          'Possible logo — Going by its title or tags, this may be the brand’s logo. Confirm it before use.'
+  }
   const size = (r: Reference) => {
     const print = printSize(r, task)
     return print && 'Print size — ' + print
@@ -388,11 +417,71 @@ export function makeBrief(
     measuredOnly(r)
       ? 'Observation — None yet. Only its colors were measured, so study the image itself.'
       : r.description && 'Observation — ' + r.description.replace(/\s*\n\s*/g, ' ')
-  const renderText = (captions: string[] = []) =>
-    [
+  const selected = matches.filter(
+    (r) => !project || same(r.project, project) || r.id.startsWith('starter-') || allowed.has(r.id),
+  )
+  const assets = inventory(project, selected, result.reference_ids)
+  const warnings: string[] = []
+  if (selected.length !== matches.length)
+    warnings.push('Other projects’ Direction picks were omitted. Select them explicitly to share.')
+  if (project && !result.omitLogo && !assets.some((a) => a.role === 'Official logo')) {
+    warnings.push(
+      refs.some((r) => isLogo(r, project))
+        ? 'Logo outside this selection. Pick it explicitly if needed.'
+        : 'No official logo marked. Add a standalone logo if needed.',
+    )
+  }
+  if (!selected.some((r) => !isLogo(r, project)) && candidates.length)
+    warnings.push(
+      'No matches. Pick references to include them. Other project previews stay out of downloads.',
+    )
+  if (rules && !guidelines)
+    warnings.push('No project rules matched this medium. Name the medium in the task.')
+  if (
+    assets.some((a) => a.role === 'Official logo' && !a.logoVariant) &&
+    /\b(light|dark|secondary) logo\b/i.test(task)
+  )
+    warnings.push('The requested logo variant is unconfirmed. Check the file before placement.')
+  if (
+    guidelines &&
+    ((/restrained|small type/i.test(guidelines) && /oversized|huge type/i.test(direction.prefer)) ||
+      (/no logo|without (?:a )?logo/i.test(guidelines) &&
+        assets.some((a) => a.role === 'Official logo')) ||
+      (/no logo|without (?:a )?logo/i.test(task) && /require.*logo|always.*logo/i.test(guidelines)))
+  )
+    warnings.push(
+      'Check conflicting guidance. The task takes priority over project rules, then Direction.',
+    )
+  const renderText = (captions: string[] = [], portable = false) => {
+    const matches = portable ? selected : result.matches
+    const candidates = portable ? [] : result.project_candidates
+    return [
       'Design brief · ' + (project || 'General'),
       task,
       '',
+      ...(portable && assets.length
+        ? [
+            'Attachments to verify',
+            ...assets.map(
+              (a, i) =>
+                filename(a, i) +
+                ' — ' +
+                a.role +
+                (a.logoVariant ? ' · ' + a.logoVariant : '') +
+                (a.original ? '' : ' · JPEG preview'),
+            ),
+            'Text alone carries no files. Verify you can inspect the attachments. Before finishing, ask for any missing required originals by name. Never substitute artwork.',
+            '',
+          ]
+        : []),
+      ...(guidelines
+        ? [
+            'Brand guidelines · Project settings',
+            guidelines,
+            'Explicit task instructions override these requirements. They take priority over the Direction and inferred preferences.',
+            '',
+          ]
+        : []),
       ...formatLines(task),
       '',
       priority,
@@ -407,7 +496,11 @@ export function makeBrief(
         : []),
       '',
       'Copy rules',
-      ...copyRules.map((rule) => '• ' + rule),
+      ...(portable
+        ? [
+            'Preserve supplied copy, names, dates, amounts and punctuation exactly. No invented claims or additional copy unless requested. Flag contradictions before production.',
+          ]
+        : copyRules.map((rule) => '• ' + rule)),
       '',
       'Direction — ' + direction.name + ' (' + origin + ')',
       ...(direction.prefer ? ['Favor — ' + direction.prefer] : []),
@@ -419,7 +512,7 @@ export function makeBrief(
           ]
         : []),
       ...(gut ? ['Gut Check · optional visual preferences. ' + gutSummary(gut)] : []),
-      ...(patterns
+      ...(patterns && (!portable || selected.length === result.matches.length)
         ? [
             'Recurring in starred references — ' +
               patterns +
@@ -436,18 +529,22 @@ export function makeBrief(
         ? 'References'
         : candidates.length
           ? 'No direct matches. Inspect the project previews below.'
-          : 'No matching references. Use the direction and checks below.',
+          : 'No matching references. Use the direction and checks.',
       ...matches.map((r, i) =>
         [
           captions[i] ?? i + 1 + '. ' + r.title,
           r.reason,
           ...purposeLines(r.purpose),
           r.note && 'Designer note — ' + r.note,
-          observationLine(r),
-          r.colors.length && 'Palette — ' + r.colors.join(' '),
-          logoLine(r),
+          !(portable && measuredOnly(r)) && observationLine(r),
+          r.colors.length && (portable ? 'Observed colors — ' : 'Palette — ') + r.colors.join(' '),
+          logoLine(r, portable),
+          r.required &&
+            !r.purpose?.inspirationOnly &&
+            !sheet(r) &&
+            'Place this actual image. Do not substitute another.',
           size(r),
-          r.source,
+          !portable && r.source,
         ]
           .filter(Boolean)
           .join('\n'),
@@ -484,13 +581,27 @@ export function makeBrief(
             '',
           ]
         : []),
-      ...(matches.length || candidates.length
+      ...(!portable && (matches.length || candidates.length)
         ? ['Using the images', ...imageRules.map((rule) => '• ' + rule), '']
         : []),
       'Design checks',
       ...checks.map((g) => '• ' + g.advice),
     ].join('\n')
+  }
+  const portable: Portable = {
+    project,
+    direction: direction.name,
+    guidelines,
+    assets,
+    warnings,
+    text: renderText(
+      assets.map((a, i) => filename(a, i) + ' · ' + a.title),
+      true,
+    ),
+  }
   return {
+    portable,
+    guidelines,
     direction,
     origin,
     ...result,

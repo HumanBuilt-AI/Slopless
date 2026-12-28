@@ -24,7 +24,10 @@ export default function Privacy() {
         <strong>Library.</strong> We store projects, images, source links, notes, tags, saved
         preferences, Directions, briefs you build in Slopless and analysis results to organize
         references, recommend designs and build briefs. Use only material you have permission to
-        share.
+        share. When original storage is enabled, new still images retain the uploaded file,
+        including embedded metadata. The app assembles brief downloads on your device. Review files
+        and project guidelines before sharing them. Copies you share outside Slopless remain with
+        the recipient.
       </p>
       <p>
         <strong>Support.</strong> In-app feedback includes your account ID, message, topic and
@@ -34,14 +37,14 @@ export default function Privacy() {
       <h2>When you connect Claude</h2>
       <p>
         Approving access lets Claude request project and Direction names, reference counts, notes,
-        preferences, analysis and selected images across your hosted library. A project choice
-        narrows a request but does not limit the account permission. Claude receives tool results
-        and handles them under its own policies.
+        preferences, project guidelines, analysis and selected images across your hosted library. A
+        project choice narrows a request but does not limit the account permission. Claude receives
+        tool results and handles them under its own policies.
       </p>
       <p>
-        A brief with images also includes a private link to each original image. A link works
-        without signing in and expires after 60 minutes, so avoid sharing a chat that contains one.
-        We record when each connected agent last made a request and show it under{' '}
+        A brief with images also includes a private link to each normalized JPEG preview. A link
+        works without signing in and expires after 60 minutes, so avoid sharing a chat that contains
+        one. We record when each connected agent last made a request and show it under{' '}
         <strong>Connect MCP</strong>.
       </p>
       <p>

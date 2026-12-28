@@ -29,7 +29,7 @@ The usual path is: save a few references, set your default Direction, preview a 
     id: 'reference',
     title: 'Adding references',
     also: 'reference upload image screenshot save picture png jpeg paste drop file size limit add megabytes video mp4 gif clip duplicate skipped same name twice',
-    text: `A reference is one saved image or short video plus your notes about it. Choose **Add reference**, or drop or paste a file anywhere in the library. Slopless accepts PNG and JPEG up to 4 MB and 24 megapixels, and GIF and MP4 up to 25 MB. An MP4 can run up to 2 minutes. Videos play when you open them, and your agent sees one still frame.
+    text: `A reference is one saved image or short video plus your notes about it. Choose **Add reference**, or drop or paste a file anywhere in the library. Slopless accepts PNG, JPEG and WebP up to 4 MB and 24 megapixels, static SVG shapes up to 1 MB, and GIF and MP4 up to 25 MB. An MP4 can run up to 2 minutes. Videos play when you open them, and your agent sees one still frame.
 
 A file with the same name as one already in the project is skipped. If it is a different picture, choose **Add anyway**.
 
@@ -86,7 +86,7 @@ Only you can add to it. Agents, reviews and stars never write to memory. To forg
     also: 'format code html image brief write good build task generate copy prompt any ai chat connected agent preview references chosen matches expected saved save find old earlier previous history',
     text: `A brief is the written guidance your agent reads before it designs. It combines your task, the Direction, the best matching references with your notes, and a few design checks. It also names the best way to make the piece, such as code for a website or an image for a hand-painted sign, and asks the agent to tell you if it can’t. To choose yourself, say it in the task, like "make one image, not a web page".
 
-Choose **Build brief** and describe the task. With **Slopless picks**, you get up to three matching references from the project, and you can tap any image you want left out. With **I’ll pick**, only the images you tap go in, in that order. Images from your Direction are listed there too. They join only if you pick them, or if the project has no references yet. **Copy for connected agent** gives you a short request to paste into an agent connected to Slopless, which then gets the brief and the images itself. **Copy for any AI chat** gives you the whole brief as plain text to use anywhere, even without a connection. It doesn't include the images. The references, the Direction and a test prompt for your agent are folded below the brief. If you change your references or Direction, copy a fresh prompt.
+Choose **Build brief** and describe the task. With **Slopless picks**, you get up to three matching references from the project, and you can tap any image you want left out. With **I’ll pick**, only the images you tap go in, in that order. Images from your Direction are listed there too. They join only if you pick them, or if the project has no references yet. **Copy for connected agent** gives you a short request to paste into an agent connected to Slopless, which then gets the brief and the images itself. **Copy for any AI chat** gives you the whole brief as plain text to use anywhere, even without a connection. Text alone doesn't include images. Attach the downloaded PDF and any required originals, or unzip Brief + assets and attach the images directly. The references, the Direction and a test prompt for your agent are folded below the brief. If you change your references or Direction, copy a fresh prompt.
 
 Every brief you generate for a project is saved there, under **Briefs** beside **References**. Open one to copy, rename or delete it. It stays exactly as it was generated. **Use as a starting point** fills in the form again so you can change it and make a new one. A brief without a project isn't saved.`,
   },
@@ -96,9 +96,9 @@ Every brief you generate for a project is saved there, under **Briefs** beside *
     also: 'logo brand mark wordmark switch this is our logo possible guess use my logo',
     text: `Open a reference and turn on **This is our logo**, then save. You can also turn it on while adding one. Slopless then adds that image to briefs for its project, beside the three matches, and tells your agent to place that exact file. A small **Logo** label shows on its card.
 
-You can mark more than one, such as a light and a dark version. A brief includes up to three, newest first. With **I’ll pick**, the logo goes in only if you pick it. If nothing is marked, Slopless guesses from titles and tags and calls it a possible logo.
+You can mark more than one, such as a light and a dark version. An automatic brief prefers the requested version or the primary logo. Otherwise it includes up to three, newest first. With **I’ll pick**, the logo goes in only if you pick it. If nothing is marked, Slopless guesses from titles and tags and calls it a possible logo.
 
-Slopless keeps a JPEG copy, so a clear background becomes white. Keep the original file for your agent when that matters.`,
+MCP uses a JPEG preview. Brief + assets includes the original when available. If preflight shows only a preview, attach the original yourself.`,
   },
   {
     id: 'gut',

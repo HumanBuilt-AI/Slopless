@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { projectName } from './model'
+import { portableSchema } from './portable'
 import { selectionLimit } from './selection'
 
 const id = z.string().min(1).max(128)
@@ -18,6 +19,7 @@ export const briefBody = z.object({
   direction: projectName,
   images: z.array(z.object({ id, title: z.string().max(100), preview: z.boolean() })).max(40),
   choices,
+  portable: portableSchema.optional(),
 })
 export const briefInput = briefBody.extend({
   id: z.uuid(),

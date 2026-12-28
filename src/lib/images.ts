@@ -1,4 +1,5 @@
 import sharp from 'sharp'
+import { originalFormat } from './original'
 import OpenAI from 'openai'
 import { z } from 'zod'
 import { zodTextFormat } from 'openai/helpers/zod'
@@ -93,11 +94,12 @@ export async function describeSaved(image: Buffer) {
   return seen
 }
 export async function describe(buffer: Buffer, vision: boolean) {
+  const original = await originalFormat(buffer)
   let data: Buffer, raw: Buffer, width: number, height: number
   try {
     const src = sharp(buffer, { limitInputPixels: 24_000_000, failOn: 'warning' })
     const meta = await src.metadata()
-    if (!['png', 'jpeg'].includes(meta.format) || (meta.pages && meta.pages > 1)) throw Error()
+
     const dimensions = meta.autoOrient
     width = dimensions.width
     height = dimensions.height
@@ -191,6 +193,7 @@ export async function describe(buffer: Buffer, vision: boolean) {
   }
   return {
     data,
+    original,
     info: {
       width,
       height,

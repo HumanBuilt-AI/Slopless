@@ -10,6 +10,7 @@ test('deletion requires a recent first-party session, cleans only owned images a
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_test'
   process.env.SUPABASE_SECRET_KEY = 'sb_secret_test'
   delete process.env.VERCEL_ENV
+  process.env.SLOPLESS_ORIGINALS = '1'
   const { DELETE } = await import('../src/app/api/account/route')
   const calls: string[] = []
   let files = [{ name: 'test.jpg', id: '123' }]
@@ -24,6 +25,7 @@ test('deletion requires a recent first-party session, cleans only owned images a
     if (path === '/auth/v1/user' || path === account) return Response.json(user)
     if (path === '/rest/v1/slo_profiles') return Response.json([])
     if (path === '/auth/v1/logout') return new Response(null, { status: 204 })
+    if (path === '/storage/v1/object/list/slopless-originals') return Response.json([])
     if (path === '/storage/v1/object/list/slopless') {
       assert.equal((await request.json()).prefix, user.id)
       return Response.json(files)
@@ -76,6 +78,7 @@ test('deletion requires a recent first-party session, cleans only owned images a
     'GET /rest/v1/slo_profiles',
     'GET ' + account,
     'POST /auth/v1/logout',
+    'POST /storage/v1/object/list/slopless-originals',
     'POST /storage/v1/object/list/slopless',
     'DELETE /storage/v1/object/slopless',
     'POST /storage/v1/object/list/slopless',

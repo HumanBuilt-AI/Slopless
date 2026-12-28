@@ -8,6 +8,7 @@ import { briefInput, briefTitle, summarize } from '@/lib/briefs'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { access, failure } from '@/lib/server'
+import { originalFormat } from '@/lib/original'
 import { ticket } from '@/lib/store'
 import { describe, describeSaved } from '@/lib/images'
 import {
@@ -62,6 +63,26 @@ export async function GET(req: Request) {
     const saved = query.get('brief')
     if (saved) return json(await store.brief(z.uuid().parse(saved)))
     const library = await store.list()
+    const asset = query.get('asset')
+    if (asset) {
+      const ref = find(library.references, asset)
+      if (ref.project !== query.get('project'))
+        throw new Problem(409, 'Reference moved. Rebuild the brief.')
+      const original = query.get('original')
+      if (original && (!store.original || original !== ref.original))
+        throw new Problem(404, 'Original unavailable.')
+      const bytes = original ? await store.original!(ref) : await store.image(ref)
+      if ((await originalFormat(bytes)) !== (original || 'jpg'))
+        throw new Problem(422, 'File format changed.')
+      return new Response(new Uint8Array(bytes), {
+        headers: {
+          'Content-Type': 'application/octet-stream',
+          'Content-Disposition': 'attachment',
+          'X-Content-Type-Options': 'nosniff',
+          'Cache-Control': 'private, no-store',
+        },
+      })
+    }
     const image = query.get('image')
     if (image) {
       const bytes = await store.image(find(library.references, image))
@@ -84,6 +105,7 @@ export async function GET(req: Request) {
       settings: currentSettings(await store.settings(), library),
       gutPreview,
       setupScope: store.setupScope,
+      retainsOriginals: !!store.original,
       vision: !store.guest && Boolean(process.env.OPENAI_API_KEY),
       keyActive: store.key?.('state') ?? false,
     })
@@ -146,6 +168,8 @@ export async function POST(req: Request) {
           source: true,
           tags: true,
           logo: true,
+          logoVariant: true,
+          required: true,
         })
         .parse({
           title: data.get('title'),
@@ -154,8 +178,12 @@ export async function POST(req: Request) {
           purpose: data.has('purpose') ? JSON.parse(String(data.get('purpose'))) : undefined,
           source: data.get('source') || '',
           tags: JSON.parse(String(data.get('tags') || '[]')),
-          logo: data.get('logo') === 'true' || undefined,
+          logo: (!lock && !data.has('clip') && data.get('logo') === 'true') || undefined,
+          logoVariant: data.get('logoVariant') || undefined,
+          required: data.get('required') === 'true' || undefined,
         })
+      if (!form.logo) delete form.logoVariant
+      if (form.logo || form.purpose?.inspirationOnly || lock) delete form.required
       const project = requireProject(projects, form.project)
       const name = uploadName(String(data.get('file') || ''))
       if (data.get('repeated') !== 'true' && alreadySaved(references, project, name))
@@ -168,10 +196,12 @@ export async function POST(req: Request) {
       const id = clip && store.kind === 'hosted' ? z.uuid().parse(data.get('id')) : randomUUID()
       const video =
         clip && store.kind === 'local' ? await readClip(data.get('video'), clip) : undefined
-      const { info, data: bytes } = await describe(
-        Buffer.from(await file.arrayBuffer()),
-        !store.guest && data.get('vision') === 'true',
-      )
+      const originalBytes = Buffer.from(await file.arrayBuffer())
+      const {
+        info,
+        data: bytes,
+        original,
+      } = await describe(originalBytes, !store.guest && data.get('vision') === 'true')
       const ref: Reference = {
         ...form,
         project,
@@ -180,11 +210,12 @@ export async function POST(req: Request) {
         id,
         ...(name && { file: name }),
         ...(clip && { clip }),
+        ...(store.original && !clip && { original }),
         starred: false,
         created: new Date().toISOString(),
       }
       if (lock) await ticket(store, upload, true)
-      await store.create(ref, bytes, video)
+      await store.create(ref, bytes, video, ref.original ? originalBytes : undefined)
       return json(ref)
     }
     const body = await req.json()
@@ -322,6 +353,9 @@ export async function POST(req: Request) {
         ...input,
         project: requireProject(projects, input.project ?? ref.project),
       }
+      if (!next.logo || (Object.hasOwn(body.changes, 'logo') && !input.logoVariant))
+        delete next.logoVariant
+      if (next.logo || next.purpose?.inspirationOnly) delete next.required
       await store.update(next)
       return json(next)
     }
