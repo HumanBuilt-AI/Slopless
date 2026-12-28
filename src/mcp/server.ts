@@ -12,7 +12,8 @@ import {
 } from './creative-loop'
 import { generate, providers } from './generate'
 import { z } from 'zod'
-import sharp from 'sharp'
+import { styleImage } from './style-image'
+import { director } from './autonomy'
 import { currentSettings, resolveDirection } from '../lib/directions'
 import { digest, invite, demoImage, linkMinutes, type Store } from '../lib/store'
 import {
@@ -172,14 +173,11 @@ async function loadBrief(
 async function readImage(store: Store, r: Reference, size: number) {
   try {
     const bytes = r.example ? await demoImage(r.example) : await store.image(r)
-    const data = await sharp(bytes)
-      .resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true })
-      .jpeg({ quality: size > 880 ? 91 : 82 })
-      .toBuffer()
+    const data = await styleImage(bytes, size)
     return {
       type: 'image' as const,
       mimeType: 'image/jpeg' as const,
-      data: data.toString('base64'),
+      data,
     }
   } catch {
     // A missing object must not change the IDs or captions of the remaining images.
@@ -341,6 +339,19 @@ export function createSloplessServer(store: Store, origin: string) {
         inputSchema: {
           ...selectionFields,
           ...planFields,
+          execution: z
+            .enum(['agent', 'autonomous'])
+            .default('agent')
+            .describe(
+              'Autonomous runs in the background with separate paid Claude planning and visual reviews. Requires opt-in saving, final checkpoint, preview and explicit approval of both providers.',
+            ),
+          preview_id: z
+            .string()
+            .length(64)
+            .optional()
+            .describe(
+              'Required for autonomous start. Copy the approved free preview ID. Never replay a start.',
+            ),
           save_history: z
             .boolean()
             .default(false)
@@ -356,6 +367,8 @@ export function createSloplessServer(store: Store, origin: string) {
       },
       async ({
         action,
+        execution,
+        preview_id,
         save_history,
         branch_from,
         concepts,
@@ -383,6 +396,25 @@ export function createSloplessServer(store: Store, origin: string) {
           style_ids.some((id) => !rows.some((row) => row.id === id))
         )
           throw Error('Refresh the brief and choose distinct references from this selection.')
+        let background
+        if (execution === 'autonomous') {
+          const owner = store.generationOwner
+          const model = director(owner)
+          if (!owner || !model)
+            throw Error('Autonomous generation is not enabled for this account.')
+          if (Buffer.byteLength(brief.text) > 32000)
+            throw Error('Shorten the brief for autonomous generation.')
+          const hashes = await Promise.all(
+            style_ids.map(async (id) => {
+              const ref = rows.find((r) => r.id === id)!
+              const bytes = ref.example ? await demoImage(ref.example) : await store.image(ref)
+              // Hash original bytes. Different worker platforms may encode a JPEG differently.
+              await styleImage(bytes)
+              return digest(bytes.toString('base64'))
+            }),
+          )
+          background = { owner, model, hashes, preview_id }
+        } else if (preview_id) throw Error('Use execution autonomous with a background preview ID.')
         const result = await startLoop(
           loops,
           {
@@ -410,6 +442,7 @@ export function createSloplessServer(store: Store, origin: string) {
                 })),
               }
             : undefined,
+          background,
         )
         return output({
           ...result,

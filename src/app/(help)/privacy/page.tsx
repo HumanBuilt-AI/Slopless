@@ -59,6 +59,14 @@ export default function Privacy() {
         snapshot remains until you delete that session or account, even if you remove a project or
         reference. Copying a branch prompt includes saved content. Review it before sharing.
       </p>
+      <p>
+        <strong>Background runs.</strong> When you approve an autonomous session, Slopless saves it
+        in Creative history. Anthropic receives your brief, selected references and generated
+        artwork for planning and visual review. OpenAI or Google receives the generation prompts,
+        selected references and any generated image chosen for editing. Closing the app leaves the
+        run active. Stop it in Creative history to prevent further requests. A request already sent
+        may still be billed.
+      </p>
       <h2>Services that process data</h2>
       <p>
         <strong>Vercel and Supabase</strong> provide hosting, authentication, database and file

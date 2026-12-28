@@ -13,6 +13,13 @@ export type HistoryBrief = {
   parent?: Parent
 }
 export type HistoryStart = HistoryBrief & {
+  autonomous?: {
+    model: string
+    claude_requests: number
+    image_attempts: number
+    image_estimate_usd: number | null
+    claude_estimate_usd: number | null
+  }
   provider: string
   concepts: number
   target: number
@@ -23,10 +30,17 @@ export type HistoryStart = HistoryBrief & {
 }
 export type HistoryEvent =
   | {
+      kind: 'plan'
+      attempt: 0
+      concepts: { name: string; rationale: string; prompt: string }[]
+      claudeTokens: { input: number; output: number }
+    }
+  | {
       kind: 'request'
       attempt: number
       prompt: string
       name?: string
+      rationale?: string
       from?: number
       refinement: boolean
       mode: string
@@ -40,6 +54,7 @@ export type HistoryEvent =
     }
   | {
       kind: 'review'
+      claudeTokens?: { input: number; output: number }
       attempt: number
       score: number
       eligible: boolean

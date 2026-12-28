@@ -135,7 +135,7 @@ export async function cloudStore(
         ? cloudHistory(url, process.env.SUPABASE_SECRET_KEY, user.id)
         : undefined,
     loops:
-      mcp && !user.is_anonymous && process.env.SUPABASE_SECRET_KEY
+      !user.is_anonymous && process.env.SUPABASE_SECRET_KEY
         ? loopStore(url, process.env.SUPABASE_SECRET_KEY, user.id)
         : undefined,
     guest: !!user.is_anonymous,
@@ -313,6 +313,27 @@ export async function cloudStore(
       ).maybeSingle()
       check(error)
       return data
+    },
+  }
+}
+
+// Dedicated worker, no browser session or OAuth token. Only load named files
+// from the owner's folder after the job's approved reference list is checked.
+export function cloudWorker(url: string, key: string, id: string) {
+  const owner = z.uuid().parse(id)
+  const admin = createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  return {
+    owner,
+    loops: loopStore(url, key, owner),
+    history: cloudHistory(url, key, owner),
+    async image(ref: string) {
+      const { data, error } = await admin.storage
+        .from('slopless')
+        .download(owner + '/' + z.uuid().parse(ref) + '.jpg')
+      if (error || !data) throw Error('Reference unavailable.')
+      return Buffer.from(await data.arrayBuffer())
     },
   }
 }

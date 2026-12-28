@@ -1,0 +1,38 @@
+# Creative Loop Phase 3
+
+A connected MCP agent previews and starts an autonomous session. A separate Node process reads the approved work from the existing loop record. It keeps going after the client disconnects. Open **Creative history** to see the concepts, compare artwork, read critiques or stop the run. Your final pick stays separate from Claude’s ranking.
+
+## Free preview
+
+> Use my Slopless project Half Acre Club. Get a design brief for a pea shoot subscription poster. Select one botanical reference and show it to me. Preview start_creative_loop with execution autonomous, save_history true, checkpoint final, OpenAI, one concept, no refinements, max_calls 1 and target 90. Show both provider limits, what will be shared and the estimated cost. Preview only. Do not start or generate.
+
+A preview checks the current selection without saving or contacting either paid API. An approved single-image session can use one image request and two Claude requests. The pilot allows at most four image attempts and five Claude requests per session. The one planning request covers all concepts. Each returned image gets one critique. These are separate API bills. Optional estimates multiply configured unit prices by the maximum number of requests. Missing prices stay unknown. These limits apply to one session and cannot enforce a dollar cap or limit other sessions. Set provider spending controls before enabling the pilot.
+
+After explicit approval of the plan, sharing, saving and both charges, the agent repeats the arguments with the returned `preview_id`, `action: "start"` and `approved: true`. The ID binds the owner, previous revision, brief, original image hashes, settings and quote. It prevents a stale or duplicate start. The client still asserts user approval, so keep MCP confirmation enabled. The agent may check `creative_loop_status` or stop using `stop_loop_id`. It cannot submit scores or generation steps for an autonomous session. Existing agent-led runs remain the default.
+
+## Run the worker
+
+Use the same revision as the web app, Node 24 or later, and `npm ci --include=dev` for the TypeScript runner. Use a **separate, always-on server process** for hosted runs. Deploying the Next.js website alone will not start the worker. Local SQLite testing requires the computer running the worker to stay awake.
+
+1. Use the Phase 1 and 2 database migrations already described in the README. No new tables, functions or grants are required. Keep the web and worker environments on the same Supabase project. Keep preview environments separate.
+2. Set the following server environment variables in your hosting platform. The standalone worker reads its process environment. It does not load a Next.js environment file automatically.
+3. Start `npm run creative:worker` on the worker host. Enable the web allowlist only when the worker is ready. Restart the web app, refresh the MCP connection and try the free preview above.
+4. Check Creative history after an explicitly approved test. The worker polls every ten seconds when idle. For an external scheduler, `npm run creative:worker -- --once` processes at most one step per configured account. Allow time for provider calls and schedule often enough to finish within the one-hour session window.
+
+| Setting | Where | Purpose |
+| --- | --- | --- |
+| `SLOPLESS_IMAGE_USERS`, `SLOPLESS_AUTONOMOUS_USERS` | Both | Comma-separated account UUIDs. The pilot requires membership in both lists. Use only `local` for trusted SQLite testing. |
+| `SLOPLESS_CLAUDE_MODEL` | Both | Same Claude model ID with vision and forced tool use enabled. |
+| `ANTHROPIC_API_KEY` | Worker only | Claude planning and critique. |
+| `OPENAI_API_KEY` or `GEMINI_API_KEY` | Both | Match the approved image providers. |
+| `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Both, hosted only | Existing project URL and server-only secret. The worker scopes all reads and writes to its configured owner. |
+| `SLOPLESS_DATA_DIR` | Both, local only | Same absolute directory for the single-user SQLite library. Leave hosted settings unset. |
+| `SLOPLESS_CLAUDE_ESTIMATE_USD`, `SLOPLESS_OPENAI_ESTIMATE_USD`, `SLOPLESS_GEMINI_ESTIMATE_USD` | Both, optional | Average per-request estimates for the preview and history. |
+
+Never put secret keys into a prompt, a public variable, source control or an image. The server sends the saved brief and approved references to Claude. Claude sees each generated WebP during review. The image provider receives the prompt and selected references. A refinement also includes the strongest eligible source WebP. If all prior attempts were disqualified, the worker starts a correction from the references without reusing rejected pixels. A changed or missing reference interrupts the job. Branch prompts remain agent-led in this pilot.
+
+## Recovery and shutdown
+
+Each paid operation reserves a revision before contacting a provider. Concurrent workers cannot both claim the same call. Failed requests, invalid critiques and claims stranded for five minutes stop the session without a paid retry. Check both provider dashboards before deciding to start a new session. Stopping a run prevents the next claim. An already reserved operation can still cost money and its late result will be discarded. Disable new admissions on the web server first, then finish or stop outstanding sessions before removing worker credentials.
+
+Run `node --import tsx --test tests/autonomous.test.ts` to exercise disconnects, restarts, storage isolation, spending limits and interrupted work with fake providers. The browser checks live in `tests/creative-history.spec.ts`.

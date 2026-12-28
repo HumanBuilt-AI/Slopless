@@ -79,3 +79,68 @@ test('compare a refinement, save a human pick and revisit it on mobile', async (
     true,
   )
 })
+
+test('monitor and stop an autonomous session without starting another request', async ({
+  page,
+}) => {
+  const s = {
+    id: '86ed2bd5-0c14-4ebd-bbff-95e32ecb7710',
+    task: 'A botanical print',
+    project: 'Garden',
+    created: Date.now(),
+    phase: 'ready',
+    version: 1,
+    events: [] as object[],
+    winner: null,
+    choice: null,
+    brief: {
+      provider: 'openai',
+      direction: 'Master',
+      references: [],
+      text: 'Botanical print',
+      max_calls: 3,
+      expires: Date.now() + 3600000,
+      autonomous: {
+        model: 'claude-test',
+        claude_requests: 4,
+        image_attempts: 3,
+        claude_estimate_usd: 0.08,
+        image_estimate_usd: 0.3,
+      },
+    },
+  }
+  await page.route('**/api/library', (r) =>
+    r.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
+  )
+  let stops = 0
+  await page.route('**/api/library?history', (r) => {
+    const a = r.request().postDataJSON()
+    if (a.action === 'stop_autonomous') {
+      expect(a.id).toBe(s.id)
+      stops++
+      s.phase = 'stopped'
+      s.version++
+      return r.fulfill({ json: { ok: true } })
+    }
+    return r.fulfill({ json: a.action === 'list' ? [s] : s })
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Creative history' }).click()
+  await page.getByRole('button', { name: /A botanical print/ }).click()
+  await page.getByText(/Background run ·/).click()
+  await expect(page.getByText(/4 Claude requests/)).toBeVisible()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect(page.getByText(/You can close this page/)).toBeVisible()
+  expect(await page.locator('.ch').evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(
+    true,
+  )
+  s.events.push({ kind: 'request', attempt: 1, name: 'Ink', prompt: 'A linocut' })
+  s.phase = 'generating'
+  s.version++
+  await expect(page.getByText(/Generating attempt 1/)).toBeVisible({ timeout: 15000 })
+  page.once('dialog', (dialog) => dialog.accept())
+  await page.getByRole('button', { name: 'Stop run' }).click()
+  await expect(page.getByText('Run stopped.')).toBeVisible()
+  expect(stops).toBe(1)
+  await expect(page.getByRole('button', { name: 'Stop run' })).toHaveCount(0)
+})

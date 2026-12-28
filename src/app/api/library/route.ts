@@ -100,7 +100,21 @@ export async function POST(req: Request) {
     if (new URL(req.url).searchParams.has('history')) {
       if (store.guest || !store.history)
         throw new Problem(403, 'Creative history is unavailable for this account.')
-      const result = await historyRequest(store.history, await req.json())
+      const action = await req.json()
+      if (action?.action === 'stop_autonomous') {
+        const id = z.uuid().parse(action.id)
+        const session = await store.history.get(id)
+        if (!store.loops || !session?.brief.autonomous)
+          throw new Problem(404, 'Background session unavailable.')
+        const { status } = await import('@/mcp/creative-loop')
+        try {
+          await status(store.loops, id)
+        } catch {
+          throw new Problem(409, 'Session changed. Refresh to check its progress.')
+        }
+        return json({ ok: true })
+      }
+      const result = await historyRequest(store.history, action)
       return result instanceof Response ? result : json(result)
     }
     if (new URL(req.url).searchParams.has('images'))
