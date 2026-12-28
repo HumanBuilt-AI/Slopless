@@ -127,8 +127,14 @@ const reviewSteps =
   'Report concrete observations against each ID with review_design. Mark a check unavailable if you could not do it, and not_applicable with a reason if the piece has nothing for it to test. ' +
   'Only fix issues within the requested scope. After a change inspect again with a new revision and the prior snapshot.'
 export const reviewInstructions = instructions + ' ' + reviewSteps
+// Sent with each brief and prompt. The server instructions leave it out because some clients cut them short.
+const repairSteps =
+  'For each issue, try the smallest change that would settle it and compare that render with the original. Keep the change only if it is clearly better. ' +
+  'Stop after two rounds of fixes, even if issues remain, unless the user asks for more. A creative loop follows its own approved limits. ' +
+  'Finish with a short summary of what changed, what you kept on purpose, what is unresolved and what you could not check. ' +
+  'Then ask the user what they think of the result. A passing review or no reply is not approval. Never say the user approved or said something they did not.'
 export const instructionsFor = (task: string) =>
-  isStill(task) ? stillInstructions + ' ' + reviewSteps : reviewInstructions
+  [isStill(task) ? stillInstructions : instructions, reviewSteps, repairSteps].join(' ')
 
 // Every design has something to look at and wording to check, so these can't be skipped.
 const required = ['desktop', 'hierarchy', 'facts']
