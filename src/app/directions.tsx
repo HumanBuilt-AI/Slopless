@@ -191,7 +191,7 @@ export function Directions({
               </h2>
               <p>
                 {d.prefer ||
-                  d.learned?.map((l) => l.text).join(' ') ||
+                  d.learned?.map((l) => l.text.replace(/[^.!?…]$/, '$&.')).join(' ') ||
                   (!items.length
                     ? 'Choose references or describe how you like to design.'
                     : items.map((r) => r.title).join(' · '))}
