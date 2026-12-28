@@ -11,8 +11,11 @@ const critique = z.strictObject({
   preserve: reviewFields.preserve,
   change: reviewFields.change,
 })
-export const directions = (count: number) =>
-  z.strictObject({ concepts: z.array(concept).length(count) })
+// Gemini omits string limits from its wire schema. Allow a full history note
+// for the rationale, which is never sent to the image provider.
+const geminiConcept = concept.extend({ rationale: z.string().trim().min(1).max(600) })
+export const directions = (count: number, gemini = false) =>
+  z.strictObject({ concepts: z.array(gemini ? geminiConcept : concept).length(count) })
 const tokenCount = z.number().int().nonnegative()
 const geminiResponse = z.object({
   candidates: z
@@ -26,7 +29,9 @@ const geminiResponse = z.object({
     )
     .length(1),
   usageMetadata: z.object({
-    promptTokenCount: tokenCount,
+    promptTokenCount: tokenCount.optional(),
+    totalTokenCount: tokenCount.optional(),
+    toolUsePromptTokenCount: z.literal(0).optional(),
     candidatesTokenCount: tokenCount,
     thoughtsTokenCount: tokenCount.optional(),
   }),
@@ -42,7 +47,7 @@ export async function askDirector(
   const gemini = directorProvider(model) === 'gemini'
   const instructions = JSON.stringify({ brief, style_reference_count: references.length })
   const maxTokens = planning ? 4096 : 1500
-  const schema = planning ? directions(task.count) : critique
+  const schema = planning ? directions(task.count, gemini) : critique
   const name = planning ? 'submit_concepts' : 'submit_review'
   const image = (data: string, media_type: string) => ({
     type: 'image',
@@ -110,16 +115,22 @@ export async function askDirector(
     )
     if (!response.ok) throw Error('Gemini director request failed.')
     const { candidates, usageMetadata: usage } = geminiResponse.parse(await response.json())
+    // No tools are enabled. Some responses report only the total and output
+    // components. Never infer free usage or release the spending reservation.
+    const output = usage.candidatesTokenCount + (usage.thoughtsTokenCount ?? 0)
+    const input = usage.promptTokenCount ?? (usage.totalTokenCount ?? 0) - output
+    if (
+      input <= 0 ||
+      (usage.totalTokenCount !== undefined && usage.totalTokenCount !== input + output)
+    )
+      throw Error('Invalid Gemini director token counts.')
     const text = candidates[0].content.parts
       .filter((p) => !p.thought)
       .map((p) => p.text)
       .join('')
     return {
       value: schema.parse(JSON.parse(text)),
-      usage: {
-        input_tokens: usage.promptTokenCount,
-        output_tokens: usage.candidatesTokenCount + (usage.thoughtsTokenCount ?? 0),
-      },
+      usage: { input_tokens: input, output_tokens: output },
     }
   }
   const gateway = model.startsWith('anthropic/')
