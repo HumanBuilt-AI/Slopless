@@ -17,7 +17,8 @@ import {
   type GutRunning,
 } from '../src/lib/gut-check'
 import { deck } from '../src/lib/gut-deck'
-import { initialSettings } from '../src/lib/directions'
+import { currentSettings, initialSettings } from '../src/lib/directions'
+import { randomPair } from '../src/lib/gut-pairs'
 import { localStore } from '../src/lib/local'
 import { makeBrief } from '../src/lib/brief'
 import { examples } from '../src/lib/examples'
@@ -356,4 +357,22 @@ test('votes add up on the server without a revision and survive edits made elsew
   assert.deepEqual(saved.gutCheck.scores.tone, [3, 0])
   assert.deepEqual(saved.gutCheck.scores.shape, [0, 2])
   assert.equal(saved.directions[0].prefer, 'Big type')
+
+  const pair = randomPair('tone', [])
+  const example = { pair, side: 0 }
+  const shown = await (
+    await add({ count: 1, scores: { tone: [1, 0] }, examples: [example] })
+  ).json()
+  assert.deepEqual(shown.gutEvidence, [example])
+  // An editor opened earlier leaves the evidence out. Saving it must not clear the designs.
+  const edited = { ...shown, gutEvidence: undefined }
+  const kept = await (await post({ action: 'directions', settings: edited })).json()
+  assert.deepEqual(kept.gutEvidence, [example])
+  const cleared = await (
+    await post({ action: 'gut-check', revision: kept.revision, result: null })
+  ).json()
+  assert.equal(cleared.gutEvidence, undefined)
+  // Evidence this version cannot read is ignored, never a locked library.
+  const strange = { ...initialSettings(), gutEvidence: [{ photo: 'new-kind' }] }
+  assert.equal(currentSettings(strange, examples()).gutEvidence, undefined)
 })

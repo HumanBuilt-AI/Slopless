@@ -4,8 +4,21 @@ import { tasks } from '../src/lib/gut-deck'
 import { drawDesign } from '../src/lib/gut-art'
 import { layouts } from '../src/lib/gut-layouts'
 import { axisKeys, familyAxes, pairSchema, randomPair, usabilityAxes } from '../src/lib/gut-pairs'
-import { addGutChanges, gutPreferences } from '../src/lib/gut-check'
-import { react, readSession, startSession, undo, type GutCard } from '../src/lib/gut-session'
+import {
+  addExamples,
+  addGutChanges,
+  examplesOf,
+  examplesPerTrait,
+  gutPreferences,
+} from '../src/lib/gut-check'
+import {
+  react,
+  readSession,
+  recentExamples,
+  startSession,
+  undo,
+  type GutCard,
+} from '../src/lib/gut-session'
 
 test('every trait can be compared, and each pair draws two different designs', () => {
   const seen = new Set<string>()
@@ -60,7 +73,10 @@ test('a session never ends, returns every match and restores at any point', () =
     // Undo shows the same card again and takes back its points.
     const back = undo(next)
     assert.deepEqual(back.queue[0], card)
-    assert.deepEqual(back.unsaved, s.unsaved)
+    assert.deepEqual(back.unsaved.scores, s.unsaved.scores)
+    assert.equal(back.unsaved.count, s.unsaved.count)
+    // Only the latest hundred designs wait to be saved, so past that the oldest is let go.
+    if ((s.unsaved.examples?.length ?? 0) < 100) assert.deepEqual(back.unsaved, s.unsaved)
     assert.deepEqual(back.waiting, s.waiting)
     s = next
   }
@@ -88,4 +104,47 @@ test('unusable drafts are ignored', () => {
   assert.equal(readSession(null), null)
   assert.equal(readSession({ ...startSession(), queue: [] }), null)
   assert.equal(readSession({ order: [1], votes: [2] }), null)
+})
+
+test('every learned trait keeps the designs that won, and undo takes one back out', () => {
+  let s = startSession()
+  const wins = new Map<string, string[]>()
+  // Someone who always prefers the first version of a trait.
+  for (let n = 0; n < 200; n++) {
+    const [card] = s.queue
+    const after = react(s, card.side === 0 ? 2 : 0)
+    const added = after.unsaved.scores[card.pair.axis]?.[0] ?? 0
+    if (added > (s.unsaved.scores[card.pair.axis]?.[0] ?? 0)) {
+      const won = after.unsaved.examples!.at(-1)!
+      assert.equal(won.pair.axis, card.pair.axis)
+      assert.equal(
+        won.side,
+        0,
+        'the winner shows the preferred version, even when the loser is rated last',
+      )
+      const list = wins.get(card.pair.axis) ?? []
+      wins.set(card.pair.axis, [...list, JSON.stringify(won)])
+    }
+    s = after
+  }
+  const saved = addExamples([], s.unsaved.examples)
+  const learned = gutPreferences(addGutChanges(undefined, s.unsaved))!
+  for (const trait of [...learned.favor, ...learned.usability!]) {
+    const designs = examplesOf(trait, saved)
+    assert.ok(designs.length > 0 && designs.length <= examplesPerTrait, trait)
+    const all = wins.get(designs[0].pair.axis)!
+    assert.deepEqual(
+      designs.map((d) => JSON.stringify(d)),
+      all.slice(-designs.length),
+    )
+  }
+  for (const trait of learned.avoid) assert.equal(examplesOf(trait, saved).length, 0)
+  assert.ok(recentExamples(s).length > 0)
+  // Undoing a rating that was already saved removes its design from the library.
+  const [card] = s.queue
+  const sent = { ...s, unsaved: { count: 0, scores: {} } }
+  const voted = react(sent, card.side === 0 ? 2 : 0)
+  const stored = addExamples([], voted.unsaved.examples)
+  const back = undo({ ...voted, unsaved: { count: 0, scores: {} } })
+  assert.equal(addExamples(stored, back.unsaved.examples).length, 0)
 })

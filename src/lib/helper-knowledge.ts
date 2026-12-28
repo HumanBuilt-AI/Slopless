@@ -65,6 +65,16 @@ Open a project and use the pencil beside its name to rename or delete it. When y
 You start with one called **Master**, which is the default. Open **Directions** to edit it, rename it or make another. To give a project its own, open the project and pick one under **Design direction**. Choose **Default** there to follow whatever your default becomes.`,
   },
   {
+    id: 'profile',
+    title: 'Spin up a profile',
+    also: 'profile applies evidence folder zip collection moodboard',
+    text: `**Spin up a profile** makes a Direction out of references you've saved. Open a project and choose **Spin up a profile from these references**, or start from **Directions** to mix projects. You can also bring in a folder or a .zip of images there. They're saved to a project you choose.
+
+Slopless lists what it sees in them, sorted into notes, color, type, layout, imagery, mood and details. Each line shows the images it came from. Check up to 16 that apply, choose **Spin up a profile**, then name it. Only what you check goes in, and nothing is added to a Direction until you save.
+
+If an image only has its colors saved, choose **Describe** to see its type, layout and mood too. That sends it to OpenAI. The profile appears under **Directions**, where you can open its lines to see the images behind them.`,
+  },
+  {
     id: 'point-of-view',
     title: 'Point of View',
     also: 'poster walk scroll cinematic culmination finished design direction see my direction film movie',
@@ -106,7 +116,7 @@ MCP uses a JPEG preview. Brief + assets includes the original when available. If
     also: 'gut check quiz rate swipe vote preferences taste test pairs reactions',
     text: `Gut Check learns what you like while you rate designs, and there's always another one. Swipe or use the arrow keys, and every other card you'll choose between two versions. Stop whenever you like. It's a good way to spend a few minutes while you wait on something.
 
-Your ratings save as you go. When a clear preference shows up, it's added to your default direction, which is **Master** unless you changed it. Open **Your picks** to see what it learned, pause it or start over. Your own instructions and references always come first.`,
+Your ratings save as you go. When a clear preference shows up, it's added to your default direction, which is **Master** unless you changed it. Open **Your picks** to see what it learned and the designs that led to it, pause it or start over. Your own instructions and references always come first.`,
   },
   {
     id: 'discover',

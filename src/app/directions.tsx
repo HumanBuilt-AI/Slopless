@@ -26,6 +26,7 @@ import { purposeLines, same, type Reference } from '@/lib/model'
 import { gutPreferences, gutSummary } from '@/lib/gut-check'
 import { makeBrief } from '@/lib/brief'
 import { Editor, NewProject } from './forms'
+import { GutLines, LearnedLines } from './evidence'
 import { GlassSurface } from './GlassSurface'
 import { ActionButton, Artwork, Brand, BriefCopyButton, Modal, useAction } from './shared'
 import { api, mcpLibrary, type State } from './client'
@@ -33,7 +34,12 @@ import { api, mcpLibrary, type State } from './client'
 export type SaveSettings = (settings: Settings) => void
 type Props = { library: State; save: SaveSettings }
 
-export function ProjectDirection({ library, project, save }: { project: string } & Props) {
+export function ProjectDirection({
+  library,
+  project,
+  save,
+  spinUp,
+}: { project: string; spinUp?: () => void } & Props) {
   const s = library.settings
   const assigned = s.assignments.find((a) => a.project === project)
   const [rules, setRules] = useState(assigned?.guidelines || '')
@@ -73,6 +79,11 @@ export function ProjectDirection({ library, project, save }: { project: string }
             ? 'Briefs for this project use this direction.'
             : 'Briefs use your workspace default.'}
       </span>
+      {spinUp && (
+        <button className="text-link" onClick={spinUp}>
+          Spin up a profile from these references <ArrowRight />
+        </button>
+      )}
       <details className="project-guidelines">
         <summary>Brand guidelines{assigned?.guidelines ? ' · Saved' : ''}</summary>
         <div className="stack">
@@ -147,12 +158,14 @@ export function Directions({
 }) {
   const s = library.settings
   const refs = optionsFor(library)
-  const learned = gutSummary(gutPreferences(s.gutCheck))
+  const prefs = gutPreferences(s.gutCheck)
+  const learned = gutSummary(prefs)
+  const proven = [...(prefs?.favor ?? []), ...(prefs?.usability ?? [])]
   return (
     <div className="direction-list">
       <p>
         A direction tells your agent what to borrow and what to avoid. Set a default, then switch it
-        for a project or a single brief.
+        for a project or a single brief. Spin up a profile to make one from references you’ve saved.
       </p>
       {s.directions.map((d) => {
         const assigned = s.assignments.filter((a) => a.directionId === d.id).map((a) => a.project)
@@ -178,6 +191,7 @@ export function Directions({
               </h2>
               <p>
                 {d.prefer ||
+                  d.learned?.map((l) => l.text).join(' ') ||
                   (!items.length
                     ? 'Choose references or describe how you like to design.'
                     : items.map((r) => r.title).join(' · '))}
@@ -186,9 +200,24 @@ export function Directions({
                 {items.length} {items.length === 1 ? 'reference' : 'references'}
                 {assigned.length ? ' · ' + assigned.join(', ') : ''}
               </small>
+              {!!d.learned?.length && (
+                <details className="behind">
+                  <summary>
+                    {d.learned.length} {d.learned.length === 1 ? 'line' : 'lines'} from your
+                    references
+                  </summary>
+                  <LearnedLines lines={d.learned} references={refs} />
+                </details>
+              )}
               {s.defaultId === d.id && (
                 <div className="learned">
                   {learned && <span>Learned from Gut Check · {learned}</span>}
+                  {!!s.gutEvidence?.length && proven.length > 0 && (
+                    <details className="behind">
+                      <summary>Designs behind this</summary>
+                      <GutLines traits={proven} examples={s.gutEvidence} />
+                    </details>
+                  )}
                   <button className="text-link" onClick={gutCheck}>
                     {s.gutCheck ? 'Keep rating' : 'Teach it what you like with Gut Check'}
                     <ArrowRight />
@@ -324,7 +353,10 @@ export function DirectionFlow({
   tour,
   exit,
   connect,
+  spun,
 }: {
+  // A profile made from checked references. It still needs a name before it is saved.
+  spun?: { draft: Direction; project: string; back: () => void }
   gutCheck: () => void
   onBrief: (matches: Reference[]) => void
   editing?: Direction
@@ -336,12 +368,15 @@ export function DirectionFlow({
   const s = library.settings
   const base = editing ?? (tour && s.revision === 0 ? s.directions[0] : undefined)
   const [draft, set] = useState<Direction>(
-    () => base ?? { id: crypto.randomUUID(), name: '', picks: [], prefer: '', avoid: '' },
+    () =>
+      spun?.draft ??
+      base ?? { id: crypto.randomUUID(), name: '', picks: [], prefer: '', avoid: '' },
   )
   const [step, show] = useState<'welcome' | 'demo' | 'choose' | 'refine' | 'ready'>(
-    tour ? 'welcome' : editing ? 'refine' : 'choose',
+    tour ? 'welcome' : editing || spun ? 'refine' : 'choose',
   )
   const [isDefault, makeDefault] = useState(s.defaultId === draft.id)
+  const [assign, setAssign] = useState(!!spun?.project)
   const [memory, editMemory] = useState(() => draft.decisions?.join('\n') ?? '')
   const decisions = memory
     .split('\n')
@@ -399,7 +434,16 @@ export function DirectionFlow({
           ? s.assignments
               .filter((a) => a.directionId !== d.id || a.guidelines)
               .map((a) => (a.directionId === d.id ? { ...a, directionId: undefined } : a))
-          : s.assignments,
+          : spun?.project && assign
+            ? [
+                ...s.assignments.filter((a) => a.project !== spun.project),
+                {
+                  ...s.assignments.find((a) => a.project === spun.project),
+                  project: spun.project,
+                  directionId: d.id,
+                },
+              ]
+            : s.assignments,
       }
       const result: Settings = await api({ action: 'directions', settings })
       save(result)
@@ -448,7 +492,8 @@ export function DirectionFlow({
         />
         {(isChoosing || step === 'refine') && (
           <span>
-            Step {isChoosing ? '1' : '2'} of 2 <b>{isChoosing ? 'References' : 'Preferences'}</b>
+            Step {spun ? '3 of 3' : isChoosing ? '1 of 2' : '2 of 2'}{' '}
+            <b>{spun ? 'Name it' : isChoosing ? 'References' : 'Preferences'}</b>
           </span>
         )}
         <button className="text-link" disabled={pending} onClick={exit}>
@@ -633,16 +678,46 @@ export function DirectionFlow({
         )}
         {step === 'refine' && (
           <div className="refine-page">
-            <h1>What should your agent borrow?</h1>
+            <h1>{spun ? 'Your profile.' : 'What should your agent borrow?'}</h1>
             <p>
-              These images stay available in every project with this direction. A project with its
-              own references uses those first, and you can add any of these to a brief.
+              {spun
+                ? 'Drop anything that’s off and add your own words if you like. It saves as a direction, so your briefs can use it right away.'
+                : 'These images stay available in every project with this direction. A project with its own references uses those first, and you can add any of these to a brief.'}
             </p>
             <div className="refine-body">
               <div className="picks">
+                {!!draft.learned?.length && (
+                  <section className="learned-lines">
+                    <div className="line">
+                      <h3>Taken from your references · {draft.learned.length}</h3>
+                      {spun && (
+                        <button className="text-link" onClick={spun.back}>
+                          Change what’s checked
+                          <ArrowRight />
+                        </button>
+                      )}
+                    </div>
+                    <LearnedLines
+                      lines={draft.learned}
+                      references={items}
+                      remove={(line) => (
+                        <button
+                          type="button"
+                          className="icon"
+                          aria-label={'Remove ' + line.text}
+                          onClick={() =>
+                            patch({ learned: draft.learned?.filter((l) => l !== line) })
+                          }
+                        >
+                          <X />
+                        </button>
+                      )}
+                    />
+                  </section>
+                )}
                 <div className="line">
                   <h3>References · {picks.length}</h3>
-                  <button className="text-link" onClick={start}>
+                  <button className="text-link" onClick={spun ? spun.back : start}>
                     {picks.length ? 'Change selection' : 'Choose references'}
                     <ArrowRight />
                   </button>
@@ -713,7 +788,7 @@ export function DirectionFlow({
                 }}
               >
                 <label>
-                  Direction name
+                  {spun ? 'Profile name' : 'Direction name'}
                   <input
                     required
                     maxLength={60}
@@ -789,9 +864,25 @@ export function DirectionFlow({
                     Make this my default direction
                   </label>
                 )}
+                {spun?.project && (
+                  <label className="opt">
+                    <input
+                      type="checkbox"
+                      checked={assign}
+                      onChange={(e) => setAssign(e.target.checked)}
+                    />
+                    Use it for {spun.project}
+                  </label>
+                )}
                 {error && <p role="alert">{error}</p>}
                 <ActionButton specular={tour} disabled={pending || !draft.name.trim()}>
-                  {pending ? 'Saving…' : tour ? 'Save and preview brief' : 'Save direction'}
+                  {pending
+                    ? 'Saving…'
+                    : tour
+                      ? 'Save and preview brief'
+                      : spun
+                        ? 'Save profile'
+                        : 'Save direction'}
                   <ArrowRight />
                 </ActionButton>
                 {editing &&
@@ -878,6 +969,9 @@ export function DirectionFlow({
                   {draft.decisions?.map((decision) => (
                     <p key={decision}>Approved — {decision}</p>
                   ))}
+                  {!!draft.learned?.length && (
+                    <LearnedLines lines={draft.learned} references={items} />
+                  )}
                   {brief.gut && <p>Gut Check · {gutSummary(brief.gut)}</p>}
                   {brief.matches.map((r) => (
                     <div className="match-row" key={r.id}>

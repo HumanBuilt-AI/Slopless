@@ -3,7 +3,7 @@ import { historyRequest } from '@/lib/creative-history'
 import { finishedFields, saveFinished } from '@/lib/finished'
 import { searchImages, webPreview } from '@/lib/web-images'
 import { searchArt, artwork } from '@/lib/discovery'
-import { addGutChanges, gutChangesSchema, gutCheckSchema } from '@/lib/gut-check'
+import { addExamples, addGutChanges, gutChangesSchema, gutCheckSchema } from '@/lib/gut-check'
 import { conflict, currentSettings, validateSettings } from '@/lib/directions'
 import { briefInput, briefTitle, summarize } from '@/lib/briefs'
 import { randomUUID } from 'node:crypto'
@@ -233,6 +233,7 @@ export async function POST(req: Request) {
       for (let attempt = 0; ; attempt++) {
         const settings = currentSettings(await store.settings(), { projects, references })
         settings.gutCheck = addGutChanges(settings.gutCheck, changes)
+        settings.gutEvidence = addExamples(settings.gutEvidence, changes.examples)
         settings.revision++
         try {
           await store.saveSettings(settings)
@@ -250,11 +251,14 @@ export async function POST(req: Request) {
       if (body.action === 'gut-check') {
         if (gutPreview) throw new Problem(409, 'Gut Check is browser-only in this preview.')
         if (body.revision !== current.revision) throw conflict()
-        if (body.result === null) delete settings.gutCheck
-        else settings.gutCheck = gutCheckSchema.parse(body.result)
+        if (body.result === null) {
+          delete settings.gutCheck
+          delete settings.gutEvidence
+        } else settings.gutCheck = gutCheckSchema.parse(body.result)
       } else {
         // An older Directions editor may omit Gut Check. Never let it clear a round.
         settings.gutCheck = current.gutCheck
+        settings.gutEvidence = current.gutEvidence
       }
       settings.revision++
       await store.saveSettings(settings)

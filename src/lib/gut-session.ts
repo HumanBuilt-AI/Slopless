@@ -8,7 +8,7 @@ import {
   usabilityAxes,
   type Axis,
 } from './gut-pairs'
-import { gutChangesSchema, type GutChanges } from './gut-check'
+import { gutChangesSchema, mergeExamples, type GutChanges, type GutExample } from './gut-check'
 
 const side = z.union([z.literal(0), z.literal(1)])
 // `both` shows a pair side by side. Otherwise a different design with the opposite trait follows
@@ -52,7 +52,11 @@ export function mergeChanges(a: GutChanges, b: GutChanges, sign = 1): GutChanges
     ]
     if (sum[0] || sum[1]) scores[key] = sum
   }
-  return { count: a.count + sign * b.count, scores }
+  const examples = mergeExamples(
+    a.examples,
+    sign > 0 ? b.examples : b.examples?.map(({ undo, ...e }) => (undo ? e : { ...e, undo: true })),
+  )
+  return { count: a.count + sign * b.count, scores, ...(examples.length ? { examples } : {}) }
 }
 
 function plan(session: GutSession): GutSession {
@@ -120,10 +124,25 @@ function points({ pair, side }: GutCard, lead: number): GutChanges {
   }
 }
 // Matched designs also differ in ways that aren't tested, so a big gap counts no more than a small one.
-function earned(card: GutCard, vote: number, first?: number) {
-  if (card.both) return points(card, vote - 1)
-  return points(card, first === undefined ? 0 : Math.sign(vote - first))
+function earned(card: GutCard, vote: number, first?: number, earlier: GutSession['history'] = []) {
+  const lead = card.both ? vote - 1 : first === undefined ? 0 : Math.sign(vote - first)
+  const changes = points(card, lead)
+  // Remember the design that won, which may be the one rated a few cards earlier.
+  const winner: GutExample | undefined =
+    lead > 0
+      ? card
+      : lead < 0
+        ? card.both
+          ? { pair: card.pair, side: card.side ? 0 : 1 }
+          : earlier.findLast((h) => !h.card.both && matchKey(h.card) === matchKey(card))?.card
+        : undefined
+  return winner ? { ...changes, examples: [{ pair: winner.pair, side: winner.side }] } : changes
 }
+// Winners among the last few ratings, for people who rated before designs were remembered.
+export const recentExamples = ({ history }: GutSession) =>
+  history.flatMap(
+    ({ card, vote, first }, i) => earned(card, vote, first, history.slice(0, i)).examples ?? [],
+  )
 
 export function react(session: GutSession, vote: number): GutSession {
   const [card, ...queue] = session.queue
@@ -139,7 +158,7 @@ export function react(session: GutSession, vote: number): GutSession {
     history: [...session.history, { card, vote, ...(first === undefined ? {} : { first }) }].slice(
       -20,
     ),
-    unsaved: mergeChanges(session.unsaved, earned(card, vote, first)),
+    unsaved: mergeChanges(session.unsaved, earned(card, vote, first, session.history)),
   })
 }
 
@@ -156,7 +175,11 @@ export function undo(session: GutSession): GutSession {
     waiting,
     queue: [card, ...session.queue],
     history: session.history.slice(0, -1),
-    unsaved: mergeChanges(session.unsaved, earned(card, vote, first), -1),
+    unsaved: mergeChanges(
+      session.unsaved,
+      earned(card, vote, first, session.history.slice(0, -1)),
+      -1,
+    ),
   }
 }
 

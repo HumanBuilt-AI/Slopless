@@ -7,8 +7,16 @@ import { api } from './client'
 import { saveChanges, setSession, unsavedChanges, useGutEntry } from './gut-store'
 import { Lemon, moodOf, type Mood } from './lemon'
 import type { Settings } from '@/lib/directions'
-import { addGutChanges, gutDraftKey, gutPreferences, type GutRunning } from '@/lib/gut-check'
-import { react, startSession, undo } from '@/lib/gut-session'
+import {
+  addExamples,
+  addGutChanges,
+  examplesOf,
+  gutDraftKey,
+  gutPreferences,
+  type GutRunning,
+} from '@/lib/gut-check'
+import { GutLines } from './evidence'
+import { react, recentExamples, startSession, undo } from '@/lib/gut-session'
 import { designImage } from '@/lib/gut-art'
 import { pairKey, pairTask, type Axis, type Pair, type Side } from '@/lib/gut-pairs'
 import './gut-check.css'
@@ -68,7 +76,16 @@ export function GutCheck({
   const { session } = entry
   const [card, next] = session.queue
   const { pair, side, both } = card
-  const total = addGutChanges(settings.gutCheck, unsavedChanges(entry))
+  const unsent = unsavedChanges(entry)
+  const total = addGutChanges(settings.gutCheck, unsent)
+  const saved = addExamples(settings.gutEvidence, unsent.examples)
+  // Traits learned before designs were remembered fall back to this browser's last ratings.
+  const examples = [
+    ...saved,
+    ...addExamples(recentExamples(session)).filter(
+      (e) => !saved.some((s) => s.pair.axis === e.pair.axis && s.side === e.side),
+    ),
+  ]
   const direction = settings.directions.find((d) => d.id === settings.defaultId)!.name
   const prefs = gutPreferences({ ...total, enabled: true })
   const [picks, showPicks] = useState(false),
@@ -327,19 +344,24 @@ export function GutCheck({
             {prefs ? (
               <>
                 {prefs.favor.length > 0 && (
-                  <p>
-                    <strong>Favor</strong> {prefs.favor.join(' · ')}
-                  </p>
+                  <>
+                    <strong>Favor</strong>
+                    <GutLines traits={prefs.favor} examples={examples} open={zoom} />
+                  </>
                 )}
+                {[...prefs.favor, ...(prefs.usability ?? [])].some(
+                  (trait) => !examplesOf(trait, examples).length,
+                ) && <p>Where no designs show, they’ll appear as you rate more.</p>}
                 {prefs.avoid.length > 0 && (
                   <p>
                     <strong>Use less of</strong> {prefs.avoid.join(' · ')}
                   </p>
                 )}
                 {prefs.usability && (
-                  <p>
-                    <strong>Usability priorities</strong> {prefs.usability.join(' · ')}
-                  </p>
+                  <>
+                    <strong>Usability priorities</strong>
+                    <GutLines traits={prefs.usability} examples={examples} open={zoom} />
+                  </>
                 )}
               </>
             ) : (
