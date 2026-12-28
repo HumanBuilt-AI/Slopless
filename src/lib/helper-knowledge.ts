@@ -17,13 +17,13 @@ The usual path is: save a few references, set your default Direction, preview a 
     id: 'start',
     title: 'Getting started',
     also: 'begin first steps new setup checklist finish quick start onboarding tour replay',
-    text: `Open **Get started** in the sidebar. It tracks three steps:
+    text: `Open **Get started** in the sidebar. Once setup is done, it moves to the menu behind the account button at the bottom of the sidebar. It tracks three steps:
 
 1. **Add a reference.** Save at least one image of your own. Starter examples don't count.
 2. **Set your default style.** Fill in what your default Direction should favor or avoid.
 3. **Preview a brief.** Enter a task and see what your agent would receive.
 
-**Quick start** in the sidebar replays the guided tour. You can hide the setup reminder and come back to it anytime. Gut Check, a profile photo and connecting an agent are optional extras.`,
+**Replay the tour** in the account menu runs the guided tour again. You can hide the setup reminder and come back to it anytime. Gut Check, a profile photo and connecting an agent are optional extras.`,
   },
   {
     id: 'reference',
@@ -59,10 +59,10 @@ Open a project and use the pencil beside its name to rename or delete it. When y
   {
     id: 'direction',
     title: 'Directions',
-    also: 'direction master default style taste preferences favor prefer avoid assign pin override difference between project',
+    also: 'direction master house style default style taste preferences favor prefer avoid assign pin override difference between project',
     text: `A Direction is a reusable set of style preferences: what to favor, what to avoid, and up to 12 chosen references. A project is about one job. A Direction is about your taste and can guide many projects.
 
-You start with one called **Master**, which is the default. Open **Directions** to edit it, rename it or make another. To give a project its own, open the project and pick one under **Design direction**. Choose **Default** there to follow whatever your default becomes.`,
+You start with one called **House style**, which is the default. It used to be called Master, and that name still works in your prompts. Open **Directions** to edit it, rename it or make another. To give a project its own, open the project and pick one under **Design direction**. Choose **Default** there to follow whatever your default becomes.`,
   },
   {
     id: 'profile',
@@ -78,14 +78,14 @@ If an image only has its colors saved, choose **Describe** to see its type, layo
     id: 'point-of-view',
     title: 'Point of View',
     also: 'poster walk scroll cinematic culmination finished design direction see my direction film movie',
-    text: `**Point of View** in the sidebar shows your design direction as one scrolling page. It opens on a poster made from your references. Scroll to walk past those references, with titles taken from what you wrote in your Direction, to a wall of what you keep saving. Your written Direction comes last.
+    text: `**Point of View** shows a design direction as one scrolling page. Open **Directions** and choose it on any direction, or select the poster on your default one. It opens on a poster made from your references. Scroll to walk past those references, with titles taken from what you wrote in your Direction, to a wall of what you keep saving. Your written Direction comes last.
 
 Gut Check changes how the poster for your default Direction is drawn, such as its corners, color and type. You need at least three references. With reduced motion turned on, the page skips the walk and shows the wall right after the poster.`,
   },
   {
     id: 'memory',
     title: 'Design memory',
-    also: 'approved decisions remember rules permanent forget',
+    also: 'approved decisions remember permanent forget',
     text: `Design memory holds decisions you have approved for future work, such as "Keep product photos uncropped". Find it in **Directions → Edit → Design memory**. Each Direction holds eight lines of up to 180 characters.
 
 Only you can add to it. Agents, reviews and stars never write to memory. To forget a decision, delete the line and save.`,
@@ -116,7 +116,7 @@ MCP uses a JPEG preview. Brief + assets includes the original when available. If
     also: 'gut check quiz rate swipe vote preferences taste test pairs reactions',
     text: `Gut Check learns what you like while you rate designs, and there's always another one. Swipe or use the arrow keys, and every other card you'll choose between two versions. Some cards are real posters, websites and apps, with a link to where each one came from. Stop whenever you like. It's a good way to spend a few minutes while you wait on something.
 
-Your ratings save as you go. When a clear preference shows up, it's added to your default direction, which is **Master** unless you changed it. Open **Your picks** to see what it learned and the designs that led to it, pause it or start over. Your own instructions and references always come first.`,
+Your ratings save as you go. When a clear preference shows up, it's added to your default direction, which is **House style** unless you changed it. Open **Your picks** to see what it learned and the designs that led to it, pause it or start over. Your own instructions and references always come first.`,
   },
   {
     id: 'discover',
@@ -130,15 +130,15 @@ Searches go to outside services, so leave confidential details out of them. Imag
     id: 'stars',
     title: 'Stars, search and layout',
     also: 'star starred favorite search find sort grid list slash shortcut keyboard',
-    text: `Select the star on a reference to keep it under **Starred**. Stars also break ties when Slopless picks references for a brief.
+    text: `Select the star on a reference to keep it under **Starred**, next to **All** at the top of your Library. Stars also break ties when Slopless picks references for a brief.
 
 Press **/** to search titles, notes and tags. Use the controls beside the search box to sort, or to switch between grid and list.`,
   },
   {
     id: 'rules',
-    title: 'Design rules and reviews',
-    also: 'design rules checks guidelines review_design evidence incomplete guardrails captures verify finished page',
-    text: `**Design rules** lists the checks Slopless can add to a brief. Each brief gets a few, based on the task. Print pieces such as posters and signs get their own set. So do digital posters and social images such as Instagram posts. If a poster will be printed, say "for print" in the task. Slopless then also shows how large each reference can print. Your own requirements come first.
+    title: 'Design checks and reviews',
+    also: 'design rules checks list guidelines review_design evidence incomplete guardrails captures verify finished page',
+    text: `**Design checks**, in Directions, lists the checks Slopless can add to a brief. Each brief gets a few, based on the task. Print pieces such as posters and signs get their own set. So do digital posters and social images such as Instagram posts. If a poster will be printed, say "for print" in the task. Slopless then also shows how large each reference can print. Your own requirements come first.
 
 After building, ask your agent to review the page with Slopless. The agent has to supply evidence, such as an observation or a screenshot. A review that says **incomplete** is missing evidence for some checks. It doesn't mean the design failed. Your agent can mark a check as not applicable, with a reason, when the design has nothing for it to test.`,
   },
@@ -146,7 +146,7 @@ After building, ask your agent to review the page with Slopless. The agent has t
     id: 'account',
     title: 'Account, privacy and deleting data',
     also: 'account privacy delete profile photo password export data feedback support contact email help human bug report',
-    text: `Open the account button at the bottom of the sidebar for your profile, feedback and account controls. Your profile stays out of briefs. **Export notes and metadata** downloads your notes as JSON, without the images.
+    text: `Open the account button at the bottom of the sidebar and choose **Account settings** for your profile, feedback and account controls. Your profile stays out of briefs. **Export notes and metadata** downloads your notes as JSON, without the images.
 
 To delete everything, use **Account settings → Account → Delete account** within ten minutes of signing in. This can't be undone. For help from a person, see [support](/support) or email slopless@humanbuiltai.work. The [privacy policy](/privacy) explains what is stored.`,
   },
@@ -162,7 +162,7 @@ To delete everything, use **Account settings → Account → Delete account** wi
     id: 'connect',
     title: 'Connecting an agent to Slopless',
     also: 'connect mcp setup agent link authorize sign in address url endpoint install server slopless_cloud',
-    text: `In the sidebar, open **AI tools**, then **Connect a tool** or **Manage in Connect MCP**. Choose your agent and copy its command. On a local copy, the sidebar has **Connect MCP** instead. The hosted address is \`https://slopless.humanbuiltai.work/mcp\`.
+    text: `In the sidebar, open **AI tools**, then **Connect a tool** or **Manage connections**. Choose your agent and copy its command. On a local copy, the sidebar has **Connect AI tools** instead. The hosted address is \`https://slopless.humanbuiltai.work/mcp\`.
 
 After you add it, your agent opens a browser window. Sign in with the account that owns your library and choose **Allow access**. Then start a new chat and ask: "Use Slopless to list my projects and tell me which Direction is the default." If the names match your library, it works.`,
   },
@@ -228,7 +228,7 @@ Then type \`/mcp\` in the Antigravity CLI, choose **slopless_cloud** and authent
 - \`review_design\` checks evidence from the finished page against the brief.
 - \`report_reference_usage\` explains which references shaped the design.
 - \`add_reference\` makes a single-use upload link that lasts 15 minutes. You confirm the image yourself.
-- \`add_finished_piece\` saves a finished design to your Creative history when you ask.
+- \`add_finished_piece\` saves a finished design to Work when you ask.
 
 You don't need to memorize these. Say "use Slopless" with your task and the agent picks the tool.`,
   },
@@ -236,11 +236,11 @@ You don't need to memorize these. Say "use Slopless" with your task and the agen
     id: 'access',
     title: 'What a connected agent can see',
     also: 'permission access revoke disconnect remove safe security see read private grant',
-    text: `A connected agent can read notes, images, Directions and saved Gut Check reactions across all your projects. Naming a project narrows one request but doesn't limit the permission. Agents can't change your Directions or add a reference without you confirming it. They can add a finished piece to your Creative history when you ask.
+    text: `A connected agent can read notes, images, Directions and saved Gut Check reactions across all your projects. Naming a project narrows one request but doesn't limit the permission. Agents can't change your Directions or add a reference without you confirming it. They can add a finished piece to Work when you ask.
 
 Briefs with images include private links to the originals for agents that can't show images. The links expire after an hour.
 
-**AI tools** in the sidebar shows which agents are connected, and the last brief one pulled with its project. It can't tell whether a finished design followed that brief. To remove access, choose **Manage in Connect MCP** there and switch the agent off.`,
+**AI tools** in the sidebar shows which agents are connected, and the last brief one pulled with its project. It can't tell whether a finished design followed that brief. To remove access, choose **Manage connections** there and switch the agent off.`,
   },
   {
     id: 'trouble',

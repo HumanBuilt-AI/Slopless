@@ -657,6 +657,9 @@ details pre {
   padding: 24px;
   margin-top: 16px;
 }
+.direction-list .actions {
+  flex-wrap: wrap;
+}
 .direction-list .summary {
   flex: 1;
   min-width: 0;

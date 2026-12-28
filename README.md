@@ -11,11 +11,11 @@ npm ci
 npm run dev -- --port 3217
 ```
 
-Open [Slopless](http://127.0.0.1:3217). **Quick start** is skippable and available from the sidebar. Choose an example or upload a screenshot, identify the details you want to borrow, and try a task. The preview uses the same brief generator as the MCP server. **Copy for connected agent** prepares a request for your connected agent. **Copy for any AI chat** exports the written brief. Attach the PDF and production originals, or unzip **Brief + assets** and attach images directly. [Portable brief guide and compatibility](docs/portable-brief.md).
+Open [Slopless](http://127.0.0.1:3217). The guided tour is skippable, and **Replay the tour** in the account menu runs it again. Choose an example or upload a screenshot, identify the details you want to borrow, and try a task. The preview uses the same brief generator as the MCP server. **Copy for connected agent** prepares a request for your connected agent. **Copy for any AI chat** exports the written brief. Attach the PDF and production originals, or unzip **Brief + assets** and attach images directly. [Portable brief guide and compatibility](docs/portable-brief.md).
 
 ## Finish Slopless setup
 
-Open **Get started** for the checklist. Save at least one image of your own, edit your default Direction, and preview a brief that includes a personal reference. The checklist recognizes saved preferences, avoidances, approved decisions and selected references on the default Direction. Starter examples alone won't complete the personal reference step. You can hide the sidebar reminder and reopen the guide anytime.
+Open **Get started** in the sidebar for the checklist. Once setup is done or hidden, it lives in the account menu at the bottom of the sidebar. Save at least one image of your own, edit your default Direction, and preview a brief that includes a personal reference. The checklist recognizes saved preferences, avoidances, approved decisions and selected references on the default Direction. Starter examples alone won't complete the personal reference step. You can hide the sidebar reminder anytime.
 
 Reference and Direction progress comes from the library. Brief completion and dismissal stay in this browser, separately for each account or local library. These flags contain no prompt text or reference IDs. Gut Check, connecting an agent and adding a profile photo are optional.
 
@@ -25,7 +25,7 @@ Choose **Copy test prompt** in a generated brief to ask Claude Code or Codex to 
 
 A **direction** is a reusable set of preferences, avoidances and up to 12 selected references. You decide what each reference contributes. A **project** holds a library for a particular job. Uploads stay in their own project unless you deliberately include them in a direction used elsewhere. Connected clients have access to the account's projects and directions.
 
-1. **Directions** starts with **Master**. Rename it, edit it or make a different direction your default. A quick start replay creates a separate draft after your first save.
+1. **Directions** starts with **House style**, which was called Master before. Older prompts that name Master still find it until you rename it. Edit it or make a different direction your default. A tour replay creates a separate draft after your first save.
 2. Open any project and choose **Design direction** to pin a direction. Select **Default** to follow future changes to the workspace default.
 3. In **Build brief**, a named direction applies once. The brief shows which setting won, what was selected and why. The optional project expands the search beyond your chosen examples.
 4. In **Discover**, choose Google Images, Mobbin or Cosmos and submit a phrase. Open an image to preview it or use **+** to review the thumbnail with its source URL before saving. Only save images you have permission to use. For a higher-resolution copy, paste or drop a PNG or JPEG up to 4 MB.
@@ -40,7 +40,7 @@ Each saved line keeps the IDs of the references it came from in the direction's 
 
 ### Point of View
 
-**Point of View** is one scrolling page. It opens on a poster made from the library's own references, walks past those references in 3D to a wall of what the person keeps saving, and ends with the written direction. The walk's titles are short phrases taken from the direction's Prefer text. Chosen references lead, followed by starred ones, then one from each project in turn. Gut Check belongs to the default direction, and its suggestions change the corners, color, type and spacing of that poster. The page also points out where Gut Check and the written direction disagree.
+**Point of View** is one scrolling page for each direction. Open it from **Directions**, where the default direction shows its poster. It opens on a poster made from the library's own references, walks past those references in 3D to a wall of what the person keeps saving, and ends with the written direction. The walk's titles are short phrases taken from the direction's Prefer text. Chosen references lead, followed by starred ones, then one from each project in turn. Gut Check belongs to the default direction, and its suggestions change the corners, color, type and spacing of that poster. The page also points out where Gut Check and the written direction disagree.
 
 [Desktop preview](docs/point-of-view/desktop.jpg) · [Phone preview](docs/point-of-view/phone.jpg)
 
@@ -60,7 +60,7 @@ For each matched pair, Slopless subtracts the two ratings (0, 1 or 2). A direct 
 
 Ratings save every few votes and when the window closes. They add up on the server through the `gut-add` action, so a stale tab cannot overwrite them. The running tally per trait and the last five winning designs for each side of it are stored in the library's Directions settings. A design is stored as the few settings it is drawn from, not as an image. **Your picks** and **Directions** show those designs beside what they taught it. Ratings from before this was added have no designs to show. Earlier 12 and 30 design rounds become the starting tally. Connected OAuth clients with read access to Directions can also read those settings. **Your picks** shows what it has learned, pauses it or starts over. Hosted previews keep changes in the browser to protect shared production settings.
 
-What it learns belongs to the default direction, which is Master unless you change it. The summary appears in automatic briefs that use that direction, even without a project. Briefs that use another direction leave it out. The MCP response includes only the inferred suggestions in `gut_check`. Clients that read structured results also get the full written brief in `brief_text`, including the priority rules, Direction and review checks. It never expands folder scope, changes stars or adds quiz images. Explicit selections in `only` mode and `include_analysis: false` omit the summary. Task requirements, brand rules, Directions and reference notes take precedence.
+What it learns belongs to the default direction, which is House style unless you change it. The summary appears in automatic briefs that use that direction, even without a project. Briefs that use another direction leave it out. The MCP response includes only the inferred suggestions in `gut_check`. Clients that read structured results also get the full written brief in `brief_text`, including the priority rules, Direction and review checks. It never expands folder scope, changes stars or adds quiz images. Explicit selections in `only` mode and `include_analysis: false` omit the summary. Task requirements, brand rules, Directions and reference notes take precedence.
 
 The three characters on the vote buttons are in `src/app/votes.tsx`. Each is a stack of still layers from `public/votes`, moved with CSS. They look toward the pointer and react on hover and after a vote. The line under the buttons never comments on a design before one.
 
@@ -143,9 +143,9 @@ One loop can be active per account for one hour. Each reservation consumes a slo
 
 Hosted setup requires the creative loop migration and the server-only `SUPABASE_SECRET_KEY`. The database denies direct access to agent and browser roles. Local mode uses the library SQLite database. Both modes use the existing image allowlist.
 
-### Creative history
+### Work
 
-Open **Creative history** in the sidebar to compare saved attempts, download WebPs, mark a final choice, flag a concept to revisit, record your reasoning or remove an entire session. The agent ranking stays separate from your decision. Before and after uses the highest-ranked eligible source at the time of refinement.
+Open **Work** in the sidebar to compare saved attempts, download WebPs, mark a final choice, flag a concept to revisit, record your reasoning or remove an entire session. The agent ranking stays separate from your decision. Before and after uses the highest-ranked eligible source at the time of refinement.
 
 > Preview a Slopless Creative Loop for Half Acre Club. Set save_history to true and show me what would be saved. Give each concept a name. Do not start or generate anything.
 
@@ -161,7 +161,7 @@ Preview is always free and saves nothing. Ask before saving. For a new approved 
 
 ### Autonomous generation
 
-An opt-in [Creative Loop worker](docs/creative-worker.md) can plan, generate and review artwork after the connected client closes. Preview both provider limits before starting. Claude planning and critiques are billed separately from images. Autonomous sessions require private history, a final checkpoint and a fresh preview ID. Follow progress or stop in **Creative history**. The default agent workflow is unchanged.
+An opt-in [Creative Loop worker](docs/creative-worker.md) can plan, generate and review artwork after the connected client closes. Preview both provider limits before starting. Claude planning and critiques are billed separately from images. Autonomous sessions require private history, a final checkpoint and a fresh preview ID. Follow progress or stop in **Work**. The default agent workflow is unchanged.
 
 ## Connect Claude Desktop
 
@@ -175,13 +175,13 @@ Some clients, including the Gemini web app, may drop image blocks. Hosted briefs
 
 **AI tools**, at the bottom of the hosted sidebar, shows the connected agents and the latest brief one pulled. **Use it in a project** opens Build brief, where **Open in Claude**, **Claude Code** or **Codex** starts a new chat on this computer with the request typed in. Those apps never send it on their own, and other agents keep **Copy for connected agent**. The brief and its project are recorded once `supabase/migrations/20261228160000_agent_briefs.sql` is applied after the `slo_agent_use` one. Until then the card says no brief is recorded. A green dot means a brief was pulled, not that the sign-in works right now.
 
-**Connect MCP** lists when each agent sign-in last made a request, once the `slo_agent_use` migration is applied. If the sign-in service is busy or unreachable, `/mcp` answers 503 so the agent retries. A 401 means the sign-in itself was rejected. Both are written to the server log with a status and code only.
+**Connect AI tools** lists when each agent sign-in last made a request, once the `slo_agent_use` migration is applied. If the sign-in service is busy or unreachable, `/mcp` answers 503 so the agent retries. A 401 means the sign-in itself was rejected. Both are written to the server log with a status and code only.
 
 ### Hosted library
 
 If you saved your references in the web app, use **slopless_cloud**. The local **slopless** and **slopless_http** servers read a separate SQLite library, even when project names match. No copying or syncing is needed for hosted access.
 
-Open **AI tools → Manage in Connect MCP** in the hosted app. In [Codex MCP settings](https://developers.openai.com/codex/mcp/), add a Streamable HTTP server named `slopless_cloud` using `https://slopless.humanbuiltai.work/mcp`. Restart the connection, select **Authenticate** and sign in with the account that owns the references. You can also use the CLI commands shown in the app if your CLI supports `codex mcp login`.
+Open **AI tools → Manage connections** in the hosted app. In [Codex MCP settings](https://developers.openai.com/codex/mcp/), add a Streamable HTTP server named `slopless_cloud` using `https://slopless.humanbuiltai.work/mcp`. Restart the connection, select **Authenticate** and sign in with the account that owns the references. You can also use the CLI commands shown in the app if your CLI supports `codex mcp login`.
 
 For a connection scoped to this trusted checkout, run the following from the Slopless folder.
 
@@ -222,7 +222,7 @@ To disconnect, remove the `[mcp_servers.slopless]` section from the project conf
 
 ### Local HTTP for other clients
 
-Open **Connect MCP → Connect another client over HTTP** and create a local token. Save the token privately. Only a digest is stored. One token works across the library, and revoking it also voids pending upload links.
+Open **Connect AI tools → Connect another client over HTTP** and create a local token. Save the token privately. Only a digest is stored. One token works across the library, and revoking it also voids pending upload links.
 
 In a terminal with a current Codex CLI, set `SLOPLESS_TOKEN` from the displayed value. This example uses zsh's hidden input so the token does not enter shell history.
 
@@ -237,7 +237,7 @@ Keep the Next.js server running for HTTP. Token revocation leaves the separate s
 
 ### Tools and prompts
 
-Try “Use Slopless with my Master direction to design a portfolio homepage.” Omit the name to use your default, or specify a project to use its assignment. Ask “Use Slopless to list my projects and directions” to find names. Clients with an MCP prompt picker can invoke the **slopless** prompt with a task and optional project and direction. Slash command syntax depends on the client.
+Try “Use Slopless with my House style direction to design a portfolio homepage.” Omit the name to use your default, or specify a project to use its assignment. Ask “Use Slopless to list my projects and directions” to find names. Clients with an MCP prompt picker can invoke the **slopless** prompt with a task and optional project and direction. Slash command syntax depends on the client.
 
 | Tool                     | Inputs and result                                                                                                                                                                                                                  |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -247,7 +247,7 @@ Try “Use Slopless with my Master direction to design a portfolio homepage.” 
 | `review_design`          | Supply the same `task`, a render `revision` and `evidence` using the brief’s `review_plan` IDs. Add `captures` for [measured checks](#advanced-guardrails), `preserve` for design intent and `previous` for a recheck.             |
 | `report_reference_usage` | Repeat the task, project, direction, selection, page and analysis settings from the brief. Pass its `brief_id` and a `used` array of reference IDs and influences. Returns the agent’s account of what shaped the design.          |
 | `add_reference`          | Supply `project` and optional `note` and `source_url`. The designer completes the upload using a 15-minute single-use link.                                                                                                        |
-| `add_finished_piece`     | Supply `task` and optional `project`, `note` and `made_from` (`loop_id` and `attempt`). Returns an upload address and a 15-minute pass that saves one image to [Creative history](#creative-history).                              |
+| `add_finished_piece`     | Supply `task` and optional `project`, `note` and `made_from` (`loop_id` and `attempt`). Returns an upload address and a 15-minute pass that saves one image to [Work](#work).                                                      |
 
 ### Reference purpose
 
@@ -399,7 +399,7 @@ For a hosted pilot, use a separate Supabase project and a stable Vercel producti
 | `SUPABASE_SECRET_KEY`                  | Production server only. Required for self-service account deletion. Leave unset in previews.           |
 
 4. Set the [Supabase Site URL](https://supabase.com/docs/guides/auth/oauth-server/getting-started) to the same origin. Enable the OAuth server with authorization path `/`. Slopless handles `authorization_id` there. Use asymmetric JWT signing for `openid`. Enable [dynamic registration for MCP](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication) or pre-register the client.
-5. Sign in, create a project and upload one image. In **Connect MCP**, use the setup commands with a current Codex CLI. The hosted entry is **slopless_cloud** and connects at the production origin plus `/mcp`. Confirm that the OAuth discovery endpoint `/.well-known/oauth-protected-resource/mcp` is reachable from your client. Test the grant and revocation against that same domain.
+5. Sign in, create a project and upload one image. In **Connect AI tools**, use the setup commands with a current Codex CLI. The hosted entry is **slopless_cloud** and connects at the production origin plus `/mcp`. Confirm that the OAuth discovery endpoint `/.well-known/oauth-protected-resource/mcp` is reachable from your client. Test the grant and revocation against that same domain.
 
 Before opening registration, verify hosted authorization, storage isolation and deletion with two accounts. Confirm token audience binding and revocation behavior on the chosen provider, enforce upload and analysis quotas, verify provider data terms, and test retries and failed uploads. The pilot assumes small libraries within the configured Supabase query limit. Local checks alone do not establish production readiness.
 

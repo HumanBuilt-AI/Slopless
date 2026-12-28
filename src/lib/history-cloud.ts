@@ -10,8 +10,7 @@ export function cloudHistory(url: string, key: string, owner: string): CreativeH
   })
   const table = () => admin.from('slo_creative_history')
   function check(error: unknown) {
-    if (error)
-      throw new Problem(503, 'Creative history is unavailable. Check the history migration.')
+    if (error) throw new Problem(503, 'Work is unavailable. Check the history migration.')
   }
   return {
     async list(offset) {

@@ -1193,8 +1193,32 @@ dialog header .line-icon {
   height: 26px;
   margin: 0;
 }
-dialog header h2 {
+dialog header > div {
   margin-right: auto;
+}
+/* Panels that say what they are for get a taller header. */
+dialog header.tall {
+  align-items: flex-start;
+  gap: 20px;
+  padding: 26px 28px 24px;
+}
+dialog .tall h2 {
+  font-size: 36px;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+}
+.tall p {
+  margin-top: 9px;
+  max-width: 58ch;
+  font-size: 17px;
+  line-height: 1.4;
+  color: #d8ccbb;
+  text-wrap: pretty;
+}
+dialog .tall .line-icon {
+  width: 34px;
+  height: 34px;
+  margin-top: 3px;
 }
 dialog header .icon {
   margin-right: -7px;
@@ -1696,6 +1720,23 @@ dialog header {
 .wide footer {
   bottom: 0;
 }
+@media (max-height: 910px) {
+  dialog header.tall {
+    padding-block: 18px 16px;
+  }
+  dialog .tall h2 {
+    font-size: 30px;
+  }
+  dialog .tall .line-icon {
+    width: 30px;
+    height: 30px;
+    margin-top: 1px;
+  }
+  .tall p {
+    margin-top: 6px;
+    font-size: 16px;
+  }
+}
 @media (min-width: 851px) and (max-height: 910px) {
   .details {
     gap: 10px;
@@ -1872,6 +1913,30 @@ dialog header {
   }
   dialog h2 {
     font-size: 20px;
+  }
+  /* The line runs under the icon and the close button, so it stays short. */
+  dialog header.tall {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 12px;
+    padding: 18px;
+  }
+  dialog header.tall > div {
+    display: contents;
+  }
+  .tall p {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    font-size: 15px;
+  }
+  dialog .tall h2 {
+    font-size: 28px;
+  }
+  dialog .tall .line-icon {
+    width: 28px;
+    height: 28px;
+    margin-top: 0;
   }
   dialog header .paper-icon {
     width: 34px;

@@ -223,6 +223,7 @@ test('private profile persists, updates the sidebar, and supports avatar removal
   await page.getByText('Continue with Google').click()
   await page.getByText('Skip to library').click()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Your account').click()
   await button('Account settings').click()
   await page.getByLabel('Display name').fill('Alex Parker')
   await page.getByLabel('What do you design?').fill('Editorial websites')
@@ -236,12 +237,13 @@ test('private profile persists, updates the sidebar, and supports avatar removal
   await button('Save profile').click()
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.getByRole('status')).toHaveText('Profile saved')
-  await expect(button('Account settings')).toContainText('Alex Parker')
-  await expect(button('Account settings').locator('img')).toHaveAttribute(
+  await expect(button('Your account')).toContainText('Alex Parker')
+  await expect(button('Your account').locator('img')).toHaveAttribute(
     'src',
     /^data:image\/jpeg;base64,/,
   )
   await page.reload()
+  await button('Your account').click()
   await button('Account settings').click()
   await expect(page.getByRole('textbox', { name: 'Bio', exact: true })).toHaveValue(
     'Designer in Detroit',
@@ -256,7 +258,7 @@ test('private profile persists, updates the sidebar, and supports avatar removal
   await expect(page.getByRole('dialog')).toBeHidden()
   await expect(page.getByRole('status')).toHaveText('Profile saved')
   await button('Open navigation').click()
-  await expect(button('Account settings').locator('.avatar')).toHaveText('AP')
+  await expect(button('Your account').locator('.avatar')).toHaveText('AP')
 })
 
 test('feedback is explicit, preserves failed drafts and only submits the selected category and message', async ({
@@ -276,6 +278,7 @@ test('feedback is explicit, preserves failed drafts and only submits the selecte
   await page.getByText('Continue with Google').click()
   await page.getByText('Skip to library').click()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Your account').click()
   await button('Account settings').click()
   await button('Feedback').click()
   await page.getByLabel('Topic').selectOption('Feature request')
@@ -296,6 +299,7 @@ test('account reset uses the existing recovery flow and deletion requires confir
   await page.getByLabel('Password', { exact: true }).fill(password)
   await button('Sign in').click()
   await page.getByText('Skip to library').click()
+  await button('Your account').click()
   await button('Account settings').click()
   await button('Account').click()
   await button('Email password reset link').click()
@@ -316,6 +320,7 @@ test('a failed profile save keeps edits for retry and a successful retry preserv
   await page.getByText('Continue with Google').click()
   await page.getByText('Skip to library').click()
   const button = (name: string) => page.getByRole('button', { name, exact: true })
+  await button('Your account').click()
   await button('Account settings').click()
   await expect(button('Save profile')).toBeDisabled()
   await button('Feedback').click()
@@ -421,6 +426,7 @@ test('Invitation manager creates, copies and revokes one invitation', async ({ p
   await page.getByLabel('Password', { exact: true }).fill(password)
   await click('Sign in')
   await page.getByText('Skip to library').click()
+  await click('Your account')
   await click('Account settings')
   await click('Account')
   await click('Invite one guest')
@@ -475,7 +481,7 @@ test('Claude Desktop setup copies the hosted URL and offers a chat test without 
 
 async function connectPanel(page: Page) {
   await page.getByRole('button', { name: 'AI tools' }).click()
-  await page.getByRole('button', { name: 'Manage in Connect MCP' }).click()
+  await page.getByRole('button', { name: 'Manage connections' }).click()
 }
 
 test('AI tools shows the last brief and starts the next one in the connected app', async ({

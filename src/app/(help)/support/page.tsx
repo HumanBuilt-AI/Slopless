@@ -51,9 +51,9 @@ export default function Support() {
       </p>
       <h2>Remove access or data</h2>
       <p>
-        Use <strong>AI tools → Manage in Connect MCP</strong> in Slopless to revoke a grant. To
-        delete the hosted account, open <strong>Account settings → Account → Delete account</strong>
-        . See the <a href="/privacy">privacy policy</a> for what happens to stored data.
+        Use <strong>AI tools → Manage connections</strong> in Slopless to revoke a grant. To delete
+        the hosted account, open <strong>Account settings → Account → Delete account</strong>. See
+        the <a href="/privacy">privacy policy</a> for what happens to stored data.
       </p>
     </>
   )

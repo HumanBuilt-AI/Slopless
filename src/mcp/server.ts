@@ -17,7 +17,7 @@ import { generate, providers, imageProfile } from './generate'
 import { z } from 'zod'
 import { styleImage } from './style-image'
 import { director, directorChoice, directorProfile } from './autonomy'
-import { currentSettings, resolveDirection } from '../lib/directions'
+import { currentSettings, findDirection, resolveDirection } from '../lib/directions'
 import { digest, invite, demoImage, linkMinutes, type Store } from '../lib/store'
 import {
   isLogo,
@@ -93,7 +93,7 @@ const briefInput = {
     .optional()
     .describe('Original selection from the app for detecting changes to references or direction.'),
   project: projectName.optional(),
-  direction: projectName.optional().describe('Optional reusable direction name, e.g. Master'),
+  direction: projectName.optional().describe('Optional reusable direction name, e.g. House style'),
   task: z.string().trim().min(1).max(1500),
   include_analysis: z
     .boolean()
@@ -121,7 +121,7 @@ async function loadBrief(
   if (expected_library && expected_library !== store.kind)
     throw Error(
       expected_library === 'hosted'
-        ? 'This is the local library. Use the hosted Slopless server for this brief, usually named slopless_cloud. If it is not connected, open Connect MCP in the hosted app to sign in.'
+        ? 'This is the local library. Use the hosted Slopless server for this brief, usually named slopless_cloud. If it is not connected, open Connect AI tools in the hosted app to sign in.'
         : 'This is the hosted library. Use the local slopless or slopless_http connection for this brief.',
     )
   const library = await store.list()
@@ -131,7 +131,7 @@ async function loadBrief(
     throw Error('Select a project by name. Available projects: ' + JSON.stringify(projects))
   const settings = currentSettings(await store.settings(), library)
   const available = JSON.stringify(settings.directions.map((d) => d.name))
-  if (direction && !settings.directions.some((d) => same(d.name, direction)))
+  if (direction && !findDirection(settings, direction))
     throw Error('Select a direction by name. Available directions: ' + available)
   const brief = makeBrief(references, name, task, settings, direction, include_analysis, selection)
   if (
@@ -367,7 +367,7 @@ export function createSloplessServer(store: Store, origin: string) {
             .boolean()
             .default(false)
             .describe(
-              'Only true when the user explicitly wants to keep this session in private Creative history. Disclose retention before starting.',
+              'Only true when the user explicitly wants to keep this session in Work, their private history in Slopless. Disclose retention before starting.',
             ),
           branch_from: parentSchema
             .optional()
@@ -396,7 +396,7 @@ export function createSloplessServer(store: Store, origin: string) {
       }) => {
         const { briefId, rows, brief, name } = await loadBrief(store, args)
         if (save_history && !store.history)
-          throw Error('Creative history unavailable. No run started.')
+          throw Error('Work is unavailable in Slopless. No run started.')
         if (branch_from) {
           const parent = save_history && (await store.history?.get(branch_from.loop_id))
           if (!parent || !hasImage(parent, branch_from.attempt))
@@ -540,7 +540,7 @@ export function createSloplessServer(store: Store, origin: string) {
             .min(1)
             .max(90)
             .optional()
-            .describe('A short title for this concept or refinement in Creative history.'),
+            .describe('A short title for this concept or refinement in Work.'),
           prompt: z.string().trim().min(1).max(4000),
           mode: z.enum(['generate', 'hybrid']),
           approved: z
@@ -942,18 +942,18 @@ export function createSloplessServer(store: Store, origin: string) {
     server.registerTool(
       'add_finished_piece',
       {
-        ...toolMetadata('Save a finished piece to Creative history', {
+        ...toolMetadata('Save a finished piece to Work', {
           readOnlyHint: false,
           destructiveHint: false,
           openWorldHint: false,
         }),
         description:
-          'Only when the user asks to keep a finished piece in private Creative history, such as artwork with its type and logo set, or a design made without a loop. Returns an upload address and a pass that saves one image within ' +
+          'Only when the user asks to keep a finished piece in Work, their private history in Slopless, such as artwork with its type and logo set, or a design made without a loop. Returns an upload address and a pass that saves one image within ' +
           uploadMinutes +
           ' minutes. Nothing is saved until the image is uploaded. Never upload anything the user has not seen.',
         inputSchema: {
           task: finishedFields.shape.task.describe(
-            'What the piece is. Shown as its title in Creative history.',
+            'What the piece is. Shown as its title in Work.',
           ),
           project: projectName.optional(),
           note: noteText.optional().describe('How it was made or what changed.'),
@@ -985,7 +985,7 @@ export function createSloplessServer(store: Store, origin: string) {
             'curl --fail-with-body -X POST -H "X-Upload-Pass: PASS" --data-binary @piece.png ' +
             origin +
             '/api/finished',
-          next: 'Upload the file yourself, then confirm the response says saved. Resize or convert it if it is too large. Keep the pass private. If you cannot send files, ask the user to open Creative history and choose Add finished piece.',
+          next: 'Upload the file yourself, then confirm the response says saved. Resize or convert it if it is too large. Keep the pass private. If you cannot send files, ask the user to open Work in Slopless and choose Add finished piece.',
         }
         return output(result)
       },

@@ -7,9 +7,9 @@ export const views = {
   guide: 'Get started',
   directions: 'Directions',
   discover: 'Discover',
-  all: 'All references',
+  all: 'Library',
   starred: 'Starred',
-  rules: 'Design rules',
+  rules: 'Design checks',
   project: 'a project',
 } as const
 

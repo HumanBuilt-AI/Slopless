@@ -24,7 +24,11 @@ const starters: Record<string, string[]> = {
     'How do I get better designs?',
   ],
   discover: ['How does Discover work?', 'What makes a good reference?', 'What is Gut Check?'],
-  rules: ['What are design rules?', 'Why is my review incomplete?', 'How do I write a good brief?'],
+  rules: [
+    'What are design checks?',
+    'Why is my review incomplete?',
+    'How do I write a good brief?',
+  ],
 }
 const fallbackStarters = [
   'Where should I start?',

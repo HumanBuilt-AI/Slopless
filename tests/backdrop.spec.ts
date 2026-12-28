@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 test('the background is one plain color while the gradient is switched off', async ({ page }) => {
   test.skip(showGradient, 'The gradient is on.')
   await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'All references' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible()
   await expect(page.locator('.backdrop')).toHaveCount(0)
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(20, 17, 15)')
 })
@@ -84,7 +84,7 @@ test.describe('the moving gradient', () => {
       } as any
     })
     await page.goto('/')
-    await expect(page.getByRole('heading', { name: 'All references' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible()
     await expect(page.locator('.backdrop canvas')).toHaveCSS('opacity', '0')
     await expect(page.locator('.backdrop')).toHaveCSS('background-image', /linear-gradient/)
   })

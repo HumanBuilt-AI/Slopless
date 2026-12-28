@@ -269,7 +269,7 @@ export async function startLoop(
     ...(archive
       ? {
           retention:
-            'Saves the brief, reference names and IDs, prompts, artwork, reviews and usage in private Creative history until deleted. Ask for approval to save before starting.',
+            'Saves the brief, reference names and IDs, prompts, artwork, reviews and usage in Work, a private page in Slopless, until deleted. Ask for approval to save before starting.',
           parent: archive.parent,
         }
       : {}),
@@ -284,7 +284,7 @@ export async function startLoop(
           preview_id: confirmation,
           charges: costs,
           workflow: [
-            'The selected director plans distinct concepts and critiques each image. The worker edits the best eligible image using its critique. If none qualify, it generates a new correction. Check Creative history for results.',
+            'The selected director plans distinct concepts and critiques each image. The worker edits the best eligible image using its critique. If none qualify, it generates a new correction. Check Work in Slopless for results.',
           ],
         }
       : {}),

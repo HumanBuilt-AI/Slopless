@@ -47,18 +47,21 @@ export function Brand({ home }: { home?: () => void }) {
 }
 export function Modal({
   title,
+  about,
   icon,
   close,
   children,
   wide = false,
 }: {
   title: string
+  about?: string
   icon?: AppIconName
   close: () => void
   children: React.ReactNode
   wide?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const line = useId()
   useEffect(() => {
     const node = ref.current!
     node.showModal()
@@ -67,6 +70,7 @@ export function Modal({
   return (
     <dialog
       aria-label={title}
+      aria-describedby={about && line}
       ref={ref}
       className={wide ? 'wide' : ''}
       onCancel={(e) => {
@@ -79,9 +83,12 @@ export function Modal({
       }}
     >
       <section>
-        <header>
+        <header className={about && 'tall'}>
           {icon && <AppIcon name={icon} />}
-          <h2>{title}</h2>
+          <div>
+            <h2>{title}</h2>
+            {about && <p id={line}>{about}</p>}
+          </div>
           <button className="icon" aria-label="Close" onClick={close}>
             <X />
           </button>

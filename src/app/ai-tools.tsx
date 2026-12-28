@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef } from 'react'
 import { ArrowRight, ArrowUpRight } from 'lucide-react'
 import { agentLinks, connectedAgents, type ConnectedAgent } from './agent-grants'
 import { AgentMark } from './agent-mark'
 import { AppIcon } from './app-icon'
 import type { useAgents } from './use-agents'
+import { useSidebarCard } from './use-sidebar-card'
 import { when } from './when'
+import './side-card.css'
 import './ai-tools.css'
 
 function Status({ agent, known }: { agent: ConnectedAgent; known: boolean }) {
@@ -27,8 +28,7 @@ function Status({ agent, known }: { agent: ConnectedAgent; known: boolean }) {
   )
 }
 
-// A sidebar row that shows the connected agents at a glance. Its card opens in the browser's top
-// layer, so the sidebar's edges and the phone's navigation dialog cannot cut it off.
+// A sidebar row that shows the connected agents at a glance.
 export function AiTools({
   agents,
   brief,
@@ -38,32 +38,12 @@ export function AiTools({
   brief: () => void
   manage: () => void
 }) {
-  const id = useId()
-  const row = useRef<HTMLButtonElement>(null)
-  const card = useRef<HTMLDivElement>(null)
+  const { id, row, card, onBeforeToggle, leave } = useSidebarCard()
   const { grants, activity, problem, retry } = agents
   const tools =
     grants && !problem ? connectedAgents(grants, activity?.used, activity?.briefs) : undefined
   const main = tools?.[0]
   const others = tools?.slice(1).map((tool) => tool.name) ?? []
-
-  function place() {
-    if (!row.current || !card.current) return
-    const { left, top } = row.current.getBoundingClientRect()
-    card.current.style.left = left + 'px'
-    // The same margin on both sides of a phone.
-    card.current.style.maxWidth = innerWidth - 2 * left + 'px'
-    card.current.style.bottom = innerHeight - top + 8 + 'px'
-    card.current.style.maxHeight = top - 16 + 'px'
-  }
-  useEffect(() => {
-    window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
-  }, [])
-  function leave(next: () => void) {
-    card.current?.hidePopover()
-    next()
-  }
 
   return (
     <>
@@ -90,10 +70,8 @@ export function AiTools({
         popover="auto"
         role="group"
         aria-label="AI tools"
-        className="ai-card"
-        onBeforeToggle={(e) => {
-          if (e.newState === 'open') place()
-        }}
+        className="side-card ai-card"
+        onBeforeToggle={onBeforeToggle}
       >
         <h3>AI tools</h3>
         {problem ? (
@@ -131,7 +109,7 @@ export function AiTools({
         )}
         {(problem || main) && (
           <button type="button" className="ai-manage" onClick={() => leave(manage)}>
-            Manage in Connect MCP
+            Manage connections
             <ArrowRight aria-hidden="true" />
           </button>
         )}

@@ -1,0 +1,26 @@
+.side-card {
+  position: fixed;
+  inset: auto;
+  width: 330px;
+  margin: 0;
+  border: 0;
+  border-radius: 18px;
+  background: #302924;
+  color: var(--ink);
+  box-shadow:
+    var(--edge),
+    0 -4px 40px rgb(0 0 0 / 45%);
+  overflow-y: auto;
+}
+.account-card {
+  width: max(230px, var(--row));
+  padding: 8px;
+}
+.account-card:popover-open {
+  display: grid;
+}
+@media (forced-colors: active) {
+  .side-card {
+    border: 1px solid;
+  }
+}

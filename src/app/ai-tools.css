@@ -34,19 +34,7 @@ nav button.ai-tools {
   background: var(--good);
 }
 .ai-card {
-  position: fixed;
-  inset: auto;
-  width: 330px;
-  margin: 0;
   padding: 18px 20px 8px;
-  border: 0;
-  border-radius: 18px;
-  background: #302924;
-  color: var(--ink);
-  box-shadow:
-    var(--edge),
-    0 -4px 40px rgb(0 0 0 / 45%);
-  overflow-y: auto;
 }
 .ai-card:popover-open {
   display: grid;
@@ -116,9 +104,6 @@ nav .ai-card button.ai-manage {
   flex-basis: 100%;
 }
 @media (forced-colors: active) {
-  .ai-card {
-    border: 1px solid;
-  }
   .agent-dot[data-brief='true'] {
     background: CanvasText;
   }

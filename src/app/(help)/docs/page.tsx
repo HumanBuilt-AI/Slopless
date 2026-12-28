@@ -84,16 +84,15 @@ export default function Guide() {
         </dd>
         <dt>add_finished_piece</dt>
         <dd>
-          Saves one finished image to your private Creative history when you ask for it. Claude
-          needs a way to send files. Otherwise, choose <strong>Add finished piece</strong> in
-          Creative history.
+          Saves one finished image to your private Work page when you ask for it. Claude needs a way
+          to send files. Otherwise, choose <strong>Add finished piece</strong> in Work.
         </dd>
       </dl>
       <h2>Manage access</h2>
       <p>
         Turn off individual tools in Claude’s Slopless settings or choose{' '}
         <strong>Disconnect</strong> to remove the connection. You can also revoke access in Slopless
-        under <strong>AI tools → Manage in Connect MCP</strong>. See{' '}
+        under <strong>AI tools → Manage connections</strong>. See{' '}
         <a href="/privacy">what data is shared</a> or <a href="/support">get help</a>.
       </p>
       <img

@@ -29,7 +29,7 @@ dialog:has(.gut) {
   width: 16px;
 }
 .gut-stage {
-  --stage: clamp(200px, var(--gut-height) - 390px, 600px);
+  --stage: clamp(188px, var(--gut-height) - 411px, 600px);
   position: relative;
   display: grid;
   place-items: center;
@@ -181,7 +181,7 @@ dialog:has(.gut) {
 .gut-option img {
   width: 100%;
   object-fit: contain;
-  height: clamp(180px, var(--gut-height) - 350px, 480px);
+  height: clamp(180px, var(--gut-height) - 371px, 480px);
   filter: drop-shadow(0 3px 6px #0a090820);
 }
 .gut-option:hover span {
@@ -201,7 +201,7 @@ dialog:has(.gut) {
     margin: 10px auto;
   }
   .gut-option img {
-    height: clamp(100px, var(--gut-height) / 2 - 185px, 245px);
+    height: clamp(100px, var(--gut-height) / 2 - 208px, 245px);
   }
   .gut-pair > div {
     position: relative;

@@ -25,6 +25,7 @@ test('the guide finds the right topic for everyday questions', () => {
     'How do I upload a screenshot?': 'reference',
     'Why is my review incomplete?': 'rules',
     'What are design rules?': 'rules',
+    'What are design checks?': 'rules',
     'How do I write a good brief?': 'brief',
     'How do I get better designs?': 'prompting',
     'What makes a good reference?': 'reference',
@@ -118,7 +119,7 @@ test('the route streams a private model answer, falls back to the guide and limi
   assert.equal(await answer.text(), 'A server offers tools.')
   assert.equal(sent.store, false)
   assert.equal(sent.model, 'gpt-6-luna')
-  assert.match(String(sent.instructions), /currently on this page: Design rules/)
+  assert.match(String(sent.instructions), /currently on this page: Design checks/)
   assert.deepEqual(sent.input, [{ role: 'user', content: 'What is MCP?' }])
 
   down = true

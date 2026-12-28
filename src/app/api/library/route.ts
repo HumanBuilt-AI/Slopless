@@ -127,7 +127,7 @@ export async function POST(req: Request) {
       throw new Problem(413, 'Choose a screenshot up to 4 MB.')
     if (new URL(req.url).searchParams.has('history')) {
       if (store.guest || !store.history)
-        throw new Problem(403, 'Creative history is unavailable for this account.')
+        throw new Problem(403, 'Work is unavailable for this account.')
       if (req.headers.get('content-type')?.startsWith('multipart/form-data')) {
         const data = await req.formData()
         const file = data.get('image')

@@ -18,6 +18,7 @@ import { GooeyNav } from './GooeyNav'
 import { GlassSurface } from './GlassSurface'
 import { ActionButton, Artwork, Brand, Modal, useAction, usePictures } from './shared'
 import { Editor, NewProject } from './forms'
+import { about } from './panel-about'
 import { collect, collectionLimit } from './collection'
 import { api, type State } from './client'
 
@@ -224,6 +225,7 @@ export function SpinUp({
           <Modal
             key="upload"
             title="Add these images"
+            about={about.upload}
             icon="add"
             wide
             close={() => bring(undefined)}
@@ -255,6 +257,7 @@ export function SpinUp({
           <Modal
             key="project"
             title="Create a project for these images"
+            about={about.project}
             icon="folder"
             close={() => bring(undefined)}
           >

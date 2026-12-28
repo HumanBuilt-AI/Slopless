@@ -190,7 +190,7 @@ function AddFinished({
         </label>
         {error && <p role="alert">{error}</p>}
         <button className="btn primary" disabled={busy}>
-          {busy ? 'Saving…' : 'Save to history'}
+          {busy ? 'Saving…' : 'Save to Work'}
         </button>
       </form>
     </section>
@@ -676,8 +676,7 @@ export function CreativeHistory({ projects }: { projects: string[] }) {
         if (!cancelled && (next.version !== session.version || next.brief.expires <= Date.now()))
           set(next)
       } catch {
-        if (!cancelled)
-          fail('Could not refresh this session. Reopen history to check its progress.')
+        if (!cancelled) fail('Could not refresh this session. Reopen Work to check its progress.')
       } finally {
         pending = false
       }
@@ -687,12 +686,12 @@ export function CreativeHistory({ projects }: { projects: string[] }) {
       clearInterval(timer)
     }
   }, [session, loading])
-  if (loading) return <p role="status">Loading creative history…</p>
+  if (loading) return <p role="status">Loading your work…</p>
   if (error)
     return (
       <div className="ch">
         <p role="alert">{error}</p>
-        <button onClick={() => load(0)}>Reload history</button>
+        <button onClick={() => load(0)}>Reload</button>
       </div>
     )
   if (draft)
@@ -738,7 +737,7 @@ export function CreativeHistory({ projects }: { projects: string[] }) {
         <>
           <h2>Keep the ideas you almost chose.</h2>
           <p>
-            Ask your connected agent to save the next Creative Loop to history. You can compare
+            Ask your connected agent to save the next Creative Loop to Work. You can compare
             artwork, revisit a critique or pick up from an earlier concept.
           </p>
           <p>
