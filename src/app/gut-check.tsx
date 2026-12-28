@@ -21,7 +21,11 @@ import { photoById, photoCredit, photoSource, photoSrc, type Photo } from '@/lib
 import { pairKey, pairTask, type Axis, type Side } from '@/lib/gut-pairs'
 import './gut-check.css'
 
-const labels = ['👎 Not for me', '😐 Neutral', '❤️ Love it']
+const votes = [
+  { label: 'Not for me', icon: '/votes/no.webp', width: 194, height: 240 },
+  { label: 'Neutral', icon: '/votes/neutral.webp', width: 237, height: 240 },
+  { label: 'Love it', icon: '/votes/love.webp', width: 358, height: 264 },
+]
 const questions: Record<Axis, string> = {
   type: 'Which headline font do you prefer?',
   density: 'How much detail feels right?',
@@ -246,7 +250,7 @@ export function GutCheck({
     const t = dir < 0 ? 0 : Math.min(1, distance / d.limit)
     const commit = dir >= 0 && (t === 1 || (distance >= 24 && speed > 0.62))
     if (stamp.current) {
-      stamp.current.textContent = labels[dir]?.split(' ')[0] ?? ''
+      if (dir >= 0) stamp.current.style.backgroundImage = 'url(' + votes[dir].icon + ')'
       stamp.current.style.opacity = String(commit ? 1 : t * 0.78)
     }
     look(x / d.limit, y / d.limit)
@@ -270,7 +274,7 @@ export function GutCheck({
     if (drag.current?.id !== e.pointerId) return
     drag.current = null
     look(0, 0)
-    if (stamp.current) stamp.current.textContent = ''
+    if (stamp.current) stamp.current.style.opacity = '0'
     for (const el of [front.current, back.current]) {
       if (!el) continue
       const from = { transform: el.style.transform, opacity: el.style.opacity || '1' }
@@ -478,10 +482,10 @@ export function GutCheck({
             </div>
           </div>
           <div className="gut-buttons">
-            {labels.map((l, i) => (
-              <button key={l} onClick={() => vote(i)}>
-                <span>{l.split(' ')[0]}</span>
-                {['←', '↑', '→'][i]} {l.slice(l.indexOf(' ') + 1)}
+            {votes.map(({ label, icon, width, height }, i) => (
+              <button key={label} onClick={() => vote(i)}>
+                <img src={icon} width={width} height={height} alt="" draggable={false} />
+                {['←', '↑', '→'][i]} {label}
               </button>
             ))}
           </div>

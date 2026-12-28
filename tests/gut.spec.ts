@@ -91,6 +91,8 @@ test('swipes, undo, inspection and progress work on desktop and phone', async ({
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.mouse.move(x + 120, y, { steps: 6 })
+  // The character for that vote shows on the card while it is dragged.
+  await expect(card.locator('span')).toHaveCSS('background-image', /love\.webp/)
   await page.mouse.up()
   await expect(gut).toContainText('1 rated')
   await expect(page.locator('.lemon-say')).toContainText('Look at you, having feelings.')
