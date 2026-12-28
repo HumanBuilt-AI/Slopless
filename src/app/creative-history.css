@@ -27,7 +27,7 @@
 .ch-strip small,
 .ch figcaption {
   display: block;
-  font: 12px/1.55 var(--mono);
+  font: 12px/1.55 var(--text);
   color: var(--muted);
 }
 .ch button,
@@ -163,7 +163,7 @@
 }
 .ch pre {
   white-space: pre-wrap;
-  font: 13px/1.65 var(--mono);
+  font: 13px/1.65 var(--text);
   max-height: 340px;
   overflow: auto;
 }

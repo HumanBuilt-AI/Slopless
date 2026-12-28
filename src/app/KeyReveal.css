@@ -28,7 +28,7 @@
 .key-chars {
   flex: 1;
   min-width: 0;
-  font: 500 13px/1.6 var(--mono);
+  font: 500 13px/1.6 var(--text);
   overflow-wrap: anywhere;
   user-select: all;
 }

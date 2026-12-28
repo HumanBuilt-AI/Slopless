@@ -89,7 +89,7 @@ nav .setup-reminder button > .setup-mark:not(.avatar) {
   flex: none;
   width: 30px;
   height: 30px;
-  font: 500 14px var(--mono);
+  font: 500 14px var(--text);
   border-radius: 50%;
   border: 1px solid currentColor;
   color: var(--muted);
