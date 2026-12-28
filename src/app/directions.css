@@ -187,7 +187,7 @@
   text-align: left;
 }
 .print small {
-  font: 500 1.12cqw var(--mono);
+  font: 500 1.12cqw var(--text);
   display: flex;
   justify-content: space-between;
   letter-spacing: 0.03em;
@@ -644,7 +644,7 @@ summary {
 details pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font: 12px/1.6 var(--mono);
+  font: 12px/1.6 var(--text);
   margin-top: 14px;
 }
 .direction-list > p {
@@ -1066,7 +1066,7 @@ details pre {
 }
 .connection small {
   color: #ffc08f;
-  font: 500 12px var(--mono);
+  font: 500 12px var(--text);
 }
 .connection .line {
   gap: 9px;

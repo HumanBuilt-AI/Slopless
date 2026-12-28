@@ -28,7 +28,7 @@
   filter: drop-shadow(0 18px 26px rgb(0 0 0 / 45%));
 }
 .sl-lost-kicker {
-  font: 500 13px/1 var(--mono);
+  font: 500 13px/1 var(--text);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);

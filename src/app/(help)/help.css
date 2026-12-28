@@ -73,7 +73,7 @@
 }
 .sl-help code,
 .sl-help dt {
-  font: 500 14px/1.6 var(--mono);
+  font: 500 14px/1.6 var(--text);
   color: var(--ink);
 }
 .sl-help dt {

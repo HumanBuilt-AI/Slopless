@@ -37,7 +37,6 @@
   --text: 'Figtree Variable', sans-serif;
   --display: 'Syne Variable', sans-serif;
   --wordmark: 'Gabarito Variable', sans-serif;
-  --mono: 'IBM Plex Mono', monospace;
   --gap: clamp(16px, 1.55vw, 28px);
 }
 * {
@@ -676,7 +675,7 @@ textarea::placeholder {
   opacity: 1;
 }
 .search kbd {
-  font: 500 12px var(--mono);
+  font: 500 12px var(--text);
   color: var(--muted);
   background: var(--tint);
   padding: 2px 7px;
@@ -1413,7 +1412,7 @@ code {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   border-radius: 12px;
-  font: 500 12px/1.6 var(--mono);
+  font: 500 12px/1.6 var(--text);
 }
 
 .brief {
@@ -1478,7 +1477,7 @@ code {
   height: 24px;
   border-radius: 50%;
   border: 1px solid var(--accent);
-  font: 500 12px var(--mono);
+  font: 500 12px var(--text);
 }
 .pick-number:not(:empty) {
   color: var(--on-accent);

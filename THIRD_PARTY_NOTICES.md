@@ -20,7 +20,6 @@ All are under the [SIL Open Font License 1.1](https://openfontlicense.org/). The
 - Figtree, copyright 2022 The Figtree Project Authors
 - Gabarito, copyright 2023 The Gabarito Project Authors
 - Syne, copyright 2017 The Syne Project Authors
-- IBM Plex Mono, copyright 2017 IBM Corp.
 
 ## Photographs
 
