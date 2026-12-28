@@ -10,7 +10,7 @@ import {
   socialMedium,
 } from '../src/lib/brief'
 import type { Reference } from '../src/lib/model'
-import { reviewDesign, reviewInput, reviewPlan } from '../src/mcp/review'
+import { instructionsFor, reviewDesign, reviewInput, reviewPlan } from '../src/mcp/review'
 
 const task = 'Polish the mobile toolbar'
 const revision = 'first'
@@ -301,4 +301,17 @@ test('a check that does not apply needs a reason and cannot hide a finding', () 
         }),
       /always apply/,
     )
+})
+
+test('screens and still pieces both get the repair limit, summary and feedback request', () => {
+  for (const name of [task, 'Design a poster for a jazz night', 'Instagram post for a bakery']) {
+    const text = instructionsFor(name)
+    assert.match(text, /smallest change.*compare that render with the original/)
+    assert.match(text, /Stop after two rounds of fixes/)
+    assert.match(
+      text,
+      /what changed, what you kept on purpose, what is unresolved and what you could not check/,
+    )
+    assert.match(text, /ask the user what they think.*not approval/)
+  }
 })

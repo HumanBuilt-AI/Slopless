@@ -249,6 +249,8 @@ Try “Use Slopless with my House style direction to design a portfolio homepage
 | `add_reference`          | Supply `project` and optional `note` and `source_url`. The designer completes the upload using a 15-minute single-use link.                                                                                                        |
 | `add_finished_piece`     | Supply `task` and optional `project`, `note` and `made_from` (`loop_id` and `attempt`). Returns an upload address and a 15-minute pass that saves one image to [Work](#work).                                                      |
 
+Each brief tells the agent how to finish a review. It compares the smallest useful fix with the original, stops after two rounds of fixes unless you ask for more, and lists what changed, what it kept, what is unresolved and what it could not check. It then asks for your feedback without assuming approval. These are instructions to the agent. Slopless does not count the rounds or block a design. A [creative loop](#creative-loop-in-claude-desktop) follows its own approved limits.
+
 ### Reference purpose
 
 Open a reference or add an image and expand **Reference purpose**. Choose the aspects it should guide, then describe what to **Borrow** and **Avoid**. Mention a specific region if helpful, such as “the short labels along the left edge.” **Inspiration only** tells the agent to use the idea without recreating the image. Clear the fields and deselect the choices to remove the purpose.
