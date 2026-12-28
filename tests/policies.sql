@@ -23,7 +23,7 @@ grant select,insert,delete on storage.objects to authenticated;
 \ir ../supabase/migrations/20261225120000_agent_use.sql
 \ir ../supabase/migrations/20261226120000_saved_briefs.sql
 \ir ../supabase/migrations/20261227213904_slopless_creative_loops.sql
-\ir ../supabase/migrations/20261228110000_creative_history.sql
+\ir ../supabase/migrations/20261228105328_creative_history.sql
 insert into auth.users values ('10000000-0000-0000-0000-000000000001'),('20000000-0000-0000-0000-000000000002');
 set role authenticated;
 set test.uid='10000000-0000-0000-0000-000000000001';

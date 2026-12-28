@@ -141,7 +141,7 @@ Preview is always free and saves nothing. Ask before saving. For a new approved 
 
 **Costs.** Set optional per-image USD estimates with `SLOPLESS_OPENAI_ESTIMATE_USD` or `SLOPLESS_GEMINI_ESTIMATE_USD`. Estimates only cover returned images. Unconfigured prices remain unknown. Token counts are shown when available. Enter the actual session total from your provider manually, including charges for failed calls.
 
-**Rollout.** Apply `supabase/migrations/20261228110000_creative_history.sql` after the loop migration before enabling history. The server uses the existing secret key and verified account ID. Agents cannot read history through the browser API. The revision-checked loop update and its archive entry commit together. A failure after a provider call never justifies an automatic retry. Local mode uses SQLite. Up to ten WebPs per session are stored as separate base64 rows (up to 4 MB each). Monitor database size. No worker, new provider or background calls are added.
+**Rollout.** Apply `supabase/migrations/20261228105328_creative_history.sql` after the loop migration before enabling history. The server uses the existing secret key and verified account ID. Agents cannot read history through the browser API. The revision-checked loop update and its archive entry commit together. A failure after a provider call never justifies an automatic retry. Local mode uses SQLite. Up to ten WebPs per session are stored as separate base64 rows (up to 4 MB each). Monitor database size. No worker, new provider or background calls are added.
 
 ## Connect Claude Desktop
 
