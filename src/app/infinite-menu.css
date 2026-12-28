@@ -78,7 +78,7 @@
   flex: none;
   width: 48px;
   height: 48px;
-  border-radius: 50%;
+  border-radius: var(--control);
   background: var(--ink);
   color: #2c2622;
   font-size: 18px;

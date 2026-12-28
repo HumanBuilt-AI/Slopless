@@ -417,7 +417,7 @@
   gap: 26px;
   background: #362e28;
   color: var(--ink);
-  border-radius: 46px;
+  border-radius: 20px;
   box-shadow:
     var(--glass-edge),
     0 6px 24px #0b0f3959;
@@ -469,7 +469,7 @@
 .selected-previews button {
   width: 42px;
   height: 42px;
-  border-radius: 10px;
+  border-radius: var(--control);
   position: relative;
   background: var(--pearl);
 }
@@ -573,7 +573,7 @@
 }
 .aspects button {
   background: var(--tint);
-  border-radius: 24px;
+  border-radius: var(--control);
   padding: 8px 12px;
   font-size: 13px;
   display: flex;
@@ -1018,7 +1018,6 @@ details pre {
   .selected-previews button {
     width: 32px;
     height: 32px;
-    border-radius: 7px;
   }
   .selection-count small {
     display: none;
@@ -1157,7 +1156,7 @@ details pre {
   padding: 6px 7px 6px 18px;
   background: rgb(29 25 22 / 78%);
   backdrop-filter: var(--frost);
-  border-radius: 26px;
+  border-radius: 19px;
   gap: 6px;
 }
 .capture.compact .btn {
