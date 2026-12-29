@@ -46,6 +46,11 @@ const tokenize = (text: string) =>
       .map((t) => (t.length > 4 ? t.replace(/s$/, '') : t)),
   )
 
+// Numbered titles such as "product1" also count as "product". The task keeps its exact words,
+// so naming "product1" still finds that one photo. Short stems such as "mp4" stay whole.
+const searchable = (text: string) =>
+  tokenize(text + ' ' + text.replace(/(?<![\p{L}\p{N}])(\p{L}{3,})\p{N}+(?![\p{L}\p{N}])/gu, '$1'))
+
 // A narrow shortcut for direct user commands. Arbitrary prose stays a search query.
 function exactCommand(task: string, scope: Reference[]): Selection {
   const match = /^(?:please\s+)?(use only|only use|exclude|skip|avoid)\s+(.+)$/i.exec(task.trim())
@@ -183,7 +188,7 @@ export function selectReferences(
     const positive = [...(r.purpose?.focus ?? []), r.purpose?.borrow ?? ''].join(' ')
     const avoid = tokenize(r.purpose?.avoid ?? '')
     const score = (str: string) =>
-      [...tokenize(str)].filter((t) => keys.has(t) && !avoid.has(t)).length
+      [...searchable(str)].filter((t) => keys.has(t) && !avoid.has(t)).length
     return { score, positive }
   }
   const automatic = new Set(automaticScope(refs, project, direction).map((r) => r.id))
