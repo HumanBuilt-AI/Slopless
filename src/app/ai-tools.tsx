@@ -39,9 +39,11 @@ export function AiTools({
   manage: () => void
 }) {
   const { id, row, card, onBeforeToggle, leave } = useSidebarCard()
-  const { grants, activity, problem, retry } = agents
+  const { grants, keys, activity, problem, retry } = agents
   const tools =
-    grants && !problem ? connectedAgents(grants, activity?.used, activity?.briefs) : undefined
+    grants && !problem
+      ? connectedAgents(grants, activity?.used, activity?.briefs, keys ?? [])
+      : undefined
   const main = tools?.[0]
   const others = tools?.slice(1).map((tool) => tool.name) ?? []
 

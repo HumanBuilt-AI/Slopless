@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 import { initialSettings } from '../src/lib/directions'
 
@@ -819,4 +820,78 @@ test('a hosted video goes to private storage before its still is saved, and a fa
   await save.click()
   await expect(page.getByRole('button', { name: 'Open clip', exact: true })).toBeVisible()
   expect(steps).toHaveLength(5)
+})
+
+test('a connection key is shown once, copied into a command and revoked', async ({
+  page,
+  context,
+}, info) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await setup(page)
+  await page.route('**/user/oauth/grants**', (route) => route.fulfill({ json: [] }))
+  let ready = false
+  let keys: { id: string; name: string; created: string }[] = []
+  let digest = ''
+  await page.route('**/rest/v1/slo_agent_keys**', (route) => {
+    const req = route.request()
+    if (!ready)
+      return route.fulfill({ status: 404, json: { code: 'PGRST205', message: 'missing' } })
+    if (req.method() === 'POST') {
+      const body = req.postDataJSON()
+      expect(Object.keys(body).sort()).toEqual(['digest', 'name'])
+      digest = body.digest
+      keys = [{ id: 'key-1', name: body.name, created: '2026-12-29T13:00:00Z' }]
+      return route.fulfill({ status: 201 })
+    }
+    if (req.method() === 'DELETE') {
+      expect(req.url()).toContain('id=eq.key-1')
+      keys = []
+      return route.fulfill({ status: 204 })
+    }
+    expect(req.url()).not.toContain('digest')
+    return route.fulfill({ json: keys })
+  })
+  await page.getByText('Continue with Google').click()
+  await page.getByText('Skip to library').click()
+  await page.getByRole('button', { name: 'AI tools' }).click()
+  await page.getByRole('button', { name: 'Connect a tool' }).click()
+  const dialog = page.getByRole('dialog')
+  // Without the migration there is nothing to offer.
+  await expect(dialog.getByText('codex mcp login slopless_cloud')).toBeVisible()
+  const offer = dialog.getByText('Does Codex keep disconnecting? Use a key')
+  await expect(offer).toHaveCount(0)
+  ready = true
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await offer.click()
+  await dialog.getByRole('button', { name: 'Create a key for Codex' }).click()
+  const command = dialog.getByText('codex mcp remove slopless_cloud')
+  await expect(command).toBeVisible()
+  await expect(command).not.toContainText(/slop_[\w-]{43}/)
+  await dialog.getByRole('button', { name: 'Copy command with key' }).click()
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  const key = copied.match(/Bearer (slop_[\w-]{43})"/)![1]
+  expect(createHash('sha256').update(key).digest('hex')).toBe(digest)
+  expect(copied).toContain('url = "https://slopless.humanbuiltai.work/mcp"')
+  const row = dialog.getByRole('switch', { name: /Revoke Codex key/ })
+  await expect(row).toBeChecked()
+  await expect(dialog).toContainText('Not used yet')
+  await command.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('desktop.png') })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await command.scrollIntoViewIfNeeded()
+  expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy()
+  await page.screenshot({ path: info.outputPath('phone.png') })
+  await row.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('phone-list.png') })
+
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await connectPanel(page)
+  await expect(row).toBeChecked()
+  await page.screenshot({ path: info.outputPath('list.png') })
+  await expect(dialog.getByText('codex mcp remove slopless_cloud')).toHaveCount(0)
+  page.once('dialog', (d) => d.accept())
+  await row.click()
+  await expect(dialog).toContainText('No agents connected')
+  expect(keys).toEqual([])
 })

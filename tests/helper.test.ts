@@ -17,6 +17,7 @@ test('the guide finds the right topic for everyday questions', () => {
     'how do mcp servers work with coding agents': 'mcp-agents',
     'How do I connect Claude Code?': 'claude-code',
     'how do I set this up in codex': 'codex',
+    'what is a connection key': 'keys',
     'What is a Direction?': 'direction',
     "what's the difference between a project and a direction": 'direction',
     'What is Design memory for?': 'memory',

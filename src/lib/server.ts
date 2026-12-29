@@ -46,6 +46,11 @@ export async function access(req: Request, mcp = false): Promise<Store> {
   const token = req.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1] || ''
   if (supabaseURL && publicKey) {
     if (!token) throw new Problem(401, 'Sign in to Slopless.')
+    if (mcp && token.startsWith('slop_')) {
+      const secret = process.env.SUPABASE_SECRET_KEY
+      if (!secret) throw new Problem(503, 'Connection keys are unavailable in this environment.')
+      return (await import('./cloud')).keyStore(supabaseURL, secret, token)
+    }
     return (await import('./cloud')).cloudStore(supabaseURL, publicKey, token, mcp)
   }
   return (await import('./local')).localStore(undefined, mcp ? token : undefined)

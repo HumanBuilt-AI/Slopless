@@ -1,9 +1,10 @@
 import { SourceStack } from './SourceStack'
 import { KeyReveal } from './KeyReveal'
 import { AgentMark } from './agent-mark'
-import { earlierGrants, groupGrants } from './agent-grants'
+import { earlierGrants, groupGrants, type AgentKey } from './agent-grants'
 import { ClaudeDesktop } from './claude-desktop'
-import { antigravityCommand, mcpEndpoint } from './mcp-setup'
+import { KeySetup } from './key-setup'
+import { antigravityCommand, codexKeyCommand, mcpEndpoint } from './mcp-setup'
 import { useEffect, useState } from 'react'
 import type { OAuthAuthorizationDetails, OAuthGrant } from '@supabase/supabase-js'
 import { api, cloud, message } from './client'
@@ -212,18 +213,22 @@ function AgentSetup({
   prompt: string
 }) {
   const { pending, error, run } = useAction()
-  const { grants, setGrants: list, activity, problem } = useAgents(!pending)
+  const { grants, setGrants: list, keys, activity, problem } = useAgents(!pending)
   const used = activity?.used ?? {}
   const [agent, select] = useState(0)
   const [open, setOpen] = useState<boolean>()
+  const [made, setMade] = useState<Record<string, string>>({})
+  const connected = Boolean(grants?.length || keys?.length)
   // The first check opens the steps for someone with no agent connected yet.
-  if (open === undefined && (grants || problem)) setOpen(!grants?.length)
+  if (open === undefined && (problem || connected || (grants && keys !== undefined)))
+    setOpen(!connected)
   const agents = [
     {
       name: 'Codex',
       command:
         'codex mcp add slopless_cloud --url ' + endpoint + '\ncodex mcp login slopless_cloud',
       auth: 'Sign in to Slopless in your browser and allow access. Start a new Codex chat.',
+      keyed: (key: string) => codexKeyCommand(endpoint, key),
     },
     {
       name: 'Claude Code',
@@ -234,6 +239,7 @@ function AgentSetup({
       name: 'Antigravity',
       command: antigravityCommand(endpoint),
       auth: 'Open Antigravity CLI and type /mcp. Choose slopless_cloud, select Authenticate and allow access in your browser.',
+      keyed: (key: string) => antigravityCommand(endpoint, key),
     },
   ]
   const current = agents[agent]
@@ -247,6 +253,14 @@ function AgentSetup({
       }
     })
   }
+  function revoke({ id, name }: AgentKey) {
+    if (!window.confirm('Revoke this ' + name + ' key? Any app using it loses access right away.'))
+      return
+    run(async () => {
+      const { error } = await cloud!.from('slo_agent_keys').delete().eq('id', id)
+      if (error) throw error
+    })
+  }
   return (
     <div className="pad stack agents">
       <section>
@@ -255,11 +269,12 @@ function AgentSetup({
           <p role="alert">{problem}</p>
         ) : !grants ? (
           <p>Checking access…</p>
-        ) : !grants.length ? (
+        ) : !connected ? (
           <p>No agents connected yet. Choose one below to get started.</p>
-        ) : (
+        ) : null}
+        {connected && (
           <div className="agent-list">
-            {groupGrants(grants, used).map(({ name, grants: signIns }) => (
+            {groupGrants(problem ? [] : (grants ?? []), used).map(({ name, grants: signIns }) => (
               <div key={name}>
                 <div className="agent-row">
                   <strong>{name}</strong>
@@ -334,6 +349,25 @@ function AgentSetup({
                 )}
               </div>
             ))}
+            {keys?.map((key) => (
+              <div key={key.id} className="agent-row">
+                <strong>
+                  {key.name} key
+                  <small>Created {when(key.created)}</small>
+                </strong>
+                <span className={key.last_used ? 'used' : undefined}>
+                  {key.last_used ? 'Last used ' + when(key.last_used) : 'Not used yet'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked="true"
+                  aria-label={'Revoke ' + key.name + ' key created ' + when(key.created)}
+                  disabled={pending}
+                  onClick={() => revoke(key)}
+                />
+              </div>
+            ))}
           </div>
         )}
         {error && <p role="alert">{error}</p>}
@@ -363,6 +397,17 @@ function AgentSetup({
             ),
           }))}
         />
+        {open && keys && current.keyed && (
+          <KeySetup
+            key={current.name}
+            agent={current.name}
+            command={current.keyed}
+            made={made[current.name]}
+            onMade={(key) => setMade({ ...made, [current.name]: key })}
+            pending={pending}
+            run={run}
+          />
+        )}
         {open && current.name === 'Claude Code' && (
           <details>
             <summary>Using Claude Desktop?</summary>

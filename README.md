@@ -178,6 +178,8 @@ Some clients, including the Gemini web app, may drop image blocks. Hosted briefs
 
 **Connect AI tools** lists when each agent sign-in last made a request, once the `slo_agent_use` migration is applied. If the sign-in service is busy or unreachable, `/mcp` answers 503 so the agent retries. A 401 means the sign-in itself was rejected. Both are written to the server log with a status and code only.
 
+**Connection keys** are for Codex and Antigravity, which can lose the browser sign-in when it renews each hour. Under **Set up an agent**, open **Use a key** and run the command it gives you. The key is made in the browser and shown once. `slo_agent_keys` stores only its SHA-256 digest, which nobody can read back through the browser API. `/mcp` looks the digest up with `SUPABASE_SECRET_KEY` and names the key's owner in every query. A key reads the library and prepares upload links. It can't start paid artwork or creative loops, save to Work or change anything else. Agents and guests can't create, list or revoke keys. Apply `supabase/migrations/20261229130000_agent_keys.sql` to turn this on. Until then the option stays hidden.
+
 ### Hosted library
 
 If you saved your references in the web app, use **slopless_cloud**. The local **slopless** and **slopless_http** servers read a separate SQLite library, even when project names match. No copying or syncing is needed for hosted access.

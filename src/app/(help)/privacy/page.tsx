@@ -48,6 +48,11 @@ export default function Privacy() {
         and which project that brief was for. You can see this under <strong>AI tools</strong>.
       </p>
       <p>
+        You can also create a connection key for an agent. It gives the same read access to your
+        library until you revoke it. We store a one-way fingerprint of the key, its name and when it
+        was created and last used. The key itself is shown to you once and never stored by Slopless.
+      </p>
+      <p>
         Slopless processes the arguments Claude sends, such as a task, reference choices, review
         observations and optional captures. The connector does not fetch your chat history or save
         review captures or reference usage reports to your library. Generated briefs are saved only
