@@ -97,12 +97,17 @@ export function pieceFormat(task: string): Format {
   return 'open'
 }
 
+// Other connected apps can spend the user's credits, so an agent shouldn't pick one on its own.
+const imageTools =
+  '• For any image you generate, use your own built-in image generator. If you have none, offer Slopless’s generate_artwork tool if it is available, and wait for the user to approve the cost. Use another connected app to make images only when the user names it. If neither option works, say so and ask before going further.'
+
 export function formatLines(task: string) {
   const { name, how } = formats[pieceFormat(task)]
   return [
     'Best format — ' + name,
     '• ' + how,
     '• If the task, the Direction or an approved decision says how to make it, do that instead.',
-    '• Check your own tools and connected apps first. If you cannot make this format, say so before you start, name the closest version you can make, and ask before making it. Never swap formats without saying so.',
+    imageTools,
+    '• Check what you can make first. If you cannot make this format, say so before you start, name the closest version you can make, and ask before making it. Never swap formats without saying so.',
   ]
 }

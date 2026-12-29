@@ -334,10 +334,10 @@ export function createSloplessServer(store: Store, origin: string) {
   const guidance =
     'Use references as inspiration by default. In hybrid work assemble approved assets separately. ' +
     (available.length
-      ? 'For original artwork use generate_artwork after approval for paid generation and sharing selected images with ' +
+      ? 'For original artwork use your own built-in image generator if you have one. Otherwise use generate_artwork after approval for paid generation and sharing selected images with ' +
         available.join(' or ') +
-        '. Inspect for similarity before use.'
-      : 'Slopless generation is disabled. Never silently substitute source artwork.')
+        '. Use another connected app only when the user names it. Inspect for similarity before use.'
+      : 'Slopless generation is disabled. Use your own built-in image generator, or another connected app only when the user names it. Never silently substitute source artwork.')
   const loops = store.loops
   const selectionFields = {
     ...briefInput,
@@ -537,7 +537,7 @@ export function createSloplessServer(store: Store, origin: string) {
       {
         title: 'Generate original artwork',
         description:
-          'One paid external request. Obtain user approval for the charge and sharing the prompt and selected references with the provider. Never retry automatically. Repeat the brief selection and task from get_design_brief with its brief_id. Set style_ids to 1–4 inspected reference IDs from that brief. Describe the new subject, format and visual traits in prompt. Returns one image. Available: ' +
+          'One paid external request. For agents without a built-in image generator, or when the user asks for Slopless artwork or a creative loop. Obtain user approval for the charge and sharing the prompt and selected references with the provider. Never retry automatically. Repeat the brief selection and task from get_design_brief with its brief_id. Set style_ids to 1–4 inspected reference IDs from that brief. Describe the new subject, format and visual traits in prompt. Returns one image. Available: ' +
           available.join(', '),
         inputSchema: {
           ...selectionFields,

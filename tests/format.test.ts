@@ -60,5 +60,8 @@ test('every brief names a format, defers to the task and asks before swapping', 
   for (const { text } of [sign, makeBrief([], '', 'Portfolio homepage')]) {
     assert.match(text, /If the task, the Direction or an approved decision says how to make it/)
     assert.match(text, /If you cannot make this format, say so before you start/)
+    assert.match(text, /use your own built-in image generator\. If you have none, offer Slopless/)
+    assert.match(text, /another connected app to make images only when the user names it/)
+    assert.doesNotMatch(text, /connected apps first/)
   }
 })
