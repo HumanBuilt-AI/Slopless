@@ -4,7 +4,7 @@ import { AgentMark } from './agent-mark'
 import { earlierGrants, groupGrants, type AgentKey } from './agent-grants'
 import { ClaudeDesktop } from './claude-desktop'
 import { KeySetup } from './key-setup'
-import { AntigravitySteps, AntigravityTerminal } from './antigravity-setup'
+import { AntigravityKey, AntigravitySteps, AntigravityTerminal } from './antigravity-setup'
 import { codexKeyCommand, mcpEndpoint } from './mcp-setup'
 import { useEffect, useState } from 'react'
 import type { OAuthAuthorizationDetails, OAuthGrant } from '@supabase/supabase-js'
@@ -250,12 +250,7 @@ function AgentSetup({
     {
       name: 'Antigravity',
       steps: <AntigravitySteps endpoint={endpoint} />,
-      keyed: (key: string) => (
-        <>
-          <AntigravitySteps endpoint={endpoint} secret={key} />
-          <AntigravityTerminal endpoint={endpoint} secret={key} />
-        </>
-      ),
+      keyed: (key: string) => <AntigravityKey endpoint={endpoint} secret={key} />,
     },
   ]
   const current = agents[agent]

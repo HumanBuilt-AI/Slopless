@@ -205,7 +205,7 @@ Allow access in the browser, then start a new chat. \`codex mcp list\` shows whe
     also: 'antigravity google agy gemini app zsh command not found',
     text: `In the Antigravity app:
 
-1. Open **Plugins**, then **Installed**, and scroll to **MCP Servers**. Choose **+**, then **+ Custom**.
+1. Open **Plugins**, then **Installed**, and scroll to **MCP Servers**. Choose **+**, then **+ Custom**. Leave the search box empty, because Slopless isn't in the store.
 2. Paste \`https://slopless.humanbuiltai.work/mcp\` as the server URL and choose **Continue**.
 3. Name it **slopless_cloud**, choose **Add**, then **Authenticate**, and allow access in your browser.
 4. Start a new chat.
@@ -247,7 +247,7 @@ You don't need to memorize these. Say "use Slopless" with your task and the agen
 
 1. Open **AI tools**, then **Manage connections**, and choose Codex or Antigravity under **Set up an agent**.
 2. Open **Does Codex keep disconnecting? Use a key** and choose **Create a key**.
-3. Follow the steps shown there. Codex uses a terminal command. Antigravity uses a header you paste into its app.
+3. Follow the steps shown there. Both use a terminal command. For Antigravity you can also add the key in its app.
 
 Slopless shows a key once and can't show it again. A key reads your whole library and can prepare upload links. It can't start paid artwork or save to Work, so use the browser sign-in for those. Anyone who has the key can use it until you switch it off under **Connected agents**. Never paste a key into a chat, including this one.`,
   },

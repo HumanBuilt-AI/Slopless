@@ -872,7 +872,8 @@ test('a connection key is shown once, copied into a command and revoked', async 
   await dialog.getByRole('button', { name: 'Copy command with key' }).click()
   const copied = await page.evaluate(() => navigator.clipboard.readText())
   const key = copied.match(/Bearer (slop_[\w-]{43})"/)![1]
-  expect(createHash('sha256').update(key).digest('hex')).toBe(digest)
+  const hash = (text: string) => createHash('sha256').update(text).digest('hex')
+  expect(hash(key)).toBe(digest)
   expect(copied).toContain('url = "https://slopless.humanbuiltai.work/mcp"')
   const row = dialog.getByRole('switch', { name: /Revoke Codex key/ })
   await expect(row).toBeChecked()
@@ -890,23 +891,23 @@ test('a connection key is shown once, copied into a command and revoked', async 
   await dialog.getByRole('button', { name: 'Antigravity', exact: true }).click()
   await dialog.getByText('Does Antigravity keep disconnecting? Use a key').click()
   await dialog.getByRole('button', { name: 'Create a key for Antigravity' }).click()
-  const header = dialog.getByRole('button', { name: 'Copy header value' })
-  await header.click()
-  const value = await page.evaluate(() => navigator.clipboard.readText())
-  expect(value).toMatch(/^Bearer slop_[\w-]{43}$/)
-  expect(createHash('sha256').update(value.slice(7)).digest('hex')).toBe(digest)
-  expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy()
+  const copyKey = dialog.getByRole('button', { name: 'Copy command with key' })
+  await copyKey.click()
+  const setting = await page.evaluate(() => navigator.clipboard.readText())
+  expect(setting).toContain('.gemini/config')
+  expect(hash(setting.match(/slop_[\w-]{43}/)![0])).toBe(digest)
+  await copyKey.scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('antigravity-phone.png') })
   await page.setViewportSize({ width: 1280, height: 900 })
-  await header.scrollIntoViewIfNeeded()
+  await copyKey.scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('antigravity.png') })
-  await dialog.locator('.key-setup').getByText('Using the Antigravity CLI?').click()
-  await dialog.getByRole('button', { name: 'Copy command with key' }).click()
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-    'agy mcp add --type http -H "Authorization: ' +
-      value +
-      '" slopless_cloud https://slopless.humanbuiltai.work/mcp',
-  )
+  await dialog.getByText('Add it in the app instead').click()
+  await dialog.getByRole('button', { name: 'Copy header value' }).click()
+  const value = await page.evaluate(() => navigator.clipboard.readText())
+  expect(value).toMatch(/^Bearer slop_[\w-]{43}$/)
+  expect(hash(value.slice(7))).toBe(digest)
+  await page.setViewportSize({ width: 375, height: 812 })
+  expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy()
 
   // Only the Codex key is left to revoke.
   keys = [{ id: 'key-1', name: 'Codex', created: '2026-12-29T13:00:00Z' }]
