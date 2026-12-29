@@ -129,7 +129,7 @@ test('stdio shares live library changes, scoped images and single-use uploads wi
     .toBuffer({ resolveWithObject: true })
   assert.ok(decoded.info.width > 0 && decoded.info.height > 0)
   const textOnly = await brief({ direction: 'Print', include_images: false })
-  assert.equal(textOnly.text, full.text.replace('· image 1', '· image omitted'))
+  assert.equal(textOnly.text, full.text.replace(/· image 1 · \d+ × \d+ px/, '· image omitted'))
   assert.equal(textOnly.structured?.brief_id, full.structured?.brief_id)
   assert.deepEqual(
     (textOnly.structured?.matches as { image_status: string }[]).map((r) => r.image_status),

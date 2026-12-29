@@ -15,7 +15,7 @@ import {
 import { blocked, preflight } from '../lib/spending'
 import { generate, providers, imageProfile } from './generate'
 import { z } from 'zod'
-import { styleImage } from './style-image'
+import { fitImage, styleImage } from './style-image'
 import { director, directorChoice, directorProfile } from './autonomy'
 import { currentSettings, findDirection, resolveDirection } from '../lib/directions'
 import { digest, invite, demoImage, linkMinutes, type Store } from '../lib/store'
@@ -103,7 +103,7 @@ const briefInput = {
     ),
 }
 const reportInstructions =
-  'Inspect relevant project previews as options, not confirmed matches. To combine references across pages, request a final brief with their ordered reference_ids and reference_mode "only". After design work, call report_reference_usage once with the final brief inputs, brief_id and only the IDs that influenced a decision. Use an empty list if none contributed.'
+  'Inspect relevant project previews as options, not confirmed matches. To combine references across pages, request a final brief with their ordered reference_ids and reference_mode "only". Before placing photos in a design, request up to three at once with image_detail "full" in that mode. After design work, call report_reference_usage once with the final brief inputs, brief_id and only the IDs that influenced a decision. Use an empty list if none contributed.'
 
 // Recompute the visible selection for each request. HTTP sessions do not share process state.
 async function loadBrief(
@@ -173,14 +173,17 @@ async function loadBrief(
   return { brief, briefId, name, offered, overview, rows }
 }
 
-async function readImage(store: Store, r: Reference, size: number) {
+// The hosted app can return 4.5 MB per response. This leaves room for the written brief.
+const imageBudget = 3_600_000
+const fullLimit = 3
+
+async function readImage(store: Store, r: Reference, size: number, budget = imageBudget) {
   try {
     const bytes = r.example ? await demoImage(r.example) : await store.image(r)
-    const data = await styleImage(bytes, size)
+    const { data, width, height } = await fitImage(bytes, size, budget)
     return {
-      type: 'image' as const,
-      mimeType: 'image/jpeg' as const,
-      data,
+      size: width + ' × ' + height + ' px',
+      block: { type: 'image' as const, mimeType: 'image/jpeg' as const, data },
     }
   } catch {
     // A missing object must not change the IDs or captions of the remaining images.
@@ -221,8 +224,12 @@ async function deliver(
   full: boolean,
 ) {
   const { brief, name, rows } = loaded
-  if (full && !(brief.reference_ids.length === 1 && brief.reference_mode === 'only'))
-    throw Error('For full detail, select a single reference ID or title in only mode.')
+  const chosen = brief.reference_ids.length
+  if (full && (brief.reference_mode !== 'only' || chosen < 1 || chosen > fullLimit))
+    throw Error('For full detail, select one to three reference IDs or titles in only mode.')
+  // Agents place the logo file itself, so it always arrives at its stored size.
+  const placedLogo = (r: Reference) => isLogo(r, name) && !sheet(r) && !r.purpose?.inspirationOnly
+  const budget = Math.floor(imageBudget / Math.max(rows.length, fullLimit))
   // Limit concurrent downloads and decoded originals on larger, hand-picked briefs.
   const media: Awaited<ReturnType<typeof readImage>>[] = []
   if (include) {
@@ -231,13 +238,18 @@ async function deliver(
       media.push(
         ...(await Promise.all(
           batch.map((r, i) =>
-            readImage(store, r, full ? 2400 : start + i < brief.matches.length ? 880 : 360),
+            readImage(
+              store,
+              r,
+              full || placedLogo(r) ? 2400 : start + i < brief.matches.length ? 880 : 360,
+              budget,
+            ),
           ),
         )),
       )
     }
   }
-  const images = media.filter((image) => image !== null)
+  const images = media.flatMap((image) => (image ? [image.block] : []))
   let index = 0
   const entries = rows.map((row, i) => {
     const image_index = media[i] ? ++index : null
@@ -248,7 +260,7 @@ async function deliver(
       reason: row.reason,
       focus: row.focus,
       note: row.note,
-      ...(isLogo(row, name) && !sheet(row) && !row.purpose?.inspirationOnly
+      ...(placedLogo(row)
         ? { logo: true, ...(row.logoVariant && { logo_variant: row.logoVariant }) }
         : {}),
       ...(row.required && !sheet(row) && !row.purpose?.inspirationOnly ? { required: true } : {}),
@@ -262,6 +274,7 @@ async function deliver(
       ...(row.colors.length ? { palette: row.colors } : {}),
       ...(print_size ? { print_size } : {}),
       image_index,
+      ...(media[i] ? { image_size: media[i].size } : {}),
       image_status: !include ? 'omitted' : image_index ? 'included' : 'missing',
     }
   })
@@ -274,7 +287,7 @@ async function deliver(
       ' · ' +
       r.id +
       ' · ' +
-      (r.image_index ? 'image ' + r.image_index : 'image ' + r.image_status),
+      (r.image_index ? 'image ' + r.image_index + ' · ' + r.image_size : 'image ' + r.image_status),
   )
   return {
     images,
@@ -579,7 +592,7 @@ export function createSloplessServer(store: Store, origin: string) {
             if (!row) throw Error('Choose only references in this brief.')
             const image = await readImage(store, row, 1024)
             if (!image) throw Error('Selected image unavailable.')
-            return image.data
+            return image.block.data
           }),
         )
         if (!loops && (loop_id || attempt || confirmed_now !== undefined))
@@ -698,7 +711,9 @@ export function createSloplessServer(store: Store, origin: string) {
         image_detail: z
           .enum(['standard', 'full'])
           .optional()
-          .describe('Full detail supports one exact reference at its stored size, up to 2400px.'),
+          .describe(
+            'Full detail returns one to three exact references at their stored size, up to 2400px. Very large files are reduced to fit. Marked logos are always full size.',
+          ),
       },
     },
     async ({ include_images, image_detail, ...args }, { requestInfo, _meta }) => {
@@ -893,7 +908,7 @@ export function createSloplessServer(store: Store, origin: string) {
           throw Error('The reference is conceptual or its focus excludes both palette and layout.')
         const image = await readImage(store, row, 880)
         if (!image) throw Error('The selected reference image is unavailable.')
-        comparison = { brief_id, id, bytes: Buffer.from(image.data, 'base64'), color, layout }
+        comparison = { brief_id, id, bytes: Buffer.from(image.block.data, 'base64'), color, layout }
       }
       const audit = await inspectRenders(args, args.previous?.audit, comparison)
       const result = { ...reviewDesign(args, audit?.state), ...(audit && { audit: audit.report }) }

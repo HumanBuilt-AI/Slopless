@@ -283,6 +283,20 @@ test('MCP preserves handoff, attachment numbering, full detail and attribution a
   )
   assert.equal(full.structuredContent?.direction_origin, 'One-time choice')
   assert.equal(await width(full.content[1]), 1450)
+  assert.match((full.content[0] as { text: string }).text, /image 1 · 1450 × 900 px/)
+  const several = await call({
+    project,
+    task,
+    reference_ids: ['ref-3', 'ref-0', 'ref-2'],
+    image_detail: 'full',
+  })
+  assert.deepEqual(await Promise.all(several.content.slice(1).map(width)), [1450, 1450, 1450])
+  for (const extra of [
+    { reference_ids: ids(refs) },
+    { reference_ids: ['ref-0'], reference_mode: 'prefer' },
+    {},
+  ])
+    assert.ok((await call({ project, task, ...extra, image_detail: 'full' })).isError)
   assert.ok(!JSON.stringify(full.structuredContent?.matches).includes('observation'))
   const report = {
     ...args,
@@ -299,6 +313,12 @@ test('MCP preserves handoff, attachment numbering, full detail and attribution a
     (marked.structuredContent!.matches as Record<string, unknown>[]).map((r) => [r.id, r.logo]),
     [['ref-3', true]],
   )
+  // The logo arrives at its stored size beside small previews. A logo sheet does not.
+  const branded = await call({ project, task })
+  assert.deepEqual(await Promise.all(branded.content.slice(1).map(width)), [1450, 360, 360])
+  refs[3].title = 'Logo sheet'
+  assert.equal(await width((await call({ project, task })).content[1]), 880)
+  refs[3].title = 'csms-053'
   delete refs[3].logo
   // A comparison is scoped to the current brief, including the image's purpose.
   const compareRender = async (referenceId: string, id: string, briefId?: unknown) => {
@@ -454,4 +474,45 @@ test('direction picks from other projects stay out of a brief unless they are ch
   assert.deepEqual(ids(brief('').matches), ['borrowed'])
   // A pick saved in this project still leads.
   assert.equal(brief('Other').matches[0].id, 'borrowed')
+})
+
+test('the images in a brief stay under the hosted response limit, however detailed they are', async () => {
+  const noise = await sharp({
+    create: {
+      width: 2400,
+      height: 2400,
+      channels: 3,
+      background: '#888',
+      noise: { type: 'gaussian', mean: 128, sigma: 60 },
+    },
+  })
+    .jpeg({ quality: 91 })
+    .toBuffer()
+  const refs = samples(18).map((r, i) => (i < 3 ? { ...r, note: '', logo: true } : r))
+  const store = {
+    kind: 'local',
+    list: async () => ({ projects: [project], references: refs }),
+    settings: async () => initialSettings(),
+    image: async () => noise,
+  } as unknown as Store
+  const server = createSloplessServer(store, 'http://127.0.0.1')
+  const client = new Client({ name: 'selection', version: '1' })
+  const [left, right] = InMemoryTransport.createLinkedPair()
+  await server.connect(left)
+  await client.connect(right)
+  try {
+    for (const args of [
+      { reference_ids: ids(refs.slice(3, 6)), image_detail: 'full' },
+      { reference_ids: ids(refs.slice(3, 12)), reference_mode: 'prefer' },
+    ]) {
+      const result = CallToolResultSchema.parse(
+        await client.callTool({ name: 'get_design_brief', arguments: { project, task, ...args } }),
+      )
+      assert.equal(result.content.length, args.image_detail ? 4 : 19)
+      assert.ok(JSON.stringify(result).length < 4_500_000)
+    }
+  } finally {
+    await client.close()
+    await server.close()
+  }
 })
