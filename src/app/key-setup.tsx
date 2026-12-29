@@ -1,19 +1,19 @@
+import type { ReactNode } from 'react'
 import { newAgentKey } from '@/lib/agent-key'
 import { cloud } from './client'
 import { KeyReveal } from './KeyReveal'
-import { CopyButton } from './shared'
 
 // A fixed key for apps that lose their browser sign-in when it renews.
 export function KeySetup({
   agent,
-  command,
+  steps,
   made,
   onMade,
   pending,
   run,
 }: {
   agent: string
-  command: (key: string) => string
+  steps: (key: string) => ReactNode
   made?: string
   onMade: (key: string) => void
   pending: boolean
@@ -28,18 +28,9 @@ export function KeySetup({
       </p>
       {made ? (
         <>
-          <ol>
-            <li>
-              Run in Terminal. It replaces <strong>slopless_cloud</strong> in {agent}.
-              <div className="agent-command">
-                <code>{command('slop_••••••••')}</code>
-                <CopyButton value={command(made)} label="Copy command with key" />
-              </div>
-            </li>
-            <li>Quit {agent} completely, open it again and start a new chat.</li>
-          </ol>
+          {steps(made)}
           <p>
-            Copy the command now. Slopless can’t show this key again after you close this window.
+            Finish these steps now. Slopless can’t show this key again after you close this window.
           </p>
           <KeyReveal label="key" value={made} />
         </>

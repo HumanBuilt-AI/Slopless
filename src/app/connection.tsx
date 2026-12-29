@@ -4,7 +4,8 @@ import { AgentMark } from './agent-mark'
 import { earlierGrants, groupGrants, type AgentKey } from './agent-grants'
 import { ClaudeDesktop } from './claude-desktop'
 import { KeySetup } from './key-setup'
-import { antigravityCommand, codexKeyCommand, mcpEndpoint } from './mcp-setup'
+import { AntigravitySteps, AntigravityTerminal } from './antigravity-setup'
+import { codexKeyCommand, mcpEndpoint } from './mcp-setup'
 import { useEffect, useState } from 'react'
 import type { OAuthAuthorizationDetails, OAuthGrant } from '@supabase/supabase-js'
 import { api, cloud, message } from './client'
@@ -228,7 +229,18 @@ function AgentSetup({
       command:
         'codex mcp add slopless_cloud --url ' + endpoint + '\ncodex mcp login slopless_cloud',
       auth: 'Sign in to Slopless in your browser and allow access. Start a new Codex chat.',
-      keyed: (key: string) => codexKeyCommand(endpoint, key),
+      keyed: (key: string) => (
+        <ol>
+          <li>
+            Run in Terminal. It replaces <strong>slopless_cloud</strong> in Codex.
+            <div className="agent-command">
+              <code>{codexKeyCommand(endpoint, 'slop_••••••••')}</code>
+              <CopyButton value={codexKeyCommand(endpoint, key)} label="Copy command with key" />
+            </div>
+          </li>
+          <li>Quit Codex completely, open it again and start a new chat.</li>
+        </ol>
+      ),
     },
     {
       name: 'Claude Code',
@@ -237,9 +249,13 @@ function AgentSetup({
     },
     {
       name: 'Antigravity',
-      command: antigravityCommand(endpoint),
-      auth: 'Open Antigravity CLI and type /mcp. Choose slopless_cloud, select Authenticate and allow access in your browser.',
-      keyed: (key: string) => antigravityCommand(endpoint, key),
+      steps: <AntigravitySteps endpoint={endpoint} />,
+      keyed: (key: string) => (
+        <>
+          <AntigravitySteps endpoint={endpoint} secret={key} />
+          <AntigravityTerminal endpoint={endpoint} secret={key} />
+        </>
+      ),
     },
   ]
   const current = agents[agent]
@@ -380,16 +396,16 @@ function AgentSetup({
           onSelect={select}
           open={Boolean(open)}
           onOpenChange={setOpen}
-          sources={agents.map(({ name, command, auth }) => ({
+          sources={agents.map(({ name, command, auth, steps }) => ({
             name,
             icon: <AgentMark name={name} />,
-            content: (
+            content: steps ?? (
               <ol>
                 <li>
                   Run in Terminal with the {name} CLI installed.
                   <div className="agent-command">
                     <code>{command}</code>
-                    <CopyButton value={command} label="Copy command" />
+                    <CopyButton value={command!} label="Copy command" />
                   </div>
                 </li>
                 <li>{auth}</li>
@@ -397,11 +413,12 @@ function AgentSetup({
             ),
           }))}
         />
+        {open && current.name === 'Antigravity' && <AntigravityTerminal endpoint={endpoint} />}
         {open && keys && current.keyed && (
           <KeySetup
             key={current.name}
             agent={current.name}
-            command={current.keyed}
+            steps={current.keyed}
             made={made[current.name]}
             onMade={(key) => setMade({ ...made, [current.name]: key })}
             pending={pending}

@@ -624,12 +624,14 @@ test('MCP agent setup and revocation', async ({ page, context }, info) => {
   await page.setViewportSize({ width: 375, height: 812 })
   for (const [name, command] of [
     ['Claude Code', 'claude mcp add --transport http'],
-    ['Antigravity', 'agy mcp add --type http'],
+    ['Antigravity', 'https://slopless.humanbuiltai.work/mcp'],
   ]) {
     await dialog.getByRole('button', { name, exact: true }).click()
-    await expect(dialog.getByText(command)).toBeVisible()
     // The page you leave stays on screen while it slides away, so look in the current one.
-    await dialog.locator('.source-page:not([data-side])').getByText('Copy command').click()
+    await dialog
+      .locator('.source-page:not([data-side])')
+      .getByText(/^Copy (command|URL)$/)
+      .click()
     expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(command)
     expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy()
   }
@@ -642,9 +644,9 @@ test('MCP agent setup and revocation', async ({ page, context }, info) => {
   await expect(dialog.getByRole('button', { name: 'Codex', exact: true })).toBeFocused()
   await expect(dialog.getByText('codex mcp login slopless_cloud')).toBeVisible()
   await dialog.getByRole('button', { name: 'Previous' }).click()
-  await expect(dialog.getByText('agy mcp add --type http')).toBeVisible()
+  await expect(dialog.getByText('+ Custom')).toBeVisible()
   await dialog.getByRole('button', { name: 'Collapse agents' }).click()
-  await expect(dialog.getByText('agy mcp add --type http')).toBeHidden()
+  await expect(dialog.getByText('+ Custom')).toBeHidden()
   page.once('dialog', (d) => d.dismiss())
   await toggle.click()
   await expect(toggle).toBeChecked()
@@ -884,6 +886,30 @@ test('a connection key is shown once, copied into a command and revoked', async 
   await row.scrollIntoViewIfNeeded()
   await page.screenshot({ path: info.outputPath('phone-list.png') })
 
+  // The Antigravity app takes a header, because it doesn't come with the agy command.
+  await dialog.getByRole('button', { name: 'Antigravity', exact: true }).click()
+  await dialog.getByText('Does Antigravity keep disconnecting? Use a key').click()
+  await dialog.getByRole('button', { name: 'Create a key for Antigravity' }).click()
+  const header = dialog.getByRole('button', { name: 'Copy header value' })
+  await header.click()
+  const value = await page.evaluate(() => navigator.clipboard.readText())
+  expect(value).toMatch(/^Bearer slop_[\w-]{43}$/)
+  expect(createHash('sha256').update(value.slice(7)).digest('hex')).toBe(digest)
+  expect(await dialog.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBeTruthy()
+  await page.screenshot({ path: info.outputPath('antigravity-phone.png') })
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await header.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('antigravity.png') })
+  await dialog.locator('.key-setup').getByText('Using the Antigravity CLI?').click()
+  await dialog.getByRole('button', { name: 'Copy command with key' }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    'agy mcp add --type http -H "Authorization: ' +
+      value +
+      '" slopless_cloud https://slopless.humanbuiltai.work/mcp',
+  )
+
+  // Only the Codex key is left to revoke.
+  keys = [{ id: 'key-1', name: 'Codex', created: '2026-12-29T13:00:00Z' }]
   await dialog.getByRole('button', { name: 'Close' }).click()
   await page.setViewportSize({ width: 1280, height: 720 })
   await connectPanel(page)
@@ -894,4 +920,18 @@ test('a connection key is shown once, copied into a command and revoked', async 
   await row.click()
   await expect(dialog).toContainText('No agents connected')
   expect(keys).toEqual([])
+})
+
+test('Get started gives the Antigravity app steps before its command', async ({ page }, info) => {
+  await setup(page)
+  await page.getByText('Continue with Google').click()
+  await page.getByText('Skip to library').click()
+  await page.getByRole('button', { name: 'Get started', exact: true }).click()
+  await page.getByRole('button', { name: 'Google Antigravity', exact: true }).click()
+  await expect(page.getByText('+ Custom')).toBeVisible()
+  await expect(page.getByText('agy mcp add')).toBeHidden()
+  await page.getByText('+ Custom').scrollIntoViewIfNeeded()
+  await page.screenshot({ path: info.outputPath('guide.png') })
+  await page.getByText('Using the Antigravity CLI?').click()
+  await expect(page.getByText('agy mcp add')).toBeVisible()
 })

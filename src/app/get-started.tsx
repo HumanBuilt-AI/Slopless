@@ -1,6 +1,7 @@
 import { AgentMark } from './agent-mark'
 import { ClaudeDesktop } from './claude-desktop'
-import { antigravityCommand, mcpEndpoint } from './mcp-setup'
+import { AntigravitySteps, AntigravityTerminal } from './antigravity-setup'
+import { mcpEndpoint } from './mcp-setup'
 import { useEffect, useRef, useState } from 'react'
 import { RotateCcw, Check, ChevronDown, ArrowRight, Heart, UserRound } from 'lucide-react'
 import type { setupProgress } from '@/lib/setup'
@@ -225,15 +226,13 @@ export function GetStarted({
   const claude = agent === 'Claude Code'
   const url = mcpEndpoint(window.location.origin, Boolean(cloud))
   const name = desktop ? 'Slopless' : cloud ? 'slopless_cloud' : 'slopless'
-  const command = antigravity
-    ? antigravityCommand(url)
-    : cloud
-      ? claude
-        ? 'claude mcp add --transport http ' + name + ' ' + url
-        : 'codex mcp add ' + name + ' --url ' + url + '\ncodex mcp login ' + name
-      : claude
-        ? 'claude mcp add --transport stdio slopless -- node --import tsx src/mcp/stdio.ts'
-        : 'npm run mcp:connect'
+  const command = cloud
+    ? claude
+      ? 'claude mcp add --transport http ' + name + ' ' + url
+      : 'codex mcp add ' + name + ' --url ' + url + '\ncodex mcp login ' + name
+    : claude
+      ? 'claude mcp add --transport stdio slopless -- node --import tsx src/mcp/stdio.ts'
+      : 'npm run mcp:connect'
   return (
     <article className="guide connection">
       <div className="setup">
@@ -326,6 +325,11 @@ export function GetStarted({
         </div>
         {desktop ? (
           <ClaudeDesktop endpoint={url} />
+        ) : antigravity ? (
+          <div className="agents stack">
+            <AntigravitySteps endpoint={url} />
+            <AntigravityTerminal endpoint={url} />
+          </div>
         ) : (
           <>
             <p>
@@ -337,9 +341,7 @@ export function GetStarted({
               {cloud
                 ? claude
                   ? 'Start Claude Code, open /mcp and select slopless_cloud to authenticate.'
-                  : antigravity
-                    ? 'Open Antigravity and sign in to Slopless when prompted. You can find slopless_cloud under Plugins → Installed → MCP Servers.'
-                    : 'Follow the browser sign-in prompt.'
+                  : 'Follow the browser sign-in prompt.'
                 : 'Open a new ' +
                   agent +
                   ' session in this folder. This command connects directly to your local library.'}{' '}
@@ -363,8 +365,8 @@ export function GetStarted({
           {!desktop && (
             <>
               If the server is missing, check{' '}
-              {antigravity ? 'agy mcp list' : claude ? '/mcp' : 'codex mcp list'} and restart the
-              session.
+              {antigravity ? 'Plugins → Installed' : claude ? '/mcp' : 'codex mcp list'} and restart
+              the session.
             </>
           )}
         </p>
