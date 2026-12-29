@@ -1,8 +1,10 @@
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
+import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { z } from 'zod'
 import { parentSchema, hasImage, type CreativeHistory, type HistoryStart } from './creative-history'
 import { noteText, projectName, Problem } from './model'
+import { checkExpiry, openPass, sealPass, uploadMinutes } from './pass'
+export { uploadMinutes }
 
 // Finished work, such as type set over a generated image, is made outside Slopless.
 export const finishedFields = z.strictObject({
@@ -13,7 +15,7 @@ export const finishedFields = z.strictObject({
 })
 export type Finished = z.infer<typeof finishedFields>
 export const finishedLimit = 4_194_304
-export const uploadMinutes = 15
+const purpose = 'slopless-finished-piece'
 
 // Signed instead of stored. The session ID inside makes the link single use.
 const passSchema = finishedFields.extend({
@@ -22,10 +24,6 @@ const passSchema = finishedFields.extend({
   expires: z.number(),
 })
 type Pass = z.infer<typeof passSchema>
-const signature = (body: string, secret: string) =>
-  createHmac('sha256', secret)
-    .update('slopless-finished-piece.' + body)
-    .digest()
 export function issuePass(owner: string, piece: Finished, secret: string) {
   const pass: Pass = {
     ...piece,
@@ -33,18 +31,11 @@ export function issuePass(owner: string, piece: Finished, secret: string) {
     id: randomUUID(),
     expires: Date.now() + uploadMinutes * 60_000,
   }
-  const body = Buffer.from(JSON.stringify(pass)).toString('base64url')
-  return body + '.' + signature(body, secret).toString('base64url')
+  return sealPass(purpose, pass, secret)
 }
 export function readPass(token: string, secret: string): Pass {
-  const [body, seal = ''] = token.split('.')
-  const given = Buffer.from(seal, 'base64url')
-  const expected = signature(body, secret)
-  if (given.length !== expected.length || !timingSafeEqual(given, expected))
-    throw new Problem(403, 'This upload pass is not valid.')
-  const pass = passSchema.parse(JSON.parse(Buffer.from(body, 'base64url').toString()))
-  if (pass.expires <= Date.now())
-    throw new Problem(410, 'This upload pass has expired. Ask for a new one.')
+  const pass = passSchema.parse(openPass(purpose, token, secret))
+  checkExpiry(pass.expires)
   return pass
 }
 

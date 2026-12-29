@@ -470,6 +470,8 @@ test('MCP SDK client completes a real tool and upload round trip', async ({
     expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual([
       'add_finished_piece',
       'add_reference',
+      'check_finished_file',
+      'get_critique_brief',
       'get_design_brief',
       'list_library',
       'report_reference_usage',

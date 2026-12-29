@@ -3,7 +3,9 @@ const config: NextConfig = {
   turbopack: { root: process.cwd() },
   devIndicators: false,
   poweredByHeader: false,
-  serverExternalPackages: ['sharp'],
+  // PDFium finds its WebAssembly file beside its own code, so it can't be bundled.
+  serverExternalPackages: ['sharp', '@hyzyla/pdfium'],
+  outputFileTracingIncludes: { '/api/check': ['./node_modules/@hyzyla/pdfium/dist/*.wasm'] },
   async headers() {
     return [
       {

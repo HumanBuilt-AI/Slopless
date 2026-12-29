@@ -5,7 +5,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { createSloplessServer } from '../src/mcp/server'
 import type { Store } from '../src/lib/store'
 
-test('MCP identifies Slopless and exposes directory titles for all five tools', async (t) => {
+test('MCP identifies Slopless and exposes directory titles for all six tools', async (t) => {
   const site = 'https://slopless.humanbuiltai.work'
   const server = createSloplessServer({ kind: 'hosted' } as Store, site)
   const client = new Client({ name: 'branding-test', version: '1' })
@@ -24,7 +24,7 @@ test('MCP identifies Slopless and exposes directory titles for all five tools', 
   assert.match(info.description ?? '', /HumanBuiltAI.*design references.*design brief/)
 
   const { tools } = await client.listTools()
-  assert.equal(tools.length, 5)
+  assert.equal(tools.length, 6)
   for (const tool of tools) {
     assert.ok(tool.title?.trim(), tool.name)
     assert.equal(tool.annotations?.title, tool.title, tool.name)

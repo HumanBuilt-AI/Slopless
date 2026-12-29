@@ -1,5 +1,6 @@
 import type { CreativeHistory, HistoryUpdate } from './creative-history'
 import type { Finished } from './finished'
+import type { FileCheckRequest } from './file-check-pass'
 import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -22,6 +23,8 @@ export interface Store {
   readonly history?: CreativeHistory
   // Signs a short-lived pass that lets an agent upload one finished piece to history.
   finishedPass?(piece: Finished): string
+  // Signs a short-lived pass that lets an agent have one exported file measured.
+  fileCheckPass?(request: FileCheckRequest): string
   readonly generationOwner?: string
   readonly guest?: boolean
   readonly kind: 'local' | 'hosted'

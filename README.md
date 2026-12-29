@@ -179,7 +179,7 @@ Some clients, including the Gemini web app, may drop image blocks. Hosted briefs
 
 **Connect AI tools** lists when each agent sign-in last made a request, once the `slo_agent_use` migration is applied. If the sign-in service is busy or unreachable, `/mcp` answers 503 so the agent retries. A 401 means the sign-in itself was rejected. Both are written to the server log with a status and code only.
 
-**Connection keys** are for Codex and Antigravity, which can lose the browser sign-in when it renews each hour. Under **Set up an agent**, open **Use a key** and run the command it gives you. The key is made in the browser and shown once. `slo_agent_keys` stores only its SHA-256 digest, which nobody can read back through the browser API. `/mcp` looks the digest up with `SUPABASE_SECRET_KEY` and names the key's owner in every query. A key reads the library and prepares upload links. It can't start paid artwork or creative loops, save to Work or change anything else. Agents and guests can't create, list or revoke keys. Apply `supabase/migrations/20261229130000_agent_keys.sql` to turn this on. Until then the option stays hidden.
+**Connection keys** are for Codex and Antigravity, which can lose the browser sign-in when it renews each hour. Under **Set up an agent**, open **Use a key** and run the command it gives you. The key is made in the browser and shown once. `slo_agent_keys` stores only its SHA-256 digest, which nobody can read back through the browser API. `/mcp` looks the digest up with `SUPABASE_SECRET_KEY` and names the key's owner in every query. A key reads the library, prepares upload links and can have a finished file measured. It can't start paid artwork or creative loops, save to Work or change anything else. Agents and guests can't create, list or revoke keys. Apply `supabase/migrations/20261229130000_agent_keys.sql` to turn this on. Until then the option stays hidden.
 
 ### Hosted library
 
@@ -249,11 +249,27 @@ Try “Use Slopless with my House style direction to design a portfolio homepage
 | `get_design_brief`       | Supply `task` and optional `project` and `direction`. Omit `project` for available names and a direction-only brief. Set `include_images` to false for text only. Set `include_analysis` to false to omit observations and colors. |
 | `generate_artwork`       | Optional paid tool. Repeat the brief selection and task, then provide `brief_id`, 1–4 inspected `style_ids`, `prompt`, `provider`, `mode` and explicit user approval. See [Artwork](#artwork).                                     |
 | `review_design`          | Supply the same `task`, a render `revision` and `evidence` using the brief’s `review_plan` IDs. Add `captures` for [measured checks](#advanced-guardrails), `preserve` for design intent and `previous` for a recheck.             |
+| `get_critique_brief`     | For a fresh reviewer that did not make the design. Repeat the `task`, `project`, `direction` and reference selection. Returns the rules for an honest [second opinion](#second-opinions) with the same references.                 |
+| `check_finished_file`    | Supply `task` and optional `project`. Returns an upload address and a 15-minute pass that [measures](#second-opinions) one PDF, PNG, JPEG or WebP.                                                                                 |
 | `report_reference_usage` | Repeat the task, project, direction, selection, page and analysis settings from the brief. Pass its `brief_id` and a `used` array of reference IDs and influences. Returns the agent’s account of what shaped the design.          |
 | `add_reference`          | Supply `project` and optional `note` and `source_url`. The designer completes the upload using a 15-minute single-use link.                                                                                                        |
 | `add_finished_piece`     | Supply `task` and optional `project`, `note` and `made_from` (`loop_id` and `attempt`). Returns an upload address and a 15-minute pass that saves one image to [Work](#work).                                                      |
 
 Each brief tells the agent how to finish a review. It compares the smallest useful fix with the original, stops after two rounds of fixes unless you ask for more, and lists what changed, what it kept, what is unresolved and what it could not check. It then asks for your feedback without assuming approval. These are instructions to the agent. Slopless does not count the rounds or block a design. A [creative loop](#creative-loop-in-claude-desktop) follows its own approved limits.
+
+### Second opinions
+
+An agent that made a design is a poor judge of it. Each brief asks the agent to start one fresh reviewer on the finished piece and to pass on what it says, including the parts it disagrees with. The reviewer calls `get_critique_brief` for the task, direction, references and rules. It gets no account of what the designer intended. It answers with a verdict, what works and up to three notes, or none if the piece is ready. Notes marked **Fix** break the task, direction, brand or legibility. Notes marked **Choice** are yours to decide.
+
+The reviewer runs in your own AI app and uses that plan’s allowance. Slopless makes no AI request and adds no charge. Slopless cannot start the reviewer or prove that it began fresh. Prompts copied from **Build brief** include the request, because Codex starts a subagent when you ask or a project instruction does. If the agent has no subagents, it should give you a prompt to paste in a new chat with the file attached. The same model may share the designer’s habits, so a new chat in a different AI app gives a more independent view.
+
+`check_finished_file` measures the file itself. For print it reports the bleed when artwork reaches the trim edge, the sharpness of each placed image at its printed size, and whether the marked logo file was used and at what size. It reads the first page of a PDF, up to 4 MB. The agent posts the file to `/api/check` with the pass in `X-Upload-Pass`. Slopless discards the file after measuring it. Vector logos and images merged into the artwork cannot be matched to the marked file, so the check says when to compare by eye.
+
+| Label          | Who looked                                                                                                            |
+| -------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Self-reviewed  | The agent that made the design. `review_design` uses this label and adds “partly measured” when it receives captures. |
+| Second opinion | A separate reviewer with fresh context, as reported by your agent.                                                    |
+| Measured       | Slopless, from the file or captures it received.                                                                      |
 
 ### Reference purpose
 

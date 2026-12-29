@@ -140,7 +140,19 @@ Press **/** to search titles, notes and tags. Use the controls beside the search
     also: 'design rules checks list guidelines review_design evidence incomplete guardrails captures verify finished page',
     text: `**Design checks**, in Directions, lists the checks Slopless can add to a brief. Each brief gets a few, based on the task. Print pieces such as posters and signs get their own set. So do digital posters and social images such as Instagram posts. If a poster will be printed, say "for print" in the task. Slopless then also shows how large each reference can print. Your own requirements come first.
 
-After building, ask your agent to review the page with Slopless. The agent has to supply evidence, such as an observation or a screenshot. A review that says **incomplete** is missing evidence for some checks. It doesn't mean the design failed. Your agent can mark a check as not applicable, with a reason, when the design has nothing for it to test.`,
+After building, ask your agent to review the page with Slopless. The agent has to supply evidence, such as an observation or a screenshot. A review that says **incomplete** is missing evidence for some checks. It doesn't mean the design failed. Your agent can mark a check as not applicable, with a reason, when the design has nothing for it to test. This is the agent reviewing its own work. For an outside view, ask for a second opinion.`,
+  },
+  {
+    id: 'second-opinion',
+    title: 'Second opinions and file checks',
+    also: 'critique critic independent reviewer second opinion subagent honest feedback fresh judge measured bleed sharpness ppi resolution logo size print pdf get_critique_brief check_finished_file cost paid',
+    text: `When a design is finished, your agent can start a fresh reviewer that didn't make it. The reviewer sees the finished piece, your task, your Direction and the same references. It doesn't see the designer's reasoning. It says what works and gives up to three notes, or says the piece is ready. **Fix** means something breaks the task, your Direction or the brand. **Choice** is yours to decide.
+
+Say "get a second opinion from a fresh subagent and show me its notes as written." Prompts copied from **Build brief** already ask for it. If your app has no subagents, your agent can give you a prompt to paste in a new chat with the file attached. The review runs on your own AI plan, so Slopless adds no charge.
+
+For print, your agent can also send the PDF to be measured. Slopless reads the bleed, how sharp each image prints and the size of your marked logo, then discards the file.
+
+Reviews are labeled by who looked. **Self-reviewed** is the agent that made it. **Second opinion** is a fresh reviewer, as reported by your agent. **Measured** is Slopless.`,
   },
   {
     id: 'account',
@@ -220,12 +232,14 @@ Then type \`/mcp\` in the Antigravity CLI, choose **slopless_cloud** and authent
   {
     id: 'tools',
     title: 'The Slopless tools',
-    also: 'tools list_library get_design_brief review_design report_reference_usage add_reference add_finished_piece what can agent do',
+    also: 'tools list_library get_design_brief review_design get_critique_brief check_finished_file report_reference_usage add_reference add_finished_piece what can agent do',
     text: `A connected agent gets these tools:
 
 - \`list_library\` lists project names, reference counts and Directions.
 - \`get_design_brief\` builds the brief for a task.
 - \`review_design\` checks evidence from the finished page against the brief.
+- \`get_critique_brief\` gives a fresh reviewer what it needs for a second opinion.
+- \`check_finished_file\` measures bleed, image sharpness and logo size from a finished file.
 - \`report_reference_usage\` explains which references shaped the design.
 - \`add_reference\` makes a single-use upload link that lasts 15 minutes. You confirm the image yourself.
 - \`add_finished_piece\` saves a finished design to Work when you ask.
@@ -242,7 +256,7 @@ You don't need to memorize these. Say "use Slopless" with your task and the agen
 2. Open **Does Codex keep disconnecting? Use a key** and choose **Create a key**.
 3. Copy the command, run it in your terminal, then quit the app completely and start a new chat.
 
-Slopless shows a key once and can't show it again. A key reads your whole library and can prepare upload links. It can't start paid artwork or save to Work, so use the browser sign-in for those. Anyone who has the key can use it until you switch it off under **Connected agents**. Never paste a key into a chat, including this one.`,
+Slopless shows a key once and can't show it again. A key reads your whole library, can prepare upload links and can have a finished file measured. It can't start paid artwork or save to Work, so use the browser sign-in for those. Anyone who has the key can use it until you switch it off under **Connected agents**. Never paste a key into a chat, including this one.`,
   },
   {
     id: 'access',
