@@ -8,11 +8,19 @@ import sharp from 'sharp'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js'
-import { issueFileCheck, markedLogos, readFileCheck } from '../src/lib/file-check-pass'
+import {
+  issueFileCheck,
+  markedLogos,
+  openCapture,
+  readFileCheck,
+  sealCapture,
+} from '../src/lib/file-check-pass'
 import { inspectFile } from '../src/lib/file-checks'
 import { issuePass, readPass } from '../src/lib/finished'
 import { localStore } from '../src/lib/local'
 import type { Reference } from '../src/lib/model'
+import { readPixels } from '../src/lib/pixels'
+import { reviewPlan } from '../src/mcp/review'
 import { createSloplessServer } from '../src/mcp/server'
 
 const poster = 'Printable letter poster for a cola launch'
@@ -192,6 +200,58 @@ test('an agent has a file measured with a pass that opens nothing else', async (
   assert.equal(response.status, 200)
   const measured = await response.json()
   assert.deepEqual([measured.level, measured.format], ['measured', 'pdf'])
+
+  // A screenshot too large to paste reaches review_design as a short code instead.
+  const review = async (args: object) =>
+    CallToolResultSchema.parse(
+      await client.callTool({
+        name: 'review_design',
+        arguments: {
+          task: poster,
+          revision: 'one',
+          evidence: reviewPlan(poster).map(({ id }) => ({
+            id,
+            status: 'pass',
+            observation: 'Looked at ' + id,
+          })),
+          ...args,
+        },
+      }),
+    )
+  const shot = await png(2880, 1800)
+  const { review_capture } = await (await send(pass, shot)).json()
+  assert.equal(review_capture.width, 2880)
+  assert.ok(review_capture.capture_code.length < 300)
+  const seen = await review({ captures: [review_capture], strictness: 'strict' })
+  const inline = await review({
+    captures: [{ width: 2880, screenshot: shot.toString('base64') }],
+    strictness: 'strict',
+  })
+  assert.ok(!seen.isError)
+  assert.deepEqual(seen.structuredContent, inline.structuredContent)
+  assert.match(String(seen.structuredContent!.level), /partly measured/)
+  // A print PDF works too, with its colors the right way round.
+  const { capture_code } = measured.review_capture
+  assert.equal(measured.review_capture.width, 816)
+  assert.ok(!(await review({ captures: [{ width: 816, capture_code }] })).isError)
+  const red = await newPage()
+  red.page.drawRectangle({ x: 0, y: 0, width: 612, height: 792, color: rgb(0.9, 0, 0) })
+  const { render } = await inspectFile(await save(red), poster, [])
+  assert.deepEqual(render?.pixels.color.dominant, [{ swatch: '#f01010', percent: 100 }])
+  const broken = await review({ captures: [{ width: 816, capture_code: capture_code + 'x' }] })
+  assert.ok(broken.isError)
+  assert.match(JSON.stringify(broken.content), /Copy it exactly/)
+
+  // Observations alone are enough, whatever options come with them.
+  const words = await review({
+    captures: [],
+    strictness: 'balanced',
+    intentional: [{ rule: 'type', reason: 'The designer chose it.' }],
+  })
+  assert.ok(!words.isError)
+  assert.equal(words.structuredContent!.status, 'checked')
+  assert.match(String(words.structuredContent!.captures), /none needed.*strictness and intentional/)
+
   assert.equal((await send(pass, Buffer.alloc(4_500_000))).status, 413)
   assert.equal((await send(pass, Buffer.alloc(0))).status, 413)
   assert.equal((await send(pass + 'x', await png(9, 9))).status, 403)
@@ -202,6 +262,12 @@ test('an agent has a file measured with a pass that opens nothing else', async (
   const check = issueFileCheck({ task: poster, logos: [] }, 'secret')
   assert.throws(() => readFileCheck(piece, 'secret'), /not valid/)
   assert.throws(() => readPass(check, 'secret'), /not valid/)
+  const code = sealCapture(await readPixels(await png(60, 60)), 'secret')
+  assert.throws(() => readFileCheck(code, 'secret'), /not valid/)
+  assert.throws(() => openCapture(check, 'secret'), /not valid/)
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 16 * 60_000 })
   assert.throws(() => readFileCheck(check, 'secret'), /expired/)
+  assert.equal(openCapture(code, 'secret').blank, true)
+  t.mock.timers.tick(45 * 60_000)
+  assert.throws(() => openCapture(code, 'secret'), /expired/)
 })

@@ -180,6 +180,20 @@ export const reviewInput = {
   previous: snapshot.optional().describe('Unmodified previous result snapshot for a new revision.'),
 }
 
+// Agents have read a missing capture as a refusal, so the answer says the review went through.
+export function withoutCaptures(args: { strictness?: unknown; intentional?: unknown }) {
+  const unused = [args.strictness && 'strictness', args.intentional && 'intentional'].filter(
+    Boolean,
+  )
+  return (
+    'None sent, and none needed. This review was accepted from your observations, and Slopless measured nothing.' +
+    (unused.length
+      ? ' Not used, because it only affects captures: ' + unused.join(' and ') + '.'
+      : '') +
+    (args.intentional ? ' List choices to protect in preserve instead.' : '')
+  )
+}
+
 export function reviewDesign(
   input: z.infer<z.ZodObject<typeof reviewInput>>,
   audit?: z.infer<typeof auditState>,

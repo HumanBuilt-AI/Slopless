@@ -58,8 +58,8 @@ export default function Privacy() {
         review captures or reference usage reports to your library. Generated briefs are saved only
         if you choose to keep them. A prepared upload stores a temporary ticket with the project and
         any supplied note or source. You choose and confirm the file in Slopless before it is saved.
-        A finished file sent to be measured is read once and discarded. No AI provider receives it
-        from Slopless.
+        A finished file or screenshot sent to be measured is read once and discarded. No AI provider
+        receives it from Slopless.
       </p>
       <p>
         <strong>Work.</strong> Approved generation sends your prompt and chosen images to OpenAI or

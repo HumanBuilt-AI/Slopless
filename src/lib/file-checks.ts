@@ -2,6 +2,7 @@ import sharp from 'sharp'
 import { printMedium, printSize } from './brief'
 import type { LogoFile } from './file-check-pass'
 import { Problem } from './model'
+import { measurePixels, type Pixels } from './pixels'
 import { logoFit, sheetSize } from './sizes'
 
 // Measured from the finished file itself, never from what an agent says about it.
@@ -20,8 +21,13 @@ export type Inspected = {
   format: string
   size: string
   checks: FileCheck[]
+  // Tone and palette for review_design, with a width in screen pixels. Missing when the file is
+  // too small or too large to read this way.
+  render?: { width: number; pixels: Pixels }
 }
 const longSide = 1600
+// The range review_design accepts.
+const screenWidth = (n: number) => Math.min(7680, Math.max(160, Math.round(n)))
 const round = (n: number, places = 1) => Math.round(n * 10 ** places) / 10 ** places
 const inches = (n: number) => round(n, n < 1 ? 2 : 1)
 const list = (words: string[]) =>
@@ -312,6 +318,14 @@ async function inspectPdf(bytes: Buffer, task: string, logos: LogoFile[]): Promi
       return {
         format: 'pdf',
         size: sheet.map((n) => round(n, 2)).join(' × ') + ' in',
+        render: {
+          width: screenWidth(full[0] * 96),
+          pixels: await measurePixels(
+            sharp(render.data, {
+              raw: { width: render.width, height: render.height, channels: 4 },
+            }),
+          ),
+        },
         checks: [
           ...(print
             ? [bleedCheck(inkedEdges(render, cut), Math.max(0, bleed, extra), !!sheetSize(task))]
@@ -337,6 +351,8 @@ async function inspectPdf(bytes: Buffer, task: string, logos: LogoFile[]): Promi
   }
 }
 
+// A 4 MB file can unpack into far more pixels than any poster needs.
+const readable = 60_000_000
 async function inspectImage(bytes: Buffer, task: string, logos: LogoFile[]): Promise<Inspected> {
   const problem = new Problem(422, 'Send a valid PDF, PNG, JPEG or WebP.')
   try {
@@ -347,6 +363,13 @@ async function inspectImage(bytes: Buffer, task: string, logos: LogoFile[]): Pro
     return {
       format,
       size: width + ' × ' + height + ' px',
+      ...(Math.min(width, height) >= 48 &&
+        width * height <= readable && {
+          render: {
+            width: screenWidth(width),
+            pixels: await measurePixels(sharp(bytes, { limitInputPixels: readable })),
+          },
+        }),
       checks: [
         ...(print
           ? [

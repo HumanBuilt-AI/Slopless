@@ -1,6 +1,6 @@
 import { cloudHistory } from './history-cloud'
 import { issuePass } from './finished'
-import { issueFileCheck } from './file-check-pass'
+import { issueFileCheck, openCapture } from './file-check-pass'
 import { briefBody, type BriefSummary } from './briefs'
 import { conflict } from './directions'
 import {
@@ -220,6 +220,8 @@ export async function cloudStore(
       mcp && !user.is_anonymous && secretKey
         ? (request) => issueFileCheck(request, secretKey)
         : undefined,
+    readCapture:
+      mcp && !user.is_anonymous && secretKey ? (code) => openCapture(code, secretKey) : undefined,
     loops:
       !user.is_anonymous && process.env.SUPABASE_SECRET_KEY
         ? loopStore(url, process.env.SUPABASE_SECRET_KEY, user.id)
@@ -415,6 +417,7 @@ export async function keyStore(url: string, secretKey: string, key: string): Pro
     kind: 'hosted',
     setupScope: 'hosted-' + owner,
     fileCheckPass: (request) => issueFileCheck(request, secretKey),
+    readCapture: (code) => openCapture(code, secretKey),
     async markUsed() {
       if (Date.now() - (Date.parse(data.last_used) || 0) > 60_000) await stamp({})
     },

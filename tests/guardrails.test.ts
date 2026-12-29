@@ -54,6 +54,8 @@ test('pixel checks detect blank captures, reject malformed inputs and keep bytes
     await assert.rejects(inspectRenders({ captures: [{ ...c, screenshot: bad }] }))
   assert.throws(() => captures.parse([{ ...c, screenshot: 'a'.repeat(131073) }]))
   assert.throws(() => captures.parse([{ ...c, url: 'https://example.com' }]))
+  assert.throws(() => captures.parse([{ width: 390 }]), /one capture_code or one screenshot/)
+  assert.throws(() => captures.parse([{ ...c, capture_code: 'code' }]))
   await assert.rejects(inspectRenders({ captures: [c, c] }))
 })
 
@@ -84,7 +86,7 @@ test('isolated choices are allowed and a stricter review still respects explicit
   await assert.rejects(
     inspectRenders({ captures: [{ width: c.width, screenshot: c.screenshot }] }, strict!.state),
   )
-  await assert.rejects(inspectRenders({}, strict!.state))
+  await assert.rejects(inspectRenders({}, strict!.state), /needs new ones at the same widths/)
 })
 
 test('a screen can have both protected styling and unresolved copy or motion problems', async () => {
