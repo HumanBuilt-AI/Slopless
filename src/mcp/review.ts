@@ -7,6 +7,7 @@ import {
   printMedium,
   socialMedium,
 } from '../lib/brief'
+import { levels } from './levels'
 import { auditState, instructions, stillInstructions } from './guardrails'
 
 const baseline = [
@@ -210,9 +211,11 @@ export function reviewDesign(
     if (row.status === 'pass' && open.delete(row.id)) resolved.push(row.id)
   }
   return {
+    // The agent usually reports on its own work, and a pass here is only its word.
+    level: audit ? levels.self + ', partly ' + levels.measured : levels.self,
     source: audit
-      ? 'Agent observations plus Slopless pixel analysis and any supplied browser measurements. Capture provenance is unverified.'
-      : 'Agent observations only. No measured checks were run.',
+      ? 'The agent’s own observations, plus pixels Slopless measured in the captures it sent. Slopless cannot confirm where the captures came from.'
+      : 'The agent’s own observations. Slopless did not see the design.',
     status:
       open.size || audit?.open.length
         ? 'issues'

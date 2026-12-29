@@ -55,6 +55,17 @@ export async function access(req: Request, mcp = false): Promise<Store> {
   }
   return (await import('./local')).localStore(undefined, mcp ? token : undefined)
 }
+// An agent holds no browser session. The signed, short-lived pass is its only permission.
+export function uploadPass(req: Request, limit: number) {
+  const origin = originFor(req)
+  const sender = req.headers.get('origin')
+  if (sender && sender !== origin) throw new Problem(403, 'Request origin does not match.')
+  const token = req.headers.get('x-upload-pass')
+  if (!token) throw new Problem(401, 'Ask your agent for an upload pass.')
+  if (Number(req.headers.get('content-length')) > limit)
+    throw new Problem(413, 'Send a file up to 4 MB.')
+  return token
+}
 export function failure(e: unknown, req?: Request) {
   const headers = new Headers({ 'Cache-Control': 'no-store' })
   if (req && e instanceof Problem && e.status === 401)

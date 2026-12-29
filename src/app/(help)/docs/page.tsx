@@ -61,6 +61,10 @@ export default function Guide() {
         Review the desktop and phone versions against the brief. Tell me which checks you could
         verify and which still need evidence.
       </blockquote>
+      <blockquote>
+        Now start a fresh subagent for a second opinion on the finished design. Show me its notes as
+        written, even if you disagree.
+      </blockquote>
       <h2>What the tools do</h2>
       <dl>
         <dt>list_library</dt>
@@ -76,6 +80,16 @@ export default function Guide() {
         <dd>
           Checks observations and optional captures against the brief. Claude must supply evidence.
           The tool cannot open a browser.
+        </dd>
+        <dt>get_critique_brief</dt>
+        <dd>
+          Gives a fresh reviewer the task, Direction, references and rules for a second opinion on a
+          finished design. The reviewer runs in your own AI app. Slopless adds no charge.
+        </dd>
+        <dt>check_finished_file</dt>
+        <dd>
+          Measures bleed, image sharpness and logo size from an exported file. Slopless discards the
+          file afterward. Claude needs a way to send files.
         </dd>
         <dt>add_reference</dt>
         <dd>

@@ -22,7 +22,7 @@ for (const width of [320, 390, 1440]) {
         ).toHaveAttribute('href', 'mailto:slopless@humanbuiltai.work')
       }
       if (path === 'docs') {
-        await expect(page.locator('dt')).toHaveCount(6)
+        await expect(page.locator('dt')).toHaveCount(8)
         const copy = page.getByRole('button', { name: 'Copy URL' })
         await page.getByRole('link', { name: 'Claude Connectors' }).focus()
         await page.keyboard.press('Tab')

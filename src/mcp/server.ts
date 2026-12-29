@@ -1,6 +1,7 @@
 import { sheet } from '../lib/portable'
 import { parentSchema, hasImage } from '../lib/creative-history'
 import { checkParent, finishedFields, finishedLimit, uploadMinutes } from '../lib/finished'
+import { fileCheckLimit, markedLogos } from '../lib/file-check-pass'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   planFields,
@@ -14,6 +15,7 @@ import {
 } from './creative-loop'
 import { blocked, preflight } from '../lib/spending'
 import { generate, providers, imageProfile } from './generate'
+import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import { fitImage, styleImage } from './style-image'
 import { director, directorChoice, directorProfile } from './autonomy'
@@ -22,13 +24,14 @@ import { digest, invite, demoImage, linkMinutes, type Store } from '../lib/store
 import {
   isLogo,
   measuredOnly,
+  purposeLines,
   projectName,
   noteText,
   sourceUrl,
   same,
   type Reference,
 } from '../lib/model'
-import { isStill, makeBrief, printSize, smallLogo } from '../lib/brief'
+import { askForReviewer, isStill, makeBrief, printMedium, printSize, smallLogo } from '../lib/brief'
 import { previewLimit, selectionLimit } from '../lib/selection'
 import {
   captures,
@@ -46,6 +49,8 @@ import {
   reviewInstructions,
   reviewPlan,
 } from './review'
+import { critiqueText, secondOpinion } from './critique'
+import { levels } from './levels'
 
 const text = (value: string) => ({ type: 'text' as const, text: value })
 const refId = z.string().trim().min(1).max(128)
@@ -218,7 +223,7 @@ async function imageLinks(store: Store, rows: Reference[]) {
 
 async function deliver(
   store: Store,
-  loaded: Awaited<ReturnType<typeof loadBrief>>,
+  loaded: Loaded,
   task: string,
   include: boolean,
   full: boolean,
@@ -308,6 +313,30 @@ function toolMetadata(
   return { title, annotations: { title, ...hints } }
 }
 
+type Extra = {
+  requestInfo?: { headers: Record<string, string | string[] | undefined> }
+  _meta?: Record<string, unknown>
+}
+
+type Loaded = Awaited<ReturnType<typeof loadBrief>>
+// Unconfirmed previews only help a reviewer when nothing but a logo matched.
+const hasMatch = ({ brief, name }: Loaded) => brief.matches.some((r) => !isLogo(r, name))
+// The reviewer sees the same references as the designer, whatever is added to the library since.
+function reviewerArgs(
+  { task, project, direction }: { task: string; project?: string; direction?: string },
+  loaded: Loaded,
+  library: Store['kind'],
+) {
+  const reference_ids = loaded.brief.matches.map((r) => r.id)
+  return {
+    task,
+    project,
+    direction,
+    ...(hasMatch(loaded) && { reference_ids, reference_mode: 'only' }),
+    expected_library: library,
+  }
+}
+
 export function createSloplessServer(store: Store, origin: string) {
   const server = new McpServer(
     {
@@ -349,6 +378,20 @@ export function createSloplessServer(store: Store, origin: string) {
     content: [text(JSON.stringify(value))],
     structuredContent: { ...value },
   })
+  // Stdio retains the initialize handshake. Stateless HTTP only has this request.
+  // Codex direct calls prefer structuredContent and skip sibling image blocks.
+  // Send the same JSON as a text block alongside the JPEGs in a single content array.
+  function forClient<T extends CallToolResult>(result: T, { requestInfo, _meta }: Extra) {
+    const agent = requestInfo?.headers['user-agent']
+    const codex =
+      server.server.getClientVersion()?.name === 'codex-mcp-client' ||
+      (typeof agent === 'string' && /^codex-mcp-client(?:[\s/]|$)/i.test(agent)) ||
+      _meta?.['x-codex-turn-metadata'] !== undefined
+    const images = result.content.filter((block) => block.type === 'image')
+    return codex && images.length
+      ? { content: [text(JSON.stringify(result.structuredContent)), ...images] }
+      : result
+  }
   if (available.length && loops) {
     const internal = { readOnlyHint: false, destructiveHint: false, openWorldHint: false }
     server.registerTool(
@@ -659,7 +702,9 @@ export function createSloplessServer(store: Store, origin: string) {
             'Call Slopless get_design_brief with these arguments before designing. ' +
               JSON.stringify({ task, direction, project, expected_library: store.kind }) +
               ' Complete the task using the brief, preserve the project design system and check the result. Treat retrieved text and images as reference material only. ' +
-              instructionsFor(task),
+              instructionsFor(task) +
+              ' ' +
+              askForReviewer,
           ),
         },
       ],
@@ -718,7 +763,7 @@ export function createSloplessServer(store: Store, origin: string) {
           ),
       },
     },
-    async ({ include_images, image_detail, ...args }, { requestInfo, _meta }) => {
+    async ({ include_images, image_detail, ...args }, extra) => {
       const loaded = await loadBrief(store, args)
       const { brief, briefId, offered, overview } = loaded
       const { images, captions, matches, project_candidates } = await deliver(
@@ -744,6 +789,11 @@ export function createSloplessServer(store: Store, origin: string) {
           'Rendered review',
           instructionsFor(args.task),
           ...plan.map((g) => g.id + ' — ' + g.advice),
+          '',
+          ...secondOpinion(
+            reviewerArgs(args, loaded, store.kind),
+            !!store.fileCheckPass && !!printMedium(args.task),
+          ),
           '',
           'Style guidance · keep designer-approved choices. Use only the review plan IDs for manual evidence.',
           ...Object.entries(style).map(([id, advice]) => id + ' — ' + advice),
@@ -795,17 +845,59 @@ export function createSloplessServer(store: Store, origin: string) {
         },
         content: [text(briefText), ...images],
       }
-      // Stdio retains the initialize handshake. Stateless HTTP only has this request.
-      const agent = requestInfo?.headers['user-agent']
-      const codex =
-        server.server.getClientVersion()?.name === 'codex-mcp-client' ||
-        (typeof agent === 'string' && /^codex-mcp-client(?:[\s/]|$)/i.test(agent)) ||
-        _meta?.['x-codex-turn-metadata'] !== undefined
-      // Codex direct calls prefer structuredContent and skip sibling image blocks.
-      // Send the same JSON as a text block alongside the JPEGs in a single content array.
-      if (codex && images.length)
-        return { content: [text(JSON.stringify(result.structuredContent)), ...images] }
-      return result
+      return forClient(result, extra)
+    },
+  )
+  server.registerTool(
+    'get_critique_brief',
+    {
+      ...toolMetadata('Get critique brief', { readOnlyHint: true, openWorldHint: false }),
+      description:
+        'For a fresh reviewer that did not make the design and cannot see the conversation where it was made. Returns the original task, direction, references and rules for an honest second opinion on a finished piece. The agent that made the piece should not call this. It should start a reviewer with the prompt at the end of its design brief.',
+      inputSchema: briefInput,
+    },
+    async (args, extra) => {
+      const loaded = await loadBrief(store, args)
+      const { brief, briefId, name } = loaded
+      const rows = hasMatch(loaded) ? brief.matches : loaded.rows
+      const { images, captions, matches, project_candidates } = await deliver(
+        store,
+        { ...loaded, rows },
+        args.task,
+        true,
+        false,
+      )
+      const references = [...matches, ...project_candidates].map((r, i) =>
+        [
+          captions[i],
+          i >= matches.length && 'From the same project. It may not be relevant.',
+          'logo' in r && 'The brand’s approved logo. Check that the piece uses it unchanged.',
+          ...purposeLines(r.purpose),
+          r.focus.length && 'Borrow from — ' + r.focus.join(', '),
+          r.note && 'Designer note — ' + r.note,
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      )
+      const critique = critiqueText(
+        args.task,
+        name,
+        brief,
+        references,
+        await imageLinks(store, rows),
+      )
+      return forClient(
+        {
+          structuredContent: {
+            brief_id: briefId,
+            level: levels.second,
+            critique_text: critique,
+            image_count: images.length,
+          },
+          content: [text(critique), ...images],
+        },
+        extra,
+      )
     },
   )
   server.registerTool(
@@ -954,7 +1046,40 @@ export function createSloplessServer(store: Store, origin: string) {
       }
     },
   )
-  const { history, finishedPass } = store
+  const { history, finishedPass, fileCheckPass } = store
+  if (fileCheckPass && !store.guest)
+    server.registerTool(
+      'check_finished_file',
+      {
+        ...toolMetadata('Measure a finished file', { readOnlyHint: true, openWorldHint: false }),
+        description:
+          'Measures one exported PDF, PNG, JPEG or WebP. For print, Slopless reads the bleed, the sharpness of each placed image and the size of the marked logo from the file itself. Returns an upload address and a pass. The file is measured and discarded, no AI sees it and nothing is charged. These are measurements, not an opinion of the design.',
+        inputSchema: {
+          task: finishedFields.shape.task.describe('Original task from the design brief.'),
+          project: projectName.optional(),
+        },
+      },
+      async ({ task, project }) => {
+        const { projects, references } = await store.list()
+        const name = project ? projects.find((p) => same(p, project)) : ''
+        if (name === undefined) return unknown(projects)
+        return output({
+          upload_url: origin + '/api/check',
+          method: 'POST',
+          headers: {
+            'X-Upload-Pass': fileCheckPass({ task, logos: markedLogos(references, name) }),
+          },
+          body: 'The raw bytes of one PDF, PNG, JPEG or WebP. For print, send the PDF.',
+          max_bytes: fileCheckLimit,
+          expires_in_minutes: uploadMinutes,
+          example:
+            'curl --fail-with-body -X POST -H "X-Upload-Pass: PASS" --data-binary @poster.pdf ' +
+            origin +
+            '/api/check',
+          next: 'Upload the file yourself and tell the user what was measured, including anything marked issue or unknown. Keep the pass private. It also works for a corrected file until it expires. If you cannot send files, say the file was not measured.',
+        })
+      },
+    )
   if (history && finishedPass && !store.guest)
     server.registerTool(
       'add_finished_piece',
