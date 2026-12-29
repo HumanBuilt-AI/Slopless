@@ -179,7 +179,7 @@ Some clients, including the Gemini web app, may drop image blocks. Hosted briefs
 
 **Connect AI tools** lists when each agent sign-in last made a request, once the `slo_agent_use` migration is applied. If the sign-in service is busy or unreachable, `/mcp` answers 503 so the agent retries. A 401 means the sign-in itself was rejected. Both are written to the server log with a status and code only.
 
-**Connection keys** are for Codex and Antigravity, which can lose the browser sign-in when it renews each hour. Under **Set up an agent**, open **Use a key** and run the command it gives you. The key is made in the browser and shown once. `slo_agent_keys` stores only its SHA-256 digest, which nobody can read back through the browser API. `/mcp` looks the digest up with `SUPABASE_SECRET_KEY` and names the key's owner in every query. A key reads the library, prepares upload links and can have a finished file measured. It can't start paid artwork or creative loops, save to Work or change anything else. Agents and guests can't create, list or revoke keys. Apply `supabase/migrations/20261229130000_agent_keys.sql` to turn this on. Until then the option stays hidden.
+**Connection keys** are for Codex and Antigravity, which can lose the browser sign-in when it renews each hour. Under **Set up an agent**, open **Use a key** and follow the steps. Each gets a Terminal command. The Antigravity one edits `~/.gemini/config/mcp_config.json` with Perl, which macOS includes, so it works without the `agy` CLI. The key can also be added in the app. The key is made in the browser and shown once. `slo_agent_keys` stores only its SHA-256 digest, which nobody can read back through the browser API. `/mcp` looks the digest up with `SUPABASE_SECRET_KEY` and names the key's owner in every query. A key reads the library, prepares upload links and can have a finished file measured. It can't start paid artwork or creative loops, save to Work or change anything else. Agents and guests can't create, list or revoke keys. Apply `supabase/migrations/20261229130000_agent_keys.sql` to turn this on. Until then the option stays hidden.
 
 ### Hosted library
 
@@ -203,7 +203,7 @@ The server name is only a label. Copied prompts also work when the hosted server
 
 For Claude Desktop, add a custom web connector named **Slopless** with the URL `https://slopless.humanbuiltai.work/mcp` and sign in.
 
-For Google Antigravity, run `agy mcp add --type http slopless_cloud https://slopless.humanbuiltai.work/mcp`.
+For the Google Antigravity app, open **Plugins → Installed → MCP Servers**, choose **+ → + Custom** and paste `https://slopless.humanbuiltai.work/mcp`. Name it `slopless_cloud`, choose **Add**, then **Authenticate**. With the Antigravity CLI, run `agy mcp add --type http slopless_cloud https://slopless.humanbuiltai.work/mcp`.
 
 For Claude Code, run `claude mcp add --transport http slopless_cloud https://slopless.humanbuiltai.work/mcp` in the project where you want access. Run `claude mcp login slopless_cloud` or authenticate from `/mcp`. Verify the project address, client name and local callback before approving. Check `claude mcp get slopless_cloud` and run the same hosted library test above.
 
