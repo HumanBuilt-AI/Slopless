@@ -210,6 +210,19 @@ test('numbered product photos match a launch brief, and naming one picks just th
     'p2',
     'logo',
   ])
+  // A space, dash or # before the number means the same photo, in the task and in the title.
+  const picked = (task: string, refs = numbered) =>
+    ids(makeBrief([logo, ...refs], soma, task).matches)
+  for (const name of ['product 4', 'Product-4', 'product #4'])
+    assert.deepEqual(picked('A post featuring ' + name + '.'), ['p4', 'logo'])
+  assert.deepEqual(picked('A post with product 4 and product 2'), ['p2', 'p4', 'logo'])
+  const spaced = [1, 2, 3, 4].map((n) => photo('p' + n, 'Product ' + n))
+  assert.deepEqual(picked('A post featuring product 4', spaced), ['p4', 'logo'])
+  assert.deepEqual(picked('A post featuring product4', spaced), ['p4', 'logo'])
+  assert.deepEqual(picked(launch, spaced), ['p1', 'p2', 'p3', 'logo'])
+  // Numbers that name no saved image leave the word as it was.
+  for (const task of ['A post for product 9', 'Our product 4.5 stars', 'A product 4 x 5 post'])
+    assert.deepEqual(picked(task), ['p1', 'p2', 'p3', 'logo'])
   // Short stems and numbers inside a word are not shortened.
   for (const [title, task] of [
     ['mp4', 'An mp poster'],

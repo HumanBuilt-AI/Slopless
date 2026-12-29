@@ -46,10 +46,21 @@ const tokenize = (text: string) =>
       .map((t) => (t.length > 4 ? t.replace(/s$/, '') : t)),
   )
 
+// Reads "product 4", "product-4" and "product #4" as "product4". Prices, sizes and years stay apart.
+const joinNumbers = (text: string, known: (name: string) => boolean = () => true) =>
+  text.replace(
+    /(?<![\p{L}\p{N}])(\p{L}{3,})[\s_-]+#?(\p{N}{1,3})(?![\p{L}\p{N}%]|[.,:]\p{N}|\s*[×x]\s*\p{N})/gu,
+    (words, name: string, number: string) => (known(name + number) ? name + number : words),
+  )
+
 // Numbered titles such as "product1" also count as "product". The task keeps its exact words,
 // so naming "product1" still finds that one photo. Short stems such as "mp4" stay whole.
-const searchable = (text: string) =>
-  tokenize(text + ' ' + text.replace(/(?<![\p{L}\p{N}])(\p{L}{3,})\p{N}+(?![\p{L}\p{N}])/gu, '$1'))
+const searchable = (text: string) => {
+  const words = joinNumbers(text)
+  return tokenize(
+    words + ' ' + words.replace(/(?<![\p{L}\p{N}])(\p{L}{3,})\p{N}+(?![\p{L}\p{N}])/gu, '$1'),
+  )
+}
 
 // A narrow shortcut for direct user commands. Arbitrary prose stays a search query.
 function exactCommand(task: string, scope: Reference[]): Selection {
@@ -182,7 +193,9 @@ export function selectReferences(
       return ' '
     },
   )
-  const keys = tokenize(query)
+  // Only a number that names a saved image counts as part of the name.
+  const titles = new Set(eligible.flatMap((r) => [...tokenize(joinNumbers(r.title))]))
+  const keys = tokenize(joinNumbers(query, (name) => titles.has(name.toLowerCase())))
   // Avoided traits may also appear in auto tags and observations.
   function scoring(r: Reference) {
     const positive = [...(r.purpose?.focus ?? []), r.purpose?.borrow ?? ''].join(' ')
