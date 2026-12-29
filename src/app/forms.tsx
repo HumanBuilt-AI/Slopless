@@ -24,6 +24,7 @@ import {
 import { findDirection, optionsFor, resolveDirection } from '@/lib/directions'
 import { about } from './panel-about'
 import { gutSummary } from '@/lib/gut-check'
+import { nameField } from '@/lib/product'
 import { makeBrief } from '@/lib/brief'
 import { titleFor, type BriefSummary, type SavedBrief } from '@/lib/briefs'
 import { automaticScope, referenceScope, selectionLimit, previewLimit } from '@/lib/selection'
@@ -1292,6 +1293,41 @@ export function BriefText({ text, task }: { text: string; task: string }) {
   )
 }
 
+// A launch brief without a name leaves the agent guessing, so ask before it is copied.
+function ProductName({ room, add }: { room: number; add: (name: string) => void }) {
+  const [name, set] = useState('')
+  const most = Math.min(80, room - nameField.length - 1)
+  if (most < 1) return null
+  return (
+    <form
+      className="product-name"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (name.trim()) add(name.trim())
+      }}
+    >
+      <label htmlFor="product-name">Which product is this for?</label>
+      <div>
+        <input
+          id="product-name"
+          aria-describedby="product-name-note"
+          autoComplete="off"
+          maxLength={most}
+          value={name}
+          onChange={(e) => set(e.target.value)}
+        />
+        <button className="btn" disabled={!name.trim()}>
+          Add to brief
+        </button>
+      </div>
+      <p className="helper" id="product-name-note">
+        This brief doesn’t name it. If you leave it out, your agent will look for a name on the
+        product or its packaging and check it with you.
+      </p>
+    </form>
+  )
+}
+
 export type BriefChoices = {
   start: string
   initial: string
@@ -1419,7 +1455,7 @@ export function Brief({
     fail('')
   }
   // Each generated brief is saved once. Paging or changing its analysis updates that copy.
-  function store(next: ReturnType<typeof makeBrief>, fresh: boolean) {
+  function store(next: ReturnType<typeof makeBrief>, fresh: boolean, words = task) {
     if (!project || !library.briefs) return
     const state = kept.current
     if (fresh && (state.text !== next.portable.text || state.project !== project))
@@ -1430,8 +1466,8 @@ export function Brief({
     const body = {
       id,
       project,
-      title: titleFor(task),
-      task: task.trim(),
+      title: titleFor(words),
+      task: words.trim(),
       text: next.portable.text,
       portable: next.portable,
       direction: next.direction.name,
@@ -1453,12 +1489,12 @@ export function Brief({
       }
     })
   }
-  function generate(offset = 0, observations = analysis, fresh = false) {
+  function generate(offset = 0, observations = analysis, fresh = false, words = task) {
     try {
       const generated = makeBrief(
         library.references,
         project,
-        task.trim(),
+        words.trim(),
         library.settings,
         override,
         observations,
@@ -1471,7 +1507,7 @@ export function Brief({
         },
       )
       show(generated)
-      store(generated, fresh)
+      store(generated, fresh, words)
       onBrief(generated.matches)
       include(observations)
       fail('')
@@ -1534,6 +1570,17 @@ export function Brief({
           text={brief.portable.text}
           task={brief.portable.publication?.task ?? task.trim()}
         />
+        {brief.needsName && (
+          <ProductName
+            room={1500 - task.trim().length}
+            add={(name) => {
+              const words = task.trim() + '\n' + nameField + name
+              change(words)
+              generate(brief.offset, analysis, false, words)
+              result.current?.focus({ preventScroll: true })
+            }}
+          />
+        )}
         <OpenInAgent names={agents} prompt={brief.prompt(mcpLibrary)} />
         <BriefDelivery brief={brief.portable}>
           <BriefCopyButton kind="agent" value={brief.prompt(mcpLibrary)} />

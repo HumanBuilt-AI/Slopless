@@ -2407,6 +2407,19 @@ button[role='switch'][aria-checked='false']::after {
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+.product-name {
+  display: grid;
+  gap: 8px;
+}
+.product-name > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.product-name input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
 .delivery {
   display: grid;
   gap: 6px;

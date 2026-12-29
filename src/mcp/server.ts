@@ -704,7 +704,7 @@ export function createSloplessServer(store: Store, origin: string) {
     {
       ...toolMetadata('Get design brief', { readOnlyHint: true, openWorldHint: false }),
       description:
-        'Builds a task-specific design brief with up to three automatic matches, any logo the designer marked for the project, optional images and paginated project previews. Selections and exclusions accept IDs or unique titles. Without a project, only direction picks are eligible. A new preview page uses next_offset as offset without the previous expected_selection.',
+        'Builds a task-specific design brief with up to three automatic matches, the project’s product photos for a launch or product piece, any logo the designer marked for the project, optional images and paginated project previews. Selections and exclusions accept IDs or unique titles. Without a project, only direction picks are eligible. A new preview page uses next_offset as offset without the previous expected_selection.',
       inputSchema: {
         ...briefInput,
         include_images: z.boolean().optional(),
