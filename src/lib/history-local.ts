@@ -2,18 +2,26 @@ import type { DatabaseSync } from 'node:sqlite'
 import {
   finishedEvents,
   finishedPhase,
+  withCover,
   type CreativeHistory,
+  type HistorySummary,
   type HistoryUpdate,
 } from './creative-history'
 
 export function localHistory(db: DatabaseSync): CreativeHistory {
   return {
     async list(offset) {
-      return db
+      const rows = db
         .prepare(
-          'SELECT id,project,task,created,phase,winner FROM creative_history ORDER BY created DESC,id DESC LIMIT 21 OFFSET ?',
+          'SELECT id,project,task,created,phase,winner,choice,(SELECT MAX(attempt) FROM creative_art a WHERE a.id=h.id) last FROM creative_history h ORDER BY created DESC,id DESC LIMIT 21 OFFSET ?',
         )
-        .all(offset) as unknown as Awaited<ReturnType<CreativeHistory['list']>>
+        .all(offset) as unknown as (HistorySummary & {
+        choice: string | null
+        last: number | null
+      })[]
+      return rows.map(({ choice, last, ...s }) =>
+        withCover(s, choice ? JSON.parse(choice) : null, last ?? undefined),
+      )
     },
     async get(id) {
       const row = db.prepare('SELECT * FROM creative_history WHERE id=?').get(id)

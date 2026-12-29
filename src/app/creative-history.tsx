@@ -1,15 +1,6 @@
-import { useEffect, useState } from 'react'
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Check,
-  Copy,
-  Download,
-  GitBranch,
-  ImagePlus,
-  RefreshCw,
-} from 'lucide-react'
-import type { Session, HistorySummary, HistoryEvent, Choice, Parent } from '@/lib/creative-history'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Check, Copy, Download, GitBranch, ImagePlus, RefreshCw } from 'lucide-react'
+import type { Session, HistoryEntry, HistoryEvent, Choice, Parent } from '@/lib/creative-history'
 import { api, message, request } from './client'
 import { smaller } from './clip'
 import './creative-history.css'
@@ -47,7 +38,7 @@ function Art({
   useEffect(() => {
     let live = true,
       url = ''
-    request('?history', { action: 'image', id, attempt: n })
+    request('?history', { action: 'image', id, attempt: n, small: !large || undefined })
       .then((r) => r.blob())
       .then((blob) => {
         if (live) {
@@ -62,7 +53,7 @@ function Art({
       live = false
       if (url) URL.revokeObjectURL(url)
     }
-  }, [id, n])
+  }, [id, n, large])
   if (!src || src === 'failed')
     return <span className="ch-loading">{src ? 'Unavailable' : '…'}</span>
   return (
@@ -79,6 +70,48 @@ function Art({
         </a>
       )}
     </>
+  )
+}
+
+function status(s: HistoryEntry) {
+  if (s.phase === 'finished') return 'Finished piece'
+  if (s.pick) return 'Your pick #' + s.pick
+  if (s.winner) return 'Top #' + s.winner
+  const phase = s.phase.replaceAll('_', ' ')
+  return phase[0].toUpperCase() + phase.slice(1)
+}
+
+function WorkCard({ entry: s, open }: { entry: HistoryEntry; open: () => void }) {
+  const card = useRef<HTMLButtonElement>(null)
+  const [near, reach] = useState(false)
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return
+        reach(true)
+        observer.disconnect()
+      },
+      { rootMargin: '400px' },
+    )
+    observer.observe(card.current!)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <button ref={card} className="ch-card" onClick={open}>
+      <span className="ch-cover">
+        {!s.cover ? (
+          <span className="ch-loading">No artwork</span>
+        ) : (
+          near && <Art id={s.id} n={s.cover} title={s.task} />
+        )}
+      </span>
+      <strong>{s.task}</strong>
+      <span className="ch-meta">
+        {s.project || 'General'} · {status(s)}
+        <br />
+        {date(s.created)}
+      </span>
+    </button>
   )
 }
 
@@ -633,7 +666,7 @@ function SessionView({
   )
 }
 export function CreativeHistory({ projects }: { projects: string[] }) {
-  const [sessions, list] = useState<HistorySummary[]>([])
+  const [sessions, list] = useState<HistoryEntry[]>([])
   const [session, set] = useState<Session>()
   const [draft, finish] = useState<Draft>()
   const [offset, page] = useState(0)
@@ -746,24 +779,11 @@ export function CreativeHistory({ projects }: { projects: string[] }) {
           </p>
         </>
       ) : (
-        sessions.slice(0, 20).map((s) => (
-          <button key={s.id} className="ch-row" onClick={() => load(offset, s.id)}>
-            <span className="ch-meta">
-              {s.project || 'General'}
-              <br />
-              {date(s.created)}
-            </span>
-            <strong>{s.task}</strong>
-            <span>
-              {s.phase === 'finished'
-                ? 'Finished piece'
-                : s.winner
-                  ? 'Top #' + s.winner
-                  : s.phase.replaceAll('_', ' ')}
-            </span>
-            <ArrowUpRight size={18} />
-          </button>
-        ))
+        <div className="ch-grid">
+          {sessions.slice(0, 20).map((s) => (
+            <WorkCard key={s.id} entry={s} open={() => load(offset, s.id)} />
+          ))}
+        </div>
       )}
       <div className="ch-tools">
         {offset > 0 && <button onClick={() => load(offset - 20)}>Newer</button>}

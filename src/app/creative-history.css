@@ -62,17 +62,51 @@
 .ch button[aria-pressed='true'] {
   box-shadow: inset 0 0 0 1px var(--good);
 }
-.ch .ch-row {
+.ch-grid {
   display: grid;
-  width: 100%;
-  grid-template-columns: minmax(145px, 1fr) 3fr auto 24px;
-  gap: 20px;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  padding: 22px 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 32px 20px;
+  margin-bottom: 32px;
 }
-.ch-row strong {
-  font: 600 20px/1.25 var(--display);
+.ch .ch-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+  padding: 0;
+}
+.ch .ch-card:hover {
+  background: none;
+}
+/* Posters, posts and banners all show whole, so nothing the agent made is cropped. */
+.ch-cover {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4/5;
+  padding: 16px;
+  border-radius: var(--control);
+  background: var(--pearl);
+  box-shadow: var(--edge);
+  overflow: hidden;
+  transition: background-color 0.16s;
+}
+.ch-card:hover .ch-cover {
+  background: var(--hover);
+}
+.ch-cover img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.ch-cover .ch-loading {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ch-card strong {
+  margin: 14px 0 6px;
+  font: 600 17px/1.3 var(--display);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -224,13 +258,16 @@
   color: var(--good);
 }
 @container (max-width:680px) {
-  .ch .ch-row {
-    grid-template-columns: 1fr auto;
-    gap: 10px;
+  .ch-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px 12px;
   }
-  .ch-row .ch-meta,
-  .ch-row strong {
-    grid-column: 1/-1;
+  .ch-cover {
+    padding: 8px;
+  }
+  .ch-card strong {
+    margin-top: 10px;
+    font-size: 15px;
   }
   .ch-review {
     grid-template-columns: 1fr;

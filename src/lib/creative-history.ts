@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { z } from 'zod'
 import { Problem } from './model'
 
@@ -94,6 +95,8 @@ export type HistorySummary = {
   phase: string
   winner: number | null
 }
+// The list also names the attempt whose artwork stands for each session.
+export type HistoryEntry = HistorySummary & { pick: number | null; cover: number | null }
 export type Session = HistorySummary & {
   brief: HistoryStart
   events: HistoryEvent[]
@@ -101,12 +104,17 @@ export type Session = HistorySummary & {
   version: number
 }
 export interface CreativeHistory {
-  list(offset: number): Promise<HistorySummary[]>
+  list(offset: number): Promise<HistoryEntry[]>
   get(id: string): Promise<Session | null>
   image(id: string, attempt: number): Promise<string | null>
   update(id: string, version: number, choice: Choice | null): Promise<boolean>
   // Saves a finished piece as its own session. False when that ID was already used.
   add(id: string, brief: HistoryStart, image: string): Promise<boolean>
+}
+// Your own pick comes first, then the agent's, then the newest image.
+export const withCover = (s: HistorySummary, choice: Choice | null, last?: number) => {
+  const pick = choice?.pick ?? null
+  return { ...s, pick, cover: pick ?? s.winner ?? last ?? null }
 }
 export const finishedPhase = 'finished'
 export const finishedEvents: HistoryEvent[] = [
@@ -118,7 +126,12 @@ export const historyAction = z.discriminatedUnion('action', [
     offset: z.number().int().min(0).max(100000).default(0),
   }),
   z.strictObject({ action: z.literal('open'), id: z.uuid() }),
-  z.strictObject({ action: z.literal('image'), id: z.uuid(), attempt }),
+  z.strictObject({
+    action: z.literal('image'),
+    id: z.uuid(),
+    attempt,
+    small: z.boolean().optional(),
+  }),
   z.strictObject({
     action: z.literal('save'),
     id: z.uuid(),
@@ -143,7 +156,14 @@ export async function historyRequest(db: CreativeHistory, raw: unknown) {
   if (a.action === 'image') {
     const image = await db.image(a.id, a.attempt)
     if (!image) throw missing
-    return new Response(new Uint8Array(Buffer.from(image, 'base64')), {
+    const full = Buffer.from(image, 'base64')
+    const bytes = a.small
+      ? await sharp(full)
+          .resize({ width: 800, height: 800, fit: 'inside', withoutEnlargement: true })
+          .webp({ quality: 82 })
+          .toBuffer()
+      : full
+    return new Response(new Uint8Array(bytes), {
       headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'private, no-store' },
     })
   }
