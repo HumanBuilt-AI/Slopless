@@ -7,6 +7,15 @@ export type AgentUse = Record<string, string>
 // none or the project has since been deleted.
 export type AgentBrief = { at: string; project?: string }
 export type AgentBriefs = Record<string, AgentBrief>
+// A connection key an agent uses in place of a sign-in. The key itself is never stored.
+export type AgentKey = {
+  id: string
+  name: string
+  created: string
+  last_used: string | null
+  last_brief: string | null
+  brief_project: string | null
+}
 
 // Agents register a new OAuth client each time they sign in, so one agent can hold several grants.
 // They are grouped by name, most recently active first, and never dropped.
@@ -34,9 +43,23 @@ export function connectedAgents(
   grants: OAuthGrant[],
   used: AgentUse = {},
   briefs: AgentBriefs = {},
+  keys: AgentKey[] = [],
 ): ConnectedAgent[] {
+  // A key counts as one more connection for the agent it was made for.
+  const stand = keys.map(({ id, name, created }) => ({
+    client: { id: 'key:' + id, name, uri: '', logo_uri: '' },
+    scopes: [],
+    granted_at: created,
+  }))
+  used = { ...used }
+  briefs = { ...briefs }
+  for (const key of keys) {
+    if (key.last_used) used['key:' + key.id] = key.last_used
+    if (key.last_brief)
+      briefs['key:' + key.id] = { at: key.last_brief, project: key.brief_project ?? undefined }
+  }
   const time = (at?: string) => (at && Date.parse(at)) || 0
-  return groupGrants(grants, used)
+  return groupGrants([...grants, ...stand], used)
     .map(({ name, grants }) => {
       const ids = grants.map((g) => g.client.id)
       return {

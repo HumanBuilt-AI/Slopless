@@ -2,10 +2,15 @@ import { cloudHistory } from './history-cloud'
 import { issuePass } from './finished'
 import { briefBody, type BriefSummary } from './briefs'
 import { conflict } from './directions'
-import { createClient, isAuthApiError, isAuthSessionMissingError } from '@supabase/supabase-js'
+import {
+  createClient,
+  isAuthApiError,
+  isAuthSessionMissingError,
+  type SupabaseClient,
+} from '@supabase/supabase-js'
 import { z } from 'zod'
 import { Problem, clips, originals, fields, type Clip } from './model'
-import { linkMinutes, type Store, type LoopStore } from './store'
+import { digest, linkMinutes, type Store, type LoopStore } from './store'
 
 const metadata = fields.omit({ project: true }).extend({
   width: z.number(),
@@ -107,56 +112,23 @@ function loopStore(url: string, key: string, owner: string): LoopStore {
     },
   }
 }
-export async function cloudStore(
-  url: string,
-  key: string,
-  token: string,
-  mcp: boolean,
-): Promise<Store> {
-  const { db, user } = await verifiedSession(url, key, token, mcp)
+const imagePath = (owner: string, id: string, type: 'jpg' | Clip = 'jpg') =>
+  owner + '/' + id + '.' + type
+// What a brief needs from one library. Every query names the owner, because the connection key
+// client below isn't limited by row level security.
+function ownedLibrary(
+  db: SupabaseClient,
+  owner: string,
+): Pick<Store, 'list' | 'settings' | 'image' | 'issue'> & Required<Pick<Store, 'links'>> {
   const bucket = db.storage.from('slopless')
-  const source = db.storage.from('slopless-originals')
-  const retain = !mcp && !user.is_anonymous && process.env.SLOPLESS_ORIGINALS === '1'
-  const sourcePath = (id: string) => user.id + '/' + z.uuid().parse(id) + '.bin'
-  const path = (id: string, type: 'jpg' | Clip = 'jpg') => user.id + '/' + id + '.' + type
-  // Removing a name that was never stored is harmless.
-  const files = (id: string) => [path(id), ...clips.map((type) => path(id, type))]
-  // The Storage API runs after the database transaction. Retry pending files on the next library load.
-  async function cleanImages() {
-    const { data, error } = await db.from('slo_pending_images').select('id').limit(301)
-    check(error)
-    if (!data?.length) return false
-    const ids = data.slice(0, 300).map((row) => row.id as string)
-    if (retain) check((await source.remove(ids.map(sourcePath))).error)
-    check((await bucket.remove(ids.flatMap(files))).error)
-    check((await db.from('slo_pending_images').delete().in('id', ids)).error)
-    return data.length > ids.length
-  }
-  const secretKey = process.env.SUPABASE_SECRET_KEY
   return {
-    cleanImages,
-    kind: 'hosted',
-    generationOwner: mcp && !user.is_anonymous ? user.id : undefined,
-    history:
-      !user.is_anonymous && process.env.SUPABASE_SECRET_KEY
-        ? cloudHistory(url, process.env.SUPABASE_SECRET_KEY, user.id)
-        : undefined,
-    finishedPass:
-      mcp && !user.is_anonymous && secretKey
-        ? (piece) => issuePass(user.id, piece, secretKey)
-        : undefined,
-    loops:
-      !user.is_anonymous && process.env.SUPABASE_SECRET_KEY
-        ? loopStore(url, process.env.SUPABASE_SECRET_KEY, user.id)
-        : undefined,
-    guest: !!user.is_anonymous,
-    setupScope: 'hosted-' + user.id,
     async list() {
       const [projects, refs] = await Promise.all([
-        db.from('slo_projects').select('name').order('created'),
+        db.from('slo_projects').select('name').eq('owner', owner).order('created'),
         db
           .from('slo_refs')
           .select('id,project,meta,created')
+          .eq('owner', owner)
           .order('created', { ascending: false }),
       ])
       check(projects.error)
@@ -175,10 +147,80 @@ export async function cloudStore(
       const { data, error } = await db
         .from('slo_directions')
         .select('settings,revision')
+        .eq('owner', owner)
         .maybeSingle()
       check(error)
       return data ? { ...data.settings, revision: data.revision } : null
     },
+    async image({ id }) {
+      const { data, error } = await bucket.download(imagePath(owner, z.uuid().parse(id)))
+      check(error)
+      return Buffer.from(await data!.arrayBuffer())
+    },
+    async links(refs) {
+      const own = refs.filter((r) => !r.example)
+      const links = new Map<string, string>()
+      if (!own.length) return links
+      const { data, error } = await bucket.createSignedUrls(
+        own.map((r) => imagePath(owner, r.id)),
+        linkMinutes * 60,
+      )
+      check(error)
+      data!.forEach(({ signedUrl }, i) => signedUrl && links.set(own[i].id, signedUrl))
+      return links
+    },
+    async issue(digest, data) {
+      const tickets = () => db.from('slo_tickets')
+      check((await tickets().delete().eq('owner', owner).lt('expires', Date.now())).error)
+      check((await tickets().insert({ ...data, digest, owner })).error)
+    },
+  }
+}
+export async function cloudStore(
+  url: string,
+  key: string,
+  token: string,
+  mcp: boolean,
+): Promise<Store> {
+  const { db, user } = await verifiedSession(url, key, token, mcp)
+  const bucket = db.storage.from('slopless')
+  const source = db.storage.from('slopless-originals')
+  const retain = !mcp && !user.is_anonymous && process.env.SLOPLESS_ORIGINALS === '1'
+  const sourcePath = (id: string) => user.id + '/' + z.uuid().parse(id) + '.bin'
+  const path = (id: string, type?: Clip) => imagePath(user.id, id, type)
+  // Removing a name that was never stored is harmless.
+  const files = (id: string) => [path(id), ...clips.map((type) => path(id, type))]
+  // The Storage API runs after the database transaction. Retry pending files on the next library load.
+  async function cleanImages() {
+    const { data, error } = await db.from('slo_pending_images').select('id').limit(301)
+    check(error)
+    if (!data?.length) return false
+    const ids = data.slice(0, 300).map((row) => row.id as string)
+    if (retain) check((await source.remove(ids.map(sourcePath))).error)
+    check((await bucket.remove(ids.flatMap(files))).error)
+    check((await db.from('slo_pending_images').delete().in('id', ids)).error)
+    return data.length > ids.length
+  }
+  const secretKey = process.env.SUPABASE_SECRET_KEY
+  return {
+    ...ownedLibrary(db, user.id),
+    cleanImages,
+    kind: 'hosted',
+    generationOwner: mcp && !user.is_anonymous ? user.id : undefined,
+    history:
+      !user.is_anonymous && process.env.SUPABASE_SECRET_KEY
+        ? cloudHistory(url, process.env.SUPABASE_SECRET_KEY, user.id)
+        : undefined,
+    finishedPass:
+      mcp && !user.is_anonymous && secretKey
+        ? (piece) => issuePass(user.id, piece, secretKey)
+        : undefined,
+    loops:
+      !user.is_anonymous && process.env.SUPABASE_SECRET_KEY
+        ? loopStore(url, process.env.SUPABASE_SECRET_KEY, user.id)
+        : undefined,
+    guest: !!user.is_anonymous,
+    setupScope: 'hosted-' + user.id,
     async saveSettings(settings) {
       const revision = settings.revision
       const table = db.from('slo_directions')
@@ -261,11 +303,6 @@ export async function cloudStore(
       check((await bucket.remove(files(id))).error)
       check((await db.from('slo_refs').delete().eq('id', id)).error)
     },
-    async image({ id }) {
-      const { data, error } = await bucket.download(path(id))
-      check(error)
-      return Buffer.from(await data!.arrayBuffer())
-    },
     async briefs() {
       const { data, error } = await db
         .from('slo_briefs')
@@ -313,18 +350,6 @@ export async function cloudStore(
     async removeBrief(id) {
       check((await db.from('slo_briefs').delete().eq('id', id)).error)
     },
-    async links(refs) {
-      const own = refs.filter((r) => !r.example)
-      const links = new Map<string, string>()
-      if (!own.length) return links
-      const { data, error } = await bucket.createSignedUrls(
-        own.map((r) => path(r.id)),
-        linkMinutes * 60,
-      )
-      check(error)
-      data!.forEach(({ signedUrl }, i) => signedUrl && links.set(own[i].id, signedUrl))
-      return links
-    },
     async markUsed() {
       const { error } = await db.rpc('slo_agent_used')
       if (error) console.warn('Slopless agent use not recorded', error.code)
@@ -332,10 +357,6 @@ export async function cloudStore(
     async markBrief(project) {
       const { error } = await db.rpc('slo_agent_brief', { for_project: project || null })
       if (error) console.warn('Slopless agent brief not recorded', error.code)
-    },
-    async issue(digest, data) {
-      check((await db.from('slo_tickets').delete().lt('expires', Date.now())).error)
-      check((await db.from('slo_tickets').insert({ digest, ...data })).error)
     },
     async lookup(hash, consume) {
       const table = db.from('slo_tickets'),
@@ -348,6 +369,70 @@ export async function cloudStore(
       check(error)
       return data
     },
+  }
+}
+
+// An agent with a connection key instead of a browser sign-in. It can read the library and prepare
+// upload links. Paid artwork, creative loops, Work and every other change need a sign-in.
+export async function keyStore(url: string, secretKey: string, key: string): Promise<Store> {
+  const admin = createClient(url, secretKey, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  })
+  const { data, error } = await admin
+    .from('slo_agent_keys')
+    .select('id,owner,last_used')
+    .eq('digest', digest(key))
+    .maybeSingle()
+  // Never log the key, its digest or the account.
+  if (error) {
+    console.warn('Slopless connection key check unavailable', error.code)
+    throw new Problem(503, 'Slopless could not check your connection key. Try again in a moment.')
+  }
+  if (!data)
+    throw new Problem(
+      401,
+      'This Slopless connection key was revoked or is incomplete. Create a new one under AI tools in Slopless.',
+    )
+  const owner = z.uuid().parse(data.owner)
+  const stamp = async (change: object) => {
+    const { error } = await admin
+      .from('slo_agent_keys')
+      .update({ last_used: new Date().toISOString(), ...change })
+      .eq('id', data.id)
+      .eq('owner', owner)
+    if (error) console.warn('Slopless connection key use not recorded', error.code)
+  }
+  const refuse = async (): Promise<never> => {
+    throw new Problem(403, 'A connection key can only read your library.')
+  }
+  return {
+    ...ownedLibrary(admin, owner),
+    kind: 'hosted',
+    setupScope: 'hosted-' + owner,
+    async markUsed() {
+      if (Date.now() - (Date.parse(data.last_used) || 0) > 60_000) await stamp({})
+    },
+    async markBrief(name) {
+      const { data: project } = await admin
+        .from('slo_projects')
+        .select('name')
+        .eq('owner', owner)
+        .eq('name', name)
+        .maybeSingle()
+      await stamp({ last_brief: new Date().toISOString(), brief_project: project?.name ?? null })
+    },
+    saveSettings: refuse,
+    changeProject: refuse,
+    addProject: refuse,
+    create: refuse,
+    update: refuse,
+    remove: refuse,
+    briefs: refuse,
+    brief: refuse,
+    saveBrief: refuse,
+    renameBrief: refuse,
+    removeBrief: refuse,
+    lookup: refuse,
   }
 }
 

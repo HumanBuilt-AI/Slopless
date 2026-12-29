@@ -1236,6 +1236,7 @@ function Workspace({ user }: { user: string }) {
                 agents.grants ?? [],
                 agents.activity?.used,
                 agents.activity?.briefs,
+                agents.keys ?? [],
               ).map((agent) => agent.name)}
             />
           )}

@@ -233,6 +233,18 @@ Then type \`/mcp\` in the Antigravity CLI, choose **slopless_cloud** and authent
 You don't need to memorize these. Say "use Slopless" with your task and the agent picks the tool.`,
   },
   {
+    id: 'keys',
+    title: 'Connection keys',
+    also: 'connection key keys token keeps disconnecting finicky dropping hourly renewal',
+    text: `Codex and Antigravity renew their browser sign-in about every hour and can lose it. A connection key never needs renewing.
+
+1. Open **AI tools**, then **Manage connections**, and choose Codex or Antigravity under **Set up an agent**.
+2. Open **Does Codex keep disconnecting? Use a key** and choose **Create a key**.
+3. Copy the command, run it in your terminal, then quit the app completely and start a new chat.
+
+Slopless shows a key once and can't show it again. A key reads your whole library and can prepare upload links. It can't start paid artwork or save to Work, so use the browser sign-in for those. Anyone who has the key can use it until you switch it off under **Connected agents**. Never paste a key into a chat, including this one.`,
+  },
+  {
     id: 'access',
     title: 'What a connected agent can see',
     also: 'permission access revoke disconnect remove safe security see read private grant',
@@ -255,6 +267,7 @@ Briefs with images include private links to the originals for agents that can't 
 5. Check that the address ends in \`/mcp\`.
 6. If the agent says **slopless_cloud** is missing but Slopless is connected under another name, copy a fresh prompt from **Build brief**. Older prompts asked for that exact name.
 7. If Codex says **OAuth token refresh failed: Failed to parse server response**, its saved sign-in may have ended. Run \`codex mcp logout slopless_cloud\`, then \`codex mcp login slopless_cloud\`, using your own server name if it differs. Leave **Replace my earlier Codex sign-ins** off, then quit Codex and start a new chat.
+8. If Codex or Antigravity keeps losing its sign-in, switch it to a connection key. See **Connection keys**.
 
 A local copy of Slopless keeps its own library, so it won't show hosted references. If you're still stuck, see [support](/support).`,
   },

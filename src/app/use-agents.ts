@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { OAuthGrant } from '@supabase/supabase-js'
-import type { AgentBriefs, AgentUse } from './agent-grants'
+import type { AgentBriefs, AgentKey, AgentUse } from './agent-grants'
 import { cloud, message } from './client'
 
 type UseRow = {
@@ -16,6 +16,8 @@ type UseRow = {
 export function useAgents(active: boolean) {
   const [grants, setGrants] = useState<OAuthGrant[]>()
   const [activity, setActivity] = useState<{ used: AgentUse; briefs: AgentBriefs }>()
+  // Undefined while checking. Null until the hosted database has the slo_agent_keys migration.
+  const [keys, setKeys] = useState<AgentKey[] | null>()
   const [problem, setProblem] = useState('')
   const [attempt, setAttempt] = useState(0)
   useEffect(() => {
@@ -41,6 +43,13 @@ export function useAgents(active: boolean) {
             ),
           })
         })
+      void cloud!
+        .from('slo_agent_keys')
+        .select('id,name,created,last_used,last_brief,brief_project')
+        .order('created', { ascending: false })
+        .then(({ data }) => {
+          if (request === version) setKeys((previous) => data ?? previous ?? null)
+        })
       try {
         const { data, error } = await cloud!.auth.oauth.listGrants()
         if (error) throw error
@@ -60,5 +69,5 @@ export function useAgents(active: boolean) {
     }
   }, [active, attempt])
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
-  return { grants, setGrants, activity, problem, retry }
+  return { grants, setGrants, keys, activity, problem, retry }
 }

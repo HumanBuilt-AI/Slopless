@@ -26,6 +26,7 @@ grant select,insert,delete on storage.objects to authenticated;
 \ir ../supabase/migrations/20261228105328_creative_history.sql
 \ir ../supabase/migrations/20261228150000_brief_originals.sql
 \ir ../supabase/migrations/20261228160000_agent_briefs.sql
+\ir ../supabase/migrations/20261229130000_agent_keys.sql
 insert into auth.users values ('10000000-0000-0000-0000-000000000001'),('20000000-0000-0000-0000-000000000002');
 set role authenticated;
 set test.uid='10000000-0000-0000-0000-000000000001';
@@ -249,6 +250,76 @@ end$$;
 set test.claims='{"client_id":"tool"}';
 select public.slo_agent_brief('Private');
 set test.claims='{}';
+-- Only the signed-in designer can make, list or revoke a connection key, and nobody reads a digest.
+insert into public.slo_agent_keys(name,digest) values('Codex',repeat('c',64));
+do $$begin
+ assert (select count(id)=1 from public.slo_agent_keys);
+ begin
+   perform digest from public.slo_agent_keys;
+   raise exception 'digest readable' using errcode='22000';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+   insert into public.slo_agent_keys(name,digest,owner)
+    values('Codex',repeat('d',64),'10000000-0000-0000-0000-000000000001');
+   raise exception 'key for another account accepted' using errcode='22000';
+ exception when insufficient_privilege then null;
+ end;
+ begin
+   update public.slo_agent_keys set name='Changed';
+   raise exception 'key edit accepted' using errcode='22000';
+ exception when insufficient_privilege then null;
+ end;
+end$$;
+create function pg_temp.keys_closed() returns void language plpgsql as $$begin
+ assert not exists(select id from public.slo_agent_keys);
+ delete from public.slo_agent_keys where name='Codex';
+ assert not found;
+ begin
+   insert into public.slo_agent_keys(name,digest) values('Codex',repeat('d',64));
+   raise exception 'key accepted' using errcode='22000';
+ exception when insufficient_privilege then null;
+ end;
+end$$;
+set test.claims='{"client_id":"tool"}';
+select pg_temp.keys_closed();
+set test.claims='{"is_anonymous":true}';
+select pg_temp.keys_closed();
+set test.claims='{}';
+set test.uid='10000000-0000-0000-0000-000000000001';
+do $$begin
+ assert not exists(select id from public.slo_agent_keys);
+ delete from public.slo_agent_keys where name='Codex';
+ assert not found;
+end$$;
+set test.uid='20000000-0000-0000-0000-000000000002';
+insert into public.slo_agent_keys(name,digest) values('Old',repeat('e',64));
+delete from public.slo_agent_keys where name='Old';
+do $$begin
+ assert (select array_agg(name) from public.slo_agent_keys)=array['Codex'];
+ assert not has_any_column_privilege('anon','public.slo_agent_keys','select,insert,update');
+ assert not has_table_privilege('service_role','public.slo_agent_keys','insert');
+ assert not has_table_privilege('service_role','public.slo_agent_keys','delete');
+ assert not has_column_privilege('service_role','public.slo_agent_keys','owner','update');
+end$$;
+-- The server finds a key by its digest and reads the owner's library.
+reset role;
+set role service_role;
+update public.slo_agent_keys set last_used=now(), last_brief=now(), brief_project='Private'
+ where digest=repeat('c',64);
+do $$begin
+ assert (select owner='20000000-0000-0000-0000-000000000002' and brief_project='Private' from public.slo_agent_keys
+  where digest=repeat('c',64));
+ perform 1 from public.slo_directions;
+ assert exists(select 1 from public.slo_projects where owner='20000000-0000-0000-0000-000000000002');
+ assert exists(select 1 from public.slo_refs where owner='20000000-0000-0000-0000-000000000002');
+ insert into public.slo_tickets(owner,digest,expires,project,note,source)
+  values('20000000-0000-0000-0000-000000000002',repeat('f',64),189,'Private','','');
+ delete from public.slo_tickets where owner='20000000-0000-0000-0000-000000000002' and digest=repeat('f',64);
+ assert found;
+end$$;
+reset role;
+set role authenticated;
 set test.uid='10000000-0000-0000-0000-000000000001';
 do $$begin
  assert not exists(select 1 from public.slo_agent_use);
@@ -299,6 +370,7 @@ do $$begin
  assert not exists(select 1 from public.slo_profiles);
  assert not exists(select 1 from public.slo_feedback);
  assert not exists(select 1 from public.slo_agent_use);
+ assert not exists(select 1 from public.slo_agent_keys);
  assert not exists(select 1 from public.slo_refs where owner=auth.uid());
  assert not exists(select 1 from public.slo_tickets where owner=auth.uid());
  assert exists(select 1 from auth.users);
