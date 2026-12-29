@@ -188,6 +188,58 @@ test('a brief holds the newest three logos and stays within the selection limit'
   assert.equal(full.matches.length, 12)
 })
 
+test('numbered product photos match a launch brief, and naming one picks just that photo', () => {
+  const soma = 'Soma'
+  const launch = 'An instagram post for a new product launch.'
+  const photo = (id: string, title: string, extra: Partial<Reference> = {}): Reference => ({
+    ...samples(1)[0],
+    id,
+    title,
+    project: soma,
+    note: '',
+    description: '',
+    ...extra,
+  })
+  const logo = photo('logo', 'Soma', { logo: true })
+  const numbered = [1, 2, 3, 4].map((n) => photo('p' + n, 'product' + n))
+  const brief = makeBrief([logo, ...numbered], soma, launch)
+  assert.deepEqual(ids(brief.matches), ['p1', 'p2', 'p3', 'logo'])
+  assert.deepEqual(ids(brief.project_candidates), ['p4'])
+  assert.match(brief.text, /These are additional project examples/)
+  assert.deepEqual(ids(makeBrief([logo, ...numbered], soma, 'A post using product2').matches), [
+    'p2',
+    'logo',
+  ])
+  // Short stems and numbers inside a word are not shortened.
+  for (const [title, task] of [
+    ['mp4', 'An mp poster'],
+    ['pro2duct', 'A pro poster'],
+  ])
+    assert.deepEqual(ids(makeBrief([logo, photo('x', title)], soma, task).matches), ['logo'])
+  // An avoided trait stays avoided when it is numbered.
+  const avoided = photo('x', 'product1', {
+    purpose: { focus: [], borrow: '', avoid: 'product', inspirationOnly: false },
+  })
+  assert.deepEqual(ids(makeBrief([logo, avoided], soma, launch).matches), ['logo'])
+})
+
+test('a brief where only the logo matched points the agent to product photos in the previews', () => {
+  const refs = samples(4).map((r) => ({ ...r, note: '', description: '' }))
+  const hint = /photos of the product\. If this is a launch or product post, use the ones/
+  const launch = 'An instagram post for a new product launch.'
+  assert.doesNotMatch(makeBrief(refs, project, launch).text, hint)
+  refs[0] = { ...refs[0], logo: true }
+  const brief = makeBrief(refs, project, launch)
+  assert.deepEqual(ids(brief.matches), ['ref-0'])
+  assert.match(brief.text, hint)
+  assert.doesNotMatch(brief.text, /additional project examples/)
+  const only = makeBrief(refs, project, launch, undefined, undefined, true, {
+    reference_ids: ['ref-0'],
+  })
+  assert.doesNotMatch(only.text, hint)
+  assert.doesNotMatch(makeBrief([refs[0]], project, launch).text, hint)
+})
+
 test('MCP preserves handoff, attachment numbering, full detail and attribution across previews', async (t) => {
   const refs = samples()
   const settings = initialSettings()

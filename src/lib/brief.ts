@@ -395,6 +395,7 @@ export function makeBrief(
     ? null
     : likelyLogo([...matches, ...candidates], project, task)
   const onlyLogos = matches.length > 0 && matches.every((r) => isLogo(r, project))
+  const logoAlone = onlyLogos && candidates.length > 0 && result.reference_mode !== 'only'
   const logoLine = (r: Reference, portable = false) => {
     if (sheet(r)) return 'Reference sheet — Ask for a standalone logo before placement.'
     if (r.purpose?.inspirationOnly) return false
@@ -604,7 +605,7 @@ export function makeBrief(
           .filter(Boolean)
           .join('\n'),
       ),
-      ...(onlyLogos && candidates.length && result.reference_mode !== 'only'
+      ...(logoAlone
         ? ['No direct matches besides the logo. Inspect the project previews below.']
         : []),
       '',
@@ -616,7 +617,9 @@ export function makeBrief(
               (result.offset + candidates.length) +
               ' of ' +
               result.candidate_count,
-            'These are additional project examples. Use only the ones relevant to this task.',
+            logoAlone
+              ? 'Only the logo matched by its words, so relevant photos may be among these. Look through them for photos of the product. If this is a launch or product post, use the ones that show it. Otherwise use only what is relevant to this task.'
+              : 'These are additional project examples. Use only the ones relevant to this task.',
             ...candidates.map((r, i) =>
               [
                 captions[matches.length + i] ?? matches.length + i + 1 + '. ' + r.title,
