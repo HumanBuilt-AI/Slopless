@@ -53,7 +53,7 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   process.env.SLOPLESS_IMAGE_USERS = 'owner'
   process.env.OPENAI_API_KEY = 'fake'
   delete process.env.GEMINI_API_KEY
-  simulateBudget(t)
+  const budget = simulateBudget(t)
   const dir = mkdtempSync(join(tmpdir(), 'slopless-artwork-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const db = localStore(dir)
@@ -137,6 +137,8 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   const result = await call({})
   assert.equal(calls, 1)
   assert.ok(!result.isError)
+  // Direct images use the daily count, so a locked budget can't stop them.
+  assert.equal(budget.mock.callCount(), 0)
   const image = result.content[1]
   assert.ok(image.type === 'image')
   assert.equal((await sharp(Buffer.from(image.data, 'base64')).metadata()).format, 'webp')
