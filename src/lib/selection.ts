@@ -1,5 +1,6 @@
 import { type Direction, starters } from './directions'
 import { isLogo, same, type Reference } from './model'
+import { productPhotos, productTask, withoutName } from './product'
 
 export const previewLimit = 6
 export const selectionLimit = 12
@@ -186,7 +187,7 @@ export function selectReferences(
   const byId = new Map(eligible.map((r) => [r.id, r]))
   const projectRefs = refs.filter((r) => project && same(r.project, project) && !blocked.has(r.id))
   const negative: string[] = []
-  const query = task.replace(
+  const query = withoutName(task).replace(
     /\b(?:avoid|without|exclude|skip|no|do not use)\s+([^,;.!?\n]+?)(?=\s+(?:for|but|instead|with)\b|[,;.!?\n]|$)/gi,
     (_, term: string) => {
       negative.push(term.trim())
@@ -263,7 +264,26 @@ export function selectReferences(
     .join(' ')
   const count = slots - anchors.length
   const direct = diversify(relevant, query, count, covered).slice(0, count)
-  const focused = [...selected, ...direct.map((x) => x.r), ...logos]
+  const matched = [...selected, ...direct.map((x) => x.r)]
+  // A launch needs every view of the product, whatever the photos are called. Naming one
+  // numbered photo or choosing references by hand still means just those.
+  const namedPhoto = (r: Reference) =>
+    [...tokenize(joinNumbers(r.title))].some((t) => /^\p{L}{3,}\p{N}+$/u.test(t) && keys.has(t))
+  const unwanted = negative.some((t) =>
+    /^(?:(?:the|any|our) )?(?:products?|(?:product )?(?:photos?|images?|pictures?|shots?|photography)|packaging)$/i.test(
+      t,
+    ),
+  )
+  const isProductPhoto = productPhotos(refs, project)
+  const photos =
+    requested.length || unwanted || !productTask(query)
+      ? []
+      : ranked.map((x) => x.r).filter((r) => isProductPhoto(r) && !matched.includes(r))
+  const views = ranked.some((x) => namedPhoto(x.r))
+    ? []
+    : photos.slice(0, Math.max(0, selectionLimit - matched.length - logos.length))
+  const viewing = new Set(views.map((r) => r.id))
+  const focused = [...matched, ...views, ...logos]
   const shown = new Set(focused.map((r) => r.id))
   const remaining = ranked.filter(({ r }) => !shown.has(r.id))
   const offset = options.offset ?? 0
@@ -288,7 +308,9 @@ export function selectReferences(
           ? 'Project preview · ' + project
           : focus
             ? direction.name
-            : 'Project match · ' + project + (sources.length ? ' · ' + sources.join(', ') : '')
+            : viewing.has(r.id)
+              ? 'Product photo · ' + project
+              : 'Project match · ' + project + (sources.length ? ' · ' + sources.join(', ') : '')
     return {
       ...r,
       note: starter ? '' : r.note,
@@ -308,6 +330,8 @@ export function selectReferences(
   }
   return {
     omitLogo,
+    // Product photos beyond the most a brief can hold.
+    photos_left_out: views.length ? photos.length - views.length : 0,
     matches: focused.map((r) => annotate(r, false)),
     project_candidates: preview.map(({ r }) => annotate(r, true)),
     project_count: refs.filter((r) => project && same(project, r.project)).length,

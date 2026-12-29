@@ -203,9 +203,8 @@ test('numbered product photos match a launch brief, and naming one picks just th
   const logo = photo('logo', 'Soma', { logo: true })
   const numbered = [1, 2, 3, 4].map((n) => photo('p' + n, 'product' + n))
   const brief = makeBrief([logo, ...numbered], soma, launch)
-  assert.deepEqual(ids(brief.matches), ['p1', 'p2', 'p3', 'logo'])
-  assert.deepEqual(ids(brief.project_candidates), ['p4'])
-  assert.match(brief.text, /These are additional project examples/)
+  assert.deepEqual(ids(brief.matches), ['p1', 'p2', 'p3', 'p4', 'logo'])
+  assert.deepEqual(brief.project_candidates, [])
   assert.deepEqual(ids(makeBrief([logo, ...numbered], soma, 'A post using product2').matches), [
     'p2',
     'logo',
@@ -219,10 +218,10 @@ test('numbered product photos match a launch brief, and naming one picks just th
   const spaced = [1, 2, 3, 4].map((n) => photo('p' + n, 'Product ' + n))
   assert.deepEqual(picked('A post featuring product 4', spaced), ['p4', 'logo'])
   assert.deepEqual(picked('A post featuring product4', spaced), ['p4', 'logo'])
-  assert.deepEqual(picked(launch, spaced), ['p1', 'p2', 'p3', 'logo'])
+  assert.deepEqual(picked(launch, spaced), ['p1', 'p2', 'p3', 'p4', 'logo'])
   // Numbers that name no saved image leave the word as it was.
   for (const task of ['A post for product 9', 'Our product 4.5 stars', 'A product 4 x 5 post'])
-    assert.deepEqual(picked(task), ['p1', 'p2', 'p3', 'logo'])
+    assert.deepEqual(picked(task), ['p1', 'p2', 'p3', 'p4', 'logo'])
   // Short stems and numbers inside a word are not shortened.
   for (const [title, task] of [
     ['mp4', 'An mp poster'],

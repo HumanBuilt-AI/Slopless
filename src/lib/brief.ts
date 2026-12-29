@@ -4,6 +4,7 @@ import { gutPreferences, gutSummary } from './gut-check'
 import { preferences } from './preferences'
 import { initialSettings, resolveDirection, type Settings } from './directions'
 import { same, isLogo, measuredOnly, purposeLines, type Reference } from './model'
+import { givenName, namesProduct, productTask } from './product'
 import { automaticScope, referenceScope, selectReferences, type Selection } from './selection'
 
 // The first medium named decides. "Poster for our app" is print, "landing page for a poster shop" is not.
@@ -369,6 +370,19 @@ export function makeBrief(
     'Follow the task, brand, design system, direction, approved decisions and reference notes before applying optional preferences. Preserve legibility' +
     (still ? '' : ' and clear controls') +
     ' in every style.'
+  const productName = givenName(task, guidelines)
+  const needsName = !productName && productTask(task) && !namesProduct(task, project)
+  const nameLines = productName
+    ? [
+        'Product name — ' +
+          JSON.stringify(productName) +
+          '. Use this exact name wherever the piece names the product.',
+      ]
+    : needsName
+      ? [
+          'Product name — Not given. If the product or its packaging shows a name in a reference image, use it exactly as shown and ask the user to confirm it. Never make one up. If no name is visible, ask before naming the product. If the images show several products and the task does not say which it means, or which are new, ask instead of choosing.',
+        ]
+      : []
   const checks = designChecks(task)
   const expected_selection = {
     direction_id: direction.id,
@@ -435,6 +449,12 @@ export function makeBrief(
   if (!selected.some((r) => !isLogo(r, project)) && candidates.length)
     warnings.push(
       'No matches. Pick references to include them. Other project previews stay out of downloads.',
+    )
+  if (result.photos_left_out)
+    warnings.push(
+      result.photos_left_out +
+        (result.photos_left_out === 1 ? ' product photo' : ' product photos') +
+        ' did not fit. Use I’ll pick to choose which ones go in.',
     )
   if (
     !rules &&
@@ -524,6 +544,7 @@ export function makeBrief(
       ...(!portable && details.required_facts.length
         ? ['Keep these exact — ' + details.required_facts.map((f) => JSON.stringify(f)).join(', ')]
         : []),
+      ...nameLines,
       '',
       'Copy rules',
       ...(portable
@@ -678,6 +699,7 @@ export function makeBrief(
   return {
     portable: portableContent(portable),
     guidelines,
+    needsName,
     direction,
     origin,
     ...result,

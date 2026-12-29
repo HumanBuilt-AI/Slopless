@@ -238,3 +238,43 @@ test('portable files match the copied selection and a missing original is not su
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
 })
+
+test('a launch brief asks for the product name before it is copied', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await setUp(page, 'Third Slice')
+  const { briefs: before } = await (
+    await page.request.get('/api/library', { headers: { 'X-Slopless': '1' } })
+  ).json()
+  await page.getByRole('button', { name: 'Build brief', exact: true }).click()
+  await page
+    .getByLabel('What are you designing?')
+    .fill('Instagram post announcing the launch of our new ring')
+  await page.getByRole('button', { name: 'Generate brief' }).click()
+  const dialog = page.getByRole('dialog')
+  const text = dialog.locator('#brief-text')
+  await expect(dialog.getByText('Saved in')).toBeVisible()
+  await expect(text).toContainText('Product name — Not given.')
+  const field = dialog.getByLabel('Which product is this for?')
+  const add = dialog.getByRole('button', { name: 'Add to brief' })
+  await expect(add).toBeDisabled()
+  await field.fill('Soma One')
+  await field.press('Enter')
+  await expect(field).toHaveCount(0)
+  await expect(text).toContainText('Product name — "Soma One".')
+  await expect(dialog.getByText('Saved in')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Copy for connected agent' }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    'Product name: Soma One',
+  )
+  // The answer updates the same saved brief and stays in the task.
+  await expect
+    .poll(async () => {
+      const { briefs } = await (
+        await page.request.get('/api/library', { headers: { 'X-Slopless': '1' } })
+      ).json()
+      return briefs.length - before.length
+    })
+    .toBe(1)
+  await dialog.getByRole('button', { name: 'Edit task' }).click()
+  await expect(page.getByLabel('What are you designing?')).toHaveValue(/\nProduct name: Soma One$/)
+})
