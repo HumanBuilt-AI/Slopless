@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
+import sharp from 'sharp'
 
 const task = 'A pickup menu for Third Slice'
 async function post(page: Page, body: unknown) {
@@ -277,4 +278,37 @@ test('a launch brief asks for the product name before it is copied', async ({ pa
     .toBe(1)
   await dialog.getByRole('button', { name: 'Edit task' }).click()
   await expect(page.getByLabel('What are you designing?')).toHaveValue(/\nProduct name: Soma One$/)
+})
+
+test('a print brief warns about a small logo and a missing paper size', async ({ page }) => {
+  await setUp(page, 'Third Slice')
+  const small = await sharp('public/examples/forma.jpg').resize({ width: 190 }).png().toBuffer()
+  const saved = await page.request.post('/api/library', {
+    headers: { 'X-Slopless': '1' },
+    multipart: {
+      title: 'Third Slice logo',
+      project: 'Third Slice',
+      logo: 'true',
+      image: { name: 'logo.png', mimeType: 'image/png', buffer: small },
+    },
+  })
+  expect(saved.ok()).toBe(true)
+  await page.reload()
+  await page.getByRole('navigation').getByRole('button', { name: 'Third Slice' }).click()
+  await page.getByRole('button', { name: 'Build brief', exact: true }).click()
+  const field = page.getByLabel('What are you designing?')
+  await field.fill('A digital print poster for the summer menu')
+  await page.getByRole('button', { name: 'Generate brief' }).click()
+  const dialog = page.getByRole('dialog')
+  const delivery = dialog.locator('.delivery')
+  await expect(delivery).toContainText('Third Slice logo is only 190 ×')
+  await expect(delivery).toContainText('No paper size in the task')
+  await expect(dialog.locator('#brief-text')).toContainText('Final size — Not given.')
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await dialog.getByRole('button', { name: 'Edit task' }).click()
+  await field.fill('A digital print poster for the summer menu, 18 x 24 in')
+  await page.getByRole('button', { name: 'Generate brief' }).click()
+  await expect(dialog.locator('#brief-text')).toContainText('Final size — 18 × 24 in')
+  await expect(delivery).not.toContainText('No paper size')
 })

@@ -1261,7 +1261,7 @@ function PreviewPages({
 
 // Shows exactly what “Copy for any AI chat” copies, with the task and section titles picked out.
 const briefSection =
-  /^(Best format — .*|Attachments to verify|Brand guidelines · .*|Direction — .*|References|Project previews · .*|Using the images|Design checks|No direct matches.*|No matching references\..*)$/
+  /^(Best format — .*|Attachments to verify|Brand guidelines · .*|Direction — .*|Print setup|References|Project previews · .*|Using the images|Design checks|No direct matches.*|No matching references\..*)$/
 export function BriefText({ text, task }: { text: string; task: string }) {
   const [open, expand] = useState(false)
   const start = text.indexOf('\n') + 1
