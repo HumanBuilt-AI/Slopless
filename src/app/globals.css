@@ -2267,6 +2267,12 @@ dialog:has(.brief-builder) {
 .agent-row .used {
   color: var(--good);
 }
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
 button[role='switch'] {
   display: flex;
   align-items: center;
