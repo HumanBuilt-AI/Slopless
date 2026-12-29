@@ -1,5 +1,5 @@
-import sharp from 'sharp'
 import { z } from 'zod'
+import { gridArea, readPixels, type Pixels } from '../lib/pixels'
 
 // A capture is data, never a URL or a path for the MCP server to open.
 const count = z.number().int().min(0).max(100_000)
@@ -22,19 +22,33 @@ export type Measurements = z.infer<typeof measurements>
 const width = z.number().int().min(160).max(7680)
 export const captures = z
   .array(
-    z.strictObject({
-      width: width.describe('Viewport width in CSS pixels before resizing.'),
-      screenshot: z
-        .string()
-        .min(4)
-        .max(131072)
-        .describe('Authorized, non-sensitive render as raw base64 PNG or JPEG, up to 96 KiB.'),
-      measurements: measurements
-        .optional()
-        .describe('Optional browser readings from the Slopless capture helper.'),
-    }),
+    z
+      .strictObject({
+        width: width.describe('Viewport width in CSS pixels before resizing.'),
+        capture_code: z
+          .string()
+          .min(4)
+          .max(2000)
+          .optional()
+          .describe(
+            'Code returned when you upload an authorized, non-sensitive render through check_finished_file. Easiest for most files.',
+          ),
+        screenshot: z
+          .string()
+          .min(4)
+          .max(131072)
+          .optional()
+          .describe(
+            'The render itself as raw base64 PNG or JPEG, up to 96 KiB, if you have no capture_code.',
+          ),
+        measurements: measurements
+          .optional()
+          .describe('Optional browser readings from the Slopless capture helper.'),
+      })
+      .refine((c) => !c.capture_code !== !c.screenshot, {
+        message: 'Give each capture one capture_code or one screenshot.',
+      }),
   )
-  .min(1)
   .max(2)
 
 export const guardrails = {
@@ -51,7 +65,7 @@ export const guardrails = {
   motion: 'Stop decorative loops when idle and check the reduced-motion experience.',
 }
 export const instructions =
-  'Check for repeated templates, decorative effects, flat type, default palettes and generic promises. Use the brief, approved decisions and reference focus to protect intentional choices. With permission, supply captures to review_design for measured checks. For local previews use npm run review:page in the Slopless checkout. Recheck the same widths after fixes.'
+  'Check for repeated templates, decorative effects, flat type, default palettes and generic promises. Use the brief, approved decisions and reference focus to protect intentional choices. Captures are optional in review_design. With permission, add them for measured checks. For local previews use npm run review:page in the Slopless checkout. Recheck the same widths after fixes.'
 // Posters and posts have no hero section, card grid or idle animation.
 export const stillGuardrails = {
   rhythm:
@@ -96,92 +110,6 @@ export type Comparison = NonNullable<AuditState['reference']> & {
   layout: boolean
 }
 
-// Work on the same small grid for captures and saved images. Measure tone,
-// palette and where edges fall. These measurements cannot identify a font or author.
-async function analyze(bytes: Buffer) {
-  try {
-    const header = bytes.subarray(0, 8).toString('hex')
-    if (!header.startsWith('ffd8ff') && header !== '89504e470d0a1a0a') throw Error()
-    const image = sharp(bytes, { limitInputPixels: 12_000_000, failOn: 'warning' })
-    const meta = await image.metadata()
-    if (
-      !['jpeg', 'png'].includes(meta.format) ||
-      (meta.pages ?? 1) !== 1 ||
-      Math.min(meta.width, meta.height) < 48
-    )
-      throw Error()
-    const n = 96
-    const pixels = await image
-      .rotate()
-      .flatten({ background: '#fff' })
-      .resize(n, n, { fit: 'fill' })
-      .toColourspace('srgb')
-      .removeAlpha()
-      .raw()
-      .toBuffer()
-    const lanes = [0, 0, 0]
-    // Quantize RGB into 512 bins. Only return summaries, never the raw pixels.
-    const bins = new Map<number, number>()
-    let blue = 0,
-      violet = 0,
-      light = 0,
-      dark = 0
-    const min = [255, 255, 255],
-      max = [0, 0, 0]
-    for (let i = 0; i < pixels.length; i += 3) {
-      const r = pixels[i],
-        g = pixels[i + 1],
-        b = pixels[i + 2]
-      const bin = (r >> 5) * 64 + (g >> 5) * 8 + (b >> 5)
-      bins.set(bin, (bins.get(bin) ?? 0) + 1)
-      const y = 0.2126 * r + 0.7152 * g + 0.0722 * b
-      if (y > 190) light++
-      if (y < 75) dark++
-      if (b > 145 && b - g > 50 && b - r > 25) {
-        if (g - r > 15) blue++
-        if (r - g > 25) violet++
-      }
-      const x = (i / 3) % n
-      for (let c = 0; c < 3; c++) {
-        const v = pixels[i + c]
-        min[c] = Math.min(min[c], v)
-        max[c] = Math.max(max[c], v)
-        const dx = x ? Math.abs(v - pixels[i + c - 3]) : 0
-        const dy = i >= n * 3 ? Math.abs(v - pixels[i + c - 3 * n]) : 0
-        lanes[Math.floor(x / 32)] += dx + dy
-      }
-    }
-    const percent = (v: number) => Math.round((100 * v) / (n * n))
-    const total = lanes.reduce((a, b) => a + b, 0)
-    return {
-      bins,
-      area: n * n,
-      blank: max.every((v, c) => v - min[c] < 4),
-      color: {
-        dominant: [...bins]
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 3)
-          .map(([key, area]) => ({
-            swatch:
-              '#' +
-              Buffer.from([key >> 6, (key >> 3) & 7, key & 7].map((v) => v * 32 + 16)).toString(
-                'hex',
-              ),
-            percent: percent(area),
-          }))
-          .filter((bin) => bin.percent > 0),
-        light: percent(light),
-        dark: percent(dark),
-        blue: percent(blue),
-        violet: percent(violet),
-      },
-      edge_share: lanes.map((v) => Math.round((100 * v) / (total || 1))),
-    }
-  } catch {
-    throw Error('Use a single valid PNG or JPEG, at least 48px per side and at most 12 megapixels.')
-  }
-}
-
 type Finding = {
   width: number
   rule: Rule
@@ -200,10 +128,16 @@ export async function inspectRenders(
   options: AuditOptions,
   previous?: AuditState,
   compare?: Comparison,
+  readCode?: (code: string) => Pixels,
 ) {
-  if (!options.captures) {
-    if (previous || compare || options.intentional || options.strictness)
-      throw Error('Supply captures for measured checks and every measured recheck.')
+  if (!options.captures?.length) {
+    if (previous)
+      throw Error(
+        'The last review measured captures at ' +
+          previous.views.map((v) => v.width).join(' and ') +
+          ' px wide, so this recheck needs new ones at the same widths. If you cannot capture the design again, tell the user the recheck was not done.',
+      )
+    // A review from observations alone is complete without them.
     return
   }
   const mode = options.strictness ?? previous?.strictness ?? 'balanced'
@@ -225,20 +159,21 @@ export async function inspectRenders(
       previous.reference?.id !== reference?.id)
   )
     throw Error('Recheck with the same widths, browser coverage, strictness and saved reference.')
-  const target = compare && (await analyze(compare.bytes))
+  const target = compare && (await readPixels(compare.bytes))
   const findings: Finding[] = []
   const screens = []
-  for (const { width, screenshot, measurements: m } of options.captures) {
+  for (const { width, screenshot = '', capture_code, measurements: m } of options.captures) {
     const bytes = Buffer.from(screenshot, 'base64')
     if (bytes.toString('base64') !== screenshot)
       throw Error('Supply a base64 screenshot without a data URL prefix.')
-    const pixels = await analyze(bytes)
+    if (capture_code && !readCode) throw Error('This connection only accepts a screenshot.')
+    const pixels = capture_code ? readCode!(capture_code) : await readPixels(bytes)
     const { color, edge_share } = pixels
     // Histogram intersection is descriptive. Closer is not a design goal.
     const overlap =
-      target && compare?.color
+      target?.bins && pixels.bins && compare?.color
         ? [...pixels.bins].reduce(
-            (total, [bin, size]) => total + Math.min(size, target.bins.get(bin) ?? 0),
+            (total, [bin, size]) => total + Math.min(size, target.bins!.get(bin) ?? 0),
             0,
           )
         : undefined
@@ -253,7 +188,9 @@ export async function inspectRenders(
               id: compare.id,
               ...(compare.color && {
                 color: target.color,
-                palette_overlap_percent: Math.round((100 * (overlap ?? 0)) / pixels.area),
+                ...(overlap !== undefined && {
+                  palette_overlap_percent: Math.round((100 * overlap) / gridArea),
+                }),
                 tone_delta_points: {
                   light: color.light - target.color.light,
                   dark: color.dark - target.color.dark,

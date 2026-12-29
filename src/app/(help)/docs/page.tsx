@@ -78,8 +78,8 @@ export default function Guide() {
         <dd>Returns Claude’s explanation of which references informed a design decision.</dd>
         <dt>review_design</dt>
         <dd>
-          Checks observations and optional captures against the brief. Claude must supply evidence.
-          The tool cannot open a browser.
+          Checks observations against the brief. Screenshots are optional. Claude must supply
+          evidence. The tool cannot open a browser.
         </dd>
         <dt>get_critique_brief</dt>
         <dd>

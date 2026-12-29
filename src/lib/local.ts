@@ -1,6 +1,6 @@
 import { localHistory, appendHistory } from './history-local'
 import { issuePass } from './finished'
-import { issueFileCheck } from './file-check-pass'
+import { issueFileCheck, openCapture } from './file-check-pass'
 import { summarize, type SavedBrief } from './briefs'
 import { conflict, settingsSchema } from './directions'
 import { DatabaseSync } from 'node:sqlite'
@@ -71,6 +71,7 @@ export function localStore(folder = defaultFolder(), token?: string): Store {
     history: localHistory(db),
     finishedPass: (piece) => issuePass('local', piece, finishedKey(folder)),
     fileCheckPass: (request) => issueFileCheck(request, finishedKey(folder)),
+    readCapture: (code) => openCapture(code, finishedKey(folder)),
     loops: {
       async current() {
         const row = db.prepare('SELECT revision,state FROM creative_loop WHERE id=1').get()

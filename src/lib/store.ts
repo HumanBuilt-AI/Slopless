@@ -1,6 +1,7 @@
 import type { CreativeHistory, HistoryUpdate } from './creative-history'
 import type { Finished } from './finished'
 import type { FileCheckRequest } from './file-check-pass'
+import type { Pixels } from './pixels'
 import { createHash, randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -25,6 +26,8 @@ export interface Store {
   finishedPass?(piece: Finished): string
   // Signs a short-lived pass that lets an agent have one exported file measured.
   fileCheckPass?(request: FileCheckRequest): string
+  // Reads back what Slopless measured in a render the agent uploaded with that pass.
+  readCapture?(code: string): Pixels
   readonly generationOwner?: string
   readonly guest?: boolean
   readonly kind: 'local' | 'hosted'

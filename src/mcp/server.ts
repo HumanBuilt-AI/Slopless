@@ -48,6 +48,7 @@ import {
   reviewInput,
   reviewInstructions,
   reviewPlan,
+  withoutCaptures,
 } from './review'
 import { critiqueText, secondOpinion } from './critique'
 import { levels } from './levels'
@@ -957,22 +958,24 @@ export function createSloplessServer(store: Store, origin: string) {
     {
       ...toolMetadata('Review a rendered design', { readOnlyHint: true, openWorldHint: false }),
       description:
-        'Evaluates observations and optional desktop or phone captures against design checks. A recheck compares a new revision with a previous snapshot. No browser access or saved reports.',
+        'Evaluates your observations against design checks. Captures are optional, and a review from observations alone is accepted. A recheck compares a new revision with a previous snapshot. No browser access or saved reports.',
       inputSchema: {
         ...reviewInput,
         captures: captures
           .optional()
           .describe(
-            'Up to two authorized, non-sensitive renders. Optional for observation-only reviews.',
+            'Up to two authorized, non-sensitive renders. Leave this out for a review from observations alone.',
           ),
         strictness: strictness
           .optional()
           .describe(
-            'Balanced flags strong signals. Strict also requires a decision on suggestions.',
+            'Only affects captures. Balanced flags strong signals. Strict also requires a decision on suggestions.',
           ),
         intentional: intentional
           .optional()
-          .describe('Rule and reason for a designer-approved exception.'),
+          .describe(
+            'Only affects captures. Rule and reason for a designer-approved exception. Without captures, use preserve.',
+          ),
         compare: z
           .strictObject({
             ...z.object(briefInput).omit({ task: true }).shape,
@@ -989,8 +992,10 @@ export function createSloplessServer(store: Store, origin: string) {
       let comparison: Comparison | undefined
       if (args.compare) {
         const { brief_id, id, ...selection } = args.compare
-        if (!args.captures || selection.include_analysis === false)
-          throw Error('Comparison needs a capture and a brief with analysis enabled.')
+        if (!args.captures?.length || selection.include_analysis === false)
+          throw Error(
+            'A comparison needs a capture and a brief with analysis enabled. For a review from observations alone, leave out compare.',
+          )
         const { brief, briefId } = await loadBrief(store, { ...selection, task: args.task })
         const row = brief.matches.find((r) => r.id === id)
         if (briefId !== brief_id || !row)
@@ -1004,8 +1009,11 @@ export function createSloplessServer(store: Store, origin: string) {
         if (!image) throw Error('The selected reference image is unavailable.')
         comparison = { brief_id, id, bytes: Buffer.from(image.block.data, 'base64'), color, layout }
       }
-      const audit = await inspectRenders(args, args.previous?.audit, comparison)
-      const result = { ...reviewDesign(args, audit?.state), ...(audit && { audit: audit.report }) }
+      const audit = await inspectRenders(args, args.previous?.audit, comparison, store.readCapture)
+      const result = {
+        ...reviewDesign(args, audit?.state),
+        ...(audit ? { audit: audit.report } : { captures: withoutCaptures(args) }),
+      }
       return { content: [text(JSON.stringify(result))], structuredContent: result }
     },
   )
@@ -1053,7 +1061,7 @@ export function createSloplessServer(store: Store, origin: string) {
       {
         ...toolMetadata('Measure a finished file', { readOnlyHint: true, openWorldHint: false }),
         description:
-          'Measures one exported PDF, PNG, JPEG or WebP. For print, Slopless reads the bleed, the sharpness of each placed image and the size of the marked logo from the file itself. Returns an upload address and a pass. The file is measured and discarded, no AI sees it and nothing is charged. These are measurements, not an opinion of the design.',
+          'Measures one exported PDF, PNG, JPEG or WebP. For print, Slopless reads the bleed, the sharpness of each placed image and the size of the marked logo from the file itself. Also the easy way to give review_design a screenshot, because the upload returns a short code to pass instead of the image. Returns an upload address and a pass. The file is measured and discarded, no AI sees it and nothing is charged. These are measurements, not an opinion of the design.',
         inputSchema: {
           task: finishedFields.shape.task.describe('Original task from the design brief.'),
           project: projectName.optional(),
@@ -1076,7 +1084,7 @@ export function createSloplessServer(store: Store, origin: string) {
             'curl --fail-with-body -X POST -H "X-Upload-Pass: PASS" --data-binary @poster.pdf ' +
             origin +
             '/api/check',
-          next: 'Upload the file yourself and tell the user what was measured, including anything marked issue or unknown. Keep the pass private. It also works for a corrected file until it expires. If you cannot send files, say the file was not measured.',
+          next: 'Upload the file yourself and tell the user what was measured, including anything marked issue or unknown. Keep the pass private. It also works for more files, such as desktop and phone screenshots, until it expires. To add a file to review_design, put the review_capture it returns in captures. If you cannot send files, say the file was not measured.',
         })
       },
     )

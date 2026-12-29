@@ -142,7 +142,7 @@ Press **/** to search titles, notes and tags. Use the controls beside the search
     also: 'design rules checks list guidelines review_design evidence incomplete guardrails captures verify finished page',
     text: `**Design checks**, in Directions, lists the checks Slopless can add to a brief. Each brief gets a few, based on the task. Print pieces such as posters and signs get their own set. So do digital posters and social images such as Instagram posts. If a poster will be printed, say "for print" in the task and give the paper size, such as 18 × 24 in or A3. The brief then covers page size and bleed, and shows how large each reference can print. Your own requirements come first.
 
-After building, ask your agent to review the page with Slopless. The agent has to supply evidence, such as an observation or a screenshot. A review that says **incomplete** is missing evidence for some checks. It doesn't mean the design failed. Your agent can mark a check as not applicable, with a reason, when the design has nothing for it to test. This is the agent reviewing its own work. For an outside view, ask for a second opinion.`,
+After building, ask your agent to review the page with Slopless. The agent has to supply evidence. Written observations are enough, and screenshots are optional. A review that says **incomplete** is missing evidence for some checks. It doesn't mean the design failed. Your agent can mark a check as not applicable, with a reason, when the design has nothing for it to test. This is the agent reviewing its own work. For an outside view, ask for a second opinion.`,
   },
   {
     id: 'second-opinion',
@@ -152,7 +152,7 @@ After building, ask your agent to review the page with Slopless. The agent has t
 
 Say "get a second opinion from a fresh subagent and show me its notes as written." Prompts copied from **Build brief** already ask for it. If your app has no subagents, your agent can give you a prompt to paste in a new chat with the file attached. The review runs on your own AI plan, so Slopless adds no charge.
 
-For print, your agent can also send the PDF to be measured. Slopless reads the bleed, how sharp each image prints and the size of your marked logo, then discards the file.
+For print, your agent can also send the PDF to be measured. Slopless reads the bleed, how sharp each image prints and the size of your marked logo, then discards the file. Your agent can send page screenshots the same way.
 
 Reviews are labeled by who looked. **Self-reviewed** is the agent that made it. **Second opinion** is a fresh reviewer, as reported by your agent. **Measured** is Slopless.`,
   },
