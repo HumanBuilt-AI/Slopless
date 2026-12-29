@@ -52,6 +52,31 @@ test('the paintbrush answers from the guide, keeps the chat open across pages an
   await expect(page.locator('.helper-figure img')).toHaveAttribute('src', '/paintbrush/head.webp')
 })
 
+test('a switch in settings removes the paintbrush and brings it back', async ({ page }) => {
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const toggle = page.getByRole('switch', { name: 'Show the AI paintbrush' })
+  const settings = async () => {
+    await button('Workspace').click()
+    await button('Workspace settings').click()
+  }
+  await expect(button('Ask the paintbrush')).toBeVisible()
+  await settings()
+  await expect(toggle).toBeChecked()
+  await toggle.click()
+  await expect(toggle).not.toBeChecked()
+  await expect(page.locator('.helper-corner')).toHaveCount(0)
+
+  await page.reload()
+  await expect(button('Workspace')).toBeVisible()
+  await expect(page.locator('.helper-corner')).toHaveCount(0)
+  await settings()
+  await expect(toggle).not.toBeChecked()
+  await toggle.click()
+  await button('Close').click()
+  await expect(button('Ask the paintbrush')).toBeVisible()
+})
+
 test('a failed answer keeps the question, and model text cannot add markup or unsafe links', async ({
   page,
 }) => {

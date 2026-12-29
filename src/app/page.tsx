@@ -60,7 +60,7 @@ import { AuthGate } from './auth'
 import { api, cloud, message, type State } from './client'
 import { Brief, Editor, EditProject, NewProject, type BriefChoices, type Draft } from './forms'
 import { Connection, Consent } from './connection'
-import { Helper } from './helper'
+import { Helper, HelperSwitch, useHelperShown } from './helper'
 
 type Panel =
   | 'gut'
@@ -123,6 +123,7 @@ export default function Page() {
 function Workspace({ user }: { user: string }) {
   const guest = user === 'Guest'
   const account = useProfile(guest)
+  const [helperShown, showHelper] = useHelperShown()
   const [flow, setFlow] = useState<{ tour: boolean; editing?: Direction }>()
   const [spinning, spinFrom] = useState<{ project: string }>()
   const [override, prefer] = useState('')
@@ -532,6 +533,7 @@ function Workspace({ user }: { user: string }) {
       fail(message(e))
     }
   }
+  const helperSwitch = <HelperSwitch shown={helperShown} onChange={showHelper} />
   const exportNotes = (
     <button
       className="btn"
@@ -1076,7 +1078,7 @@ function Workspace({ user }: { user: string }) {
           </>
         )}
       </main>
-      <Helper view={view === 'history' ? 'all' : view} ai={lib.vision} />
+      {helperShown && <Helper view={view === 'history' ? 'all' : view} ai={lib.vision} />}
       {notice && (
         <div role="status" className="toast">
           <Check />
@@ -1101,6 +1103,7 @@ function Workspace({ user }: { user: string }) {
                 Guest access lasts until your invitation expires. MCP requires an account. Leaving
                 this session will disconnect you from this library.
               </p>
+              {panel === 'settings' && helperSwitch}
               {exportNotes}
               <button
                 onClick={() => {
@@ -1121,6 +1124,7 @@ function Workspace({ user }: { user: string }) {
                 say('Profile saved')
               }}
             >
+              {helperSwitch}
               {exportNotes}
               <Invitations />
             </AccountSettings>
@@ -1137,6 +1141,7 @@ function Workspace({ user }: { user: string }) {
                   ? 'OpenAI can describe an image when you choose it during upload or in the editor.'
                   : 'Local color analysis is active. Configure OPENAI_API_KEY to enable optional image descriptions.'}
               </p>
+              {helperSwitch}
               {references.some((r) => r.example) &&
                 (confirmClear ? (
                   <div className="stack">

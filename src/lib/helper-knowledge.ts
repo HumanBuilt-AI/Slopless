@@ -146,7 +146,7 @@ After building, ask your agent to review the page with Slopless. The agent has t
     id: 'account',
     title: 'Account, privacy and deleting data',
     also: 'account privacy delete profile photo password export data feedback support contact email help human bug report',
-    text: `Open the account button at the bottom of the sidebar and choose **Account settings** for your profile, feedback and account controls. Your profile stays out of briefs. **Export notes and metadata** downloads your notes as JSON, without the images.
+    text: `Open the account button at the bottom of the sidebar and choose **Account settings** for your profile, feedback and account controls. Your profile stays out of briefs. To remove the paintbrush from the corner, turn off **Show the AI paintbrush** under **Account settings → Account**. The same switch brings it back. The choice is kept in this browser. **Export notes and metadata** downloads your notes as JSON, without the images.
 
 To delete everything, use **Account settings → Account → Delete account** within ten minutes of signing in. This can't be undone. For help from a person, see [support](/support) or email slopless@humanbuiltai.work. The [privacy policy](/privacy) explains what is stored.`,
   },

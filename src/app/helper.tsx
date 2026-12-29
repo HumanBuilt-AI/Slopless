@@ -17,6 +17,58 @@ const hiddenKey = 'slopless-owl-hidden'
 // On a phone the full figure covers the library, so it starts tucked into its circle there.
 // A choice the person makes on any screen size is kept and wins from then on.
 const phone = '(max-width: 640px)'
+// Set in account settings. It removes the helper altogether, unlike tucking it into its circle.
+const offKey = 'slopless-helper-off'
+
+export function useHelperShown() {
+  const [shown, setShown] = useState(() => {
+    try {
+      return localStorage.getItem(offKey) !== 'yes'
+    } catch {
+      return true
+    }
+  })
+  return [
+    shown,
+    (next: boolean) => {
+      setShown(next)
+      try {
+        if (next) localStorage.removeItem(offKey)
+        else localStorage.setItem(offKey, 'yes')
+      } catch {
+        // Storage can be blocked. The choice still applies until the page reloads.
+      }
+    },
+  ] as const
+}
+
+export function HelperSwitch({
+  shown,
+  onChange,
+}: {
+  shown: boolean
+  onChange: (next: boolean) => void
+}) {
+  return (
+    <div className="setting-row">
+      <div>
+        <strong id="helper-switch">Show the AI paintbrush</strong>
+        <p className="helper" id="helper-switch-note">
+          The helper in the corner that answers questions. Saved in this browser.
+        </p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={shown}
+        aria-labelledby="helper-switch"
+        aria-describedby="helper-switch-note"
+        onClick={() => onChange(!shown)}
+      />
+    </div>
+  )
+}
+
 const starters: Record<string, string[]> = {
   directions: [
     'What is a Direction?',
