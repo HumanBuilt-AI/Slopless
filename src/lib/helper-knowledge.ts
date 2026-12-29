@@ -103,10 +103,12 @@ Every brief you generate for a project is saved there, under **Briefs** beside *
   {
     id: 'logo',
     title: 'Your logo',
-    also: 'logo brand mark wordmark switch this is our logo possible guess use my logo',
+    also: 'logo too small blurry brand mark wordmark switch this is our logo possible guess use my logo',
     text: `Open a reference and turn on **This is our logo**, then save. You can also turn it on while adding one. Slopless then adds that image to briefs for its project, beside the three matches, and tells your agent to place that exact file. A small **Logo** label shows on its card.
 
 You can mark more than one, such as a light and a dark version. An automatic brief prefers the requested version or the primary logo. Otherwise it includes up to three, newest first. With **I’ll pick**, the logo goes in only if you pick it. If nothing is marked, Slopless guesses from titles and tags and calls it a possible logo.
+
+If a marked logo has too few pixels for the piece, the brief warns you and your agent. Replace it with a larger file or an SVG.
 
 MCP uses a JPEG preview. Brief + assets includes the original when available. If preflight shows only a preview, attach the original yourself.`,
   },
@@ -138,7 +140,7 @@ Press **/** to search titles, notes and tags. Use the controls beside the search
     id: 'rules',
     title: 'Design checks and reviews',
     also: 'design rules checks list guidelines review_design evidence incomplete guardrails captures verify finished page',
-    text: `**Design checks**, in Directions, lists the checks Slopless can add to a brief. Each brief gets a few, based on the task. Print pieces such as posters and signs get their own set. So do digital posters and social images such as Instagram posts. If a poster will be printed, say "for print" in the task. Slopless then also shows how large each reference can print. Your own requirements come first.
+    text: `**Design checks**, in Directions, lists the checks Slopless can add to a brief. Each brief gets a few, based on the task. Print pieces such as posters and signs get their own set. So do digital posters and social images such as Instagram posts. If a poster will be printed, say "for print" in the task and give the paper size, such as 18 × 24 in or A3. The brief then covers page size and bleed, and shows how large each reference can print. Your own requirements come first.
 
 After building, ask your agent to review the page with Slopless. The agent has to supply evidence, such as an observation or a screenshot. A review that says **incomplete** is missing evidence for some checks. It doesn't mean the design failed. Your agent can mark a check as not applicable, with a reason, when the design has nothing for it to test. This is the agent reviewing its own work. For an outside view, ask for a second opinion.`,
   },

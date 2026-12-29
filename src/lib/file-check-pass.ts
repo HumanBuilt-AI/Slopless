@@ -11,6 +11,8 @@ const size = z.object({ width: pixels, height: pixels })
 const logo = size.extend({
   // Files with the same name in the same project that aren't marked as the logo.
   twins: z.array(size).max(4),
+  // The saved original is an SVG, and the pixels describe its preview.
+  vector: z.literal(true).optional(),
 })
 export type LogoFile = z.infer<typeof logo>
 // Everything the check needs travels in the pass, so the upload never opens the library.
@@ -32,12 +34,13 @@ export function markedLogos(references: Reference[], project: string): LogoFile[
   return references
     .filter((r) => isLogo(r, project) && !sheet(r) && !r.purpose?.inspirationOnly && r.width)
     .slice(0, 4)
-    .map(({ title, width, height }) => ({
+    .map(({ title, width, height, original }) => ({
       width,
       height,
       twins: references
         .filter((r) => same(r.project, project) && same(r.title, title) && !r.logo && r.width)
         .slice(0, 4)
         .map(({ width, height }) => ({ width, height })),
+      ...(original === 'svg' && { vector: true as const }),
     }))
 }

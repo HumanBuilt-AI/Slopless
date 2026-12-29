@@ -57,6 +57,25 @@ test('art that reaches the edge needs bleed, and real bleed is measured', async 
   )
 })
 
+test('a page made larger for bleed counts, even when the PDF does not mark it', async () => {
+  const letter = 'US letter poster for print'
+  const page = await newPage(630, 810)
+  page.page.drawRectangle({ x: 0, y: 0, width: 630, height: 810, color: rgb(0.9, 0, 0) })
+  const file = await save(page)
+  const sized = await inspectFile(file, letter, [])
+  assert.equal(sized.size, '8.5 × 11 in')
+  assert.equal(find(sized, 'bleed')?.status, 'ok')
+  assert.match(find(sized, 'bleed')!.detail, /0\.13 in of bleed/)
+  // Without a size in the task there is no way to tell, so it says what to add.
+  assert.match(find(await inspectFile(file, poster, []), 'bleed')!.detail, /add the final size/)
+  // A sheet that is simply another size is not mistaken for bleed.
+  const wide = await newPage(630, 1000)
+  wide.page.drawRectangle({ x: 0, y: 0, width: 630, height: 1000, color: rgb(0.9, 0, 0) })
+  const other = await inspectFile(await save(wide), letter, [])
+  assert.equal(find(other, 'bleed')?.status, 'issue')
+  assert.match(other.size, /^8\.75 × 13\.89/)
+})
+
 test('placed images are measured at their printed size, inside groups and when turned', async () => {
   const sheet = await newPage()
   const image = await sheet.doc.embedPng(await png(300, 150))
@@ -81,7 +100,19 @@ test('a small marked logo is named with its printed size and a bigger file to us
   const logos = [{ width: 190, height: 63, twins: [{ width: 2400, height: 796 }] }]
   const small = find(await inspectFile(await save(sheet), poster, logos), 'logo')
   assert.equal(small?.status, 'issue')
-  assert.match(small!.detail, /0\.63 in wide, 7% of the page.*only 190 px wide.*2400 px file/)
+  assert.match(small!.detail, /0\.63 in wide, 7% of the page.*only 190 × 63 px.*2400 px file/)
+  // The brief and the file check use one limit, so a logo that passes there passes here.
+  const enough = [{ width: 560, height: 180, twins: [] }]
+  assert.equal(
+    find(await inspectFile(await save(sheet), poster, enough), 'logo')?.status,
+    'unknown',
+  )
+  // An SVG original stays sharp, whatever size its preview is.
+  const vector = [{ width: 200, height: 66, twins: [], vector: true as const }]
+  assert.equal(
+    find(await inspectFile(await save(sheet), poster, vector), 'logo')?.status,
+    'unknown',
+  )
   const absent = [{ width: 1800, height: 600, twins: [] }]
   const missing = find(await inspectFile(await save(sheet), poster, absent), 'logo')
   assert.equal(missing?.status, 'unknown')

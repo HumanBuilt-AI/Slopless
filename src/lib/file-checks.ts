@@ -2,6 +2,7 @@ import sharp from 'sharp'
 import { printMedium, printSize } from './brief'
 import type { LogoFile } from './file-check-pass'
 import { Problem } from './model'
+import { logoFit, sheetSize } from './sizes'
 
 // Measured from the finished file itself, never from what an agent says about it.
 export type FileCheck = {
@@ -132,7 +133,7 @@ function inkedEdges(render: { width: number; height: number; data: Uint8Array },
 
 const none = { left: 0, right: 0, top: 0, bottom: 0 }
 const wantedBleed = 0.125
-function bleedCheck(edges: string[], bleed: number): FileCheck {
+function bleedCheck(edges: string[], bleed: number, sized: boolean): FileCheck {
   if (!edges.length)
     return { id: 'bleed', status: 'ok', detail: 'Nothing reaches the edge, so no bleed is needed.' }
   const where = `The artwork reaches the ${list(edges)} edge${edges.length > 1 ? 's' : ''}`
@@ -147,8 +148,21 @@ function bleedCheck(edges: string[], bleed: number): FileCheck {
         status: 'issue',
         detail:
           `${where}, but the PDF has ${bleed > 0.01 ? `only ${inches(bleed)} in of` : 'no'} bleed. ` +
-          `That is fine on a home printer. A print shop usually needs ${wantedBleed} in on every side.`,
+          `That is fine on a home printer. A print shop usually needs ${wantedBleed} in on every side.` +
+          (sized
+            ? ''
+            : ' If this page already includes bleed, add the final size to the task and check it again.'),
       }
+}
+
+// Briefs ask for a page with the bleed included, and many tools can't mark where the paper is cut.
+// The size in the task shows how much of such a page is bleed.
+function unmarkedBleed(page: number[], task: string) {
+  const sheet = sheetSize(task)
+  if (!sheet) return 0
+  const wanted = [sheet.width, sheet.height].sort((a, b) => a - b)
+  const [short, long] = [...page].sort((a, b) => a - b).map((n, i) => (n - wanted[i]) / 2)
+  return short > 0.02 && short <= 0.5 && Math.abs(short - long) < 0.02 ? Math.min(short, long) : 0
 }
 
 function sharpnessCheck(placed: Placed[], page: number[]): FileCheck {
@@ -175,7 +189,6 @@ function sharpnessCheck(placed: Placed[], page: number[]): FileCheck {
       }
 }
 
-const smallLogo = 600
 type Size = { width: number; height: number }
 // The file an agent downloads never exceeds 2,400 px on its long side.
 function placedAs({ width, height }: Size, placed: Placed[]) {
@@ -184,7 +197,12 @@ function placedAs({ width, height }: Size, placed: Placed[]) {
     (p) => p.width === Math.round(width * fit) && p.height === Math.round(height * fit),
   )
 }
-function logoCheck(logos: LogoFile[], placed: Placed[] | null, pageWidth: number): FileCheck[] {
+function logoCheck(
+  logos: LogoFile[],
+  placed: Placed[] | null,
+  pageWidth: number,
+  task: string,
+): FileCheck[] {
   if (!logos.length) return []
   const check = (status: FileCheck['status'], detail: string): FileCheck[] => [
     { id: 'logo', status, detail },
@@ -207,15 +225,19 @@ function logoCheck(logos: LogoFile[], placed: Placed[] | null, pageWidth: number
       `The piece uses a ${twin.width} × ${twin.height} px file with the logo’s name, not the logo marked in Slopless (${logo.width} × ${logo.height} px). It is placed ${at(twin)}. Swap in the marked file.`,
     )
   const used = spot ? `The marked logo file is placed ${at(spot)}. ` : ''
-  if (logo.width < smallLogo) {
+  // The same limit as the warning in the brief, so the two never disagree.
+  const fit = logoFit(logo, task, !!printMedium(task))
+  if (fit?.small && (spot || !logo.vector)) {
     const widest = Math.max(0, ...logo.twins.map((t) => t.width))
     return check(
       'issue',
       used +
-        `The logo marked in Slopless is only ${logo.width} px wide, so it stays sharp up to about ${inches(logo.width / 300)} in. ` +
-        (widest > logo.width * 1.5
-          ? `The project also has a ${widest} px file with the same name. If it is the same logo, mark that one instead.`
-          : 'Upload a larger file and mark it as the logo.'),
+        `The logo marked in Slopless is only ${fit.size}. ${fit.limit}. ` +
+        (logo.vector
+          ? 'Its saved original is an SVG that stays sharp at any size. Place that file instead.'
+          : widest > logo.width * 1.5
+            ? `The project also has a ${widest} px file with the same name. If it is the same logo, mark that one instead.`
+            : 'Upload a larger file and mark it as the logo.'),
     )
   }
   if (spot) return check('ok', used.trim())
@@ -272,17 +294,30 @@ async function inspectPdf(bytes: Buffer, task: string, logos: LogoFile[]): Promi
               outer.top - trim.top,
             ) / 72
           : 0
-      const sheet = measured
+      const full = measured
         ? [(trim.right - trim.left) / 72, (trim.top - trim.bottom) / 72]
         : [width / 72, height / 72]
       const print = !!printMedium(task)
+      const marked = Object.values(inset).some((n) => n > 0)
+      const extra = print && !marked && bleed < 0.01 ? unmarkedBleed(full, task) : 0
+      const sheet = full.map((n) => n - extra * 2)
+      const cut = extra
+        ? {
+            left: extra / full[0],
+            right: extra / full[0],
+            top: extra / full[1],
+            bottom: extra / full[1],
+          }
+        : inset
       return {
         format: 'pdf',
         size: sheet.map((n) => round(n, 2)).join(' × ') + ' in',
         checks: [
-          ...(print ? [bleedCheck(inkedEdges(render, inset), Math.max(0, bleed))] : []),
+          ...(print
+            ? [bleedCheck(inkedEdges(render, cut), Math.max(0, bleed, extra), !!sheetSize(task))]
+            : []),
           ...(print ? [sharpnessCheck(placed, sheet)] : []),
-          ...logoCheck(logos, placed, sheet[0]),
+          ...logoCheck(logos, placed, sheet[0], task),
           ...(pages > 1
             ? [
                 {
@@ -328,7 +363,7 @@ async function inspectImage(bytes: Buffer, task: string, logos: LogoFile[]): Pro
               },
             ]
           : []),
-        ...logoCheck(logos, null, 1),
+        ...logoCheck(logos, null, 1, task),
       ],
     }
   } catch {

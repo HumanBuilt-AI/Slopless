@@ -31,7 +31,7 @@ import {
   same,
   type Reference,
 } from '../lib/model'
-import { askForReviewer, isStill, makeBrief, printMedium, printSize } from '../lib/brief'
+import { askForReviewer, isStill, makeBrief, printMedium, printSize, smallLogo } from '../lib/brief'
 import { previewLimit, selectionLimit } from '../lib/selection'
 import {
   captures,
@@ -259,6 +259,7 @@ async function deliver(
   const entries = rows.map((row, i) => {
     const image_index = media[i] ? ++index : null
     const print_size = printSize(row, task)
+    const logo_warning = placedLogo(row) && smallLogo(row, task)?.agent
     return {
       id: row.id,
       title: row.title,
@@ -278,6 +279,7 @@ async function deliver(
           : {}),
       ...(row.colors.length ? { palette: row.colors } : {}),
       ...(print_size ? { print_size } : {}),
+      ...(logo_warning ? { logo_warning } : {}),
       image_index,
       ...(media[i] ? { image_size: media[i].size } : {}),
       image_status: !include ? 'omitted' : image_index ? 'included' : 'missing',

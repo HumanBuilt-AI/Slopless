@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { examples } from '../src/lib/examples'
 import { test } from 'node:test'
 import { z } from 'zod'
 import {
@@ -314,4 +315,91 @@ test('screens and still pieces both get the repair limit, summary and feedback r
     )
     assert.match(text, /ask the user what they think.*not approval/)
   }
+})
+
+const coke = 'Create a digital print poster for Coca-Cola’s new product lineup'
+
+test('a digital print poster is a print piece', () => {
+  for (const task of [
+    coke,
+    'Digital print flyer',
+    'Digitally printed postcard',
+    'Digital A3 print poster',
+    'Digital printing: 18x24 poster',
+  ]) {
+    assert.ok(printMedium(task), task)
+    assert.equal(digitalMedium(task), null, task)
+  }
+  for (const task of [
+    'Digital poster, not a print poster',
+    'Digital poster for a digital print shop',
+    'Landing page for digital print posters',
+  ])
+    assert.equal(printMedium(task), null, task)
+})
+
+test('print briefs set the paper size and bleed, or say to ask', () => {
+  const open = makeBrief([], '', coke)
+  for (const text of [open.text, open.portable.text])
+    assert.match(text, /Print setup\n• Final size — Not given\. Ask the user.*\n• Bleed — /)
+  assert.match(open.portable.warnings.join(' '), /No paper size in the task/)
+  const setup = (task: string) => makeBrief([], '', task).text
+  assert.match(setup(coke + ', 24 x 18 in'), /Final size — 24 × 18 in.*\n.*24\.25 × 18\.25 in/)
+  assert.doesNotMatch(setup('18x24 poster'), /Keep these exact/)
+  assert.match(setup('A3 landscape poster'), /Final size — A3, 420 × 297 mm.*\n.*426 × 303 mm/)
+  assert.match(setup('Letter-size poster'), /US Letter, 8\.5 × 11 in.*\n.*8\.75 × 11\.25 in/)
+  assert.match(setup('Billboard, 14 x 48 ft'), /Final size — 168 × 576 in/)
+  for (const task of [
+    'Poster for A1 Auto Repair',
+    'Tabloid-style poster',
+    'Poster that says "2x4 lumber sale"',
+  ])
+    assert.match(setup(task), /Final size — Not given/, task)
+  assert.doesNotMatch(
+    makeBrief([], '', coke + ' A3 poster').portable.warnings.join(' '),
+    /No paper size/,
+  )
+  for (const task of ['Digital poster', 'Portfolio homepage'])
+    assert.doesNotMatch(setup(task), /Print setup/, task)
+})
+
+test('a marked logo that is too small for the piece gets a warning', () => {
+  const mark = (id: string, width: number, extra = {}) => ({
+    ...examples().references[0],
+    id,
+    title: 'Coca-Cola logo',
+    project: 'Coke',
+    tags: [],
+    note: '',
+    purpose: undefined,
+    example: undefined,
+    width,
+    height: Math.round(width / 3),
+    logo: true,
+    ...extra,
+  })
+  const small = makeBrief([mark('a', 190)], 'Coke', coke)
+  assert.match(small.text, /Logo too small — This file is only 190 × 63 px\..*about 0\.6 in/)
+  assert.match(small.portable.warnings.join(' '), /Coca-Cola logo is only 190 × 63 px/)
+  assert.doesNotMatch(small.portable.warnings.join(' '), /larger logo image/)
+
+  const spare = makeBrief([mark('a', 190), mark('b', 2400, { logo: false })], 'Coke', coke)
+  assert.match(spare.portable.warnings.join(' '), /larger logo image that isn’t marked/)
+
+  const fine = (width: number, task: string, extra = {}) => {
+    const brief = makeBrief([mark('a', width, extra)], 'Coke', task)
+    assert.ok(brief.matches.length, task)
+    return !/too small for this piece/.test(brief.text + brief.portable.warnings.join(' '))
+  }
+  assert.ok(fine(2400, coke))
+  assert.ok(!fine(500, coke))
+  assert.ok(fine(600, '18x24 poster'))
+  assert.ok(fine(300, 'Printed business cards, 3.5 x 2 in'))
+  assert.ok(fine(2400, 'Billboard, 14 x 48 ft'))
+  assert.ok(!fine(190, 'Instagram post'))
+  assert.ok(fine(300, 'Instagram post'))
+  assert.ok(!fine(300, 'Digital signage, 3840x2160 px'))
+  assert.ok(fine(190, coke, { original: 'svg' }))
+  const vector = makeBrief([mark('a', 190, { original: 'svg' })], 'Coke', coke)
+  assert.match(vector.text, /Logo size — .*saved original is an SVG/)
 })
