@@ -9,6 +9,7 @@ test('compare a refinement, save a human pick and revisit it on mobile', async (
     project: 'Garden',
     created: Date.now(),
     winner: 2,
+    cover: 2,
     phase: 'budget_reached',
     version: 4,
     brief: {
@@ -44,10 +45,13 @@ test('compare a refinement, save a human pick and revisit it on mobile', async (
   await page.route('**/api/library', (route) =>
     route.fulfill({ json: { ...examples(), settings: { ...initialSettings(), revision: 1 } } }),
   )
+  const covers: object[] = []
   await page.route('**/api/library?history', (route) => {
     const a = route.request().postDataJSON()
-    if (a.action === 'image')
+    if (a.action === 'image') {
+      covers.push(a)
       return route.fulfill({ path: 'public/examples/offset.jpg', contentType: 'image/jpeg' })
+    }
     if (a.action === 'save') {
       session.choice = a.choice
       session.version++
@@ -57,6 +61,9 @@ test('compare a refinement, save a human pick and revisit it on mobile', async (
   })
   await page.goto('/')
   await page.getByRole('button', { name: 'Work', exact: true }).click()
+  // The gallery leads with a small copy of the chosen attempt.
+  await expect(page.locator('.ch-cover img')).toBeVisible()
+  expect(covers).toEqual([{ action: 'image', id: session.id, attempt: 2, small: true }])
   const open = () => page.getByRole('button', { name: /A poster for pea shoots/ }).click()
   await open()
   await page.getByRole('button', { name: 'Before and after' }).click()
@@ -184,6 +191,7 @@ test('add a finished piece from the app and delete it', async ({ page }) => {
     true,
   )
   await page.getByRole('button', { name: 'All sessions' }).click()
+  await expect(page.locator('.ch-cover img')).toBeVisible()
   await page.getByRole('button', { name: /Listening party post.*Finished piece/ }).click()
   page.once('dialog', (dialog) => dialog.accept())
   await page.getByRole('button', { name: 'Delete piece' }).click()

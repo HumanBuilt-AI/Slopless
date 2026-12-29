@@ -7,7 +7,7 @@ export default function Privacy() {
   return (
     <>
       <h1>Privacy policy</h1>
-      <p>Last updated December 28, 2026</p>
+      <p>Last updated December 29, 2026</p>
       <p>
         HumanBuiltAI operates the hosted Slopless library and its connector. This policy covers{' '}
         <a href="/">slopless.humanbuiltai.work</a> and requests to its MCP server. A separate local
@@ -58,6 +58,8 @@ export default function Privacy() {
         review captures or reference usage reports to your library. Generated briefs are saved only
         if you choose to keep them. A prepared upload stores a temporary ticket with the project and
         any supplied note or source. You choose and confirm the file in Slopless before it is saved.
+        A finished file sent to be measured is read once and discarded. No AI provider receives it
+        from Slopless.
       </p>
       <p>
         <strong>Work.</strong> Approved generation sends your prompt and chosen images to OpenAI or

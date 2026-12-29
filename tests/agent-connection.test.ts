@@ -240,6 +240,8 @@ test('a connection key reads only its owner’s library until it is revoked', as
   const { tools } = await client.listTools()
   assert.deepEqual(tools.map((tool) => tool.name).sort(), [
     'add_reference',
+    'check_finished_file',
+    'get_critique_brief',
     'get_design_brief',
     'list_library',
     'report_reference_usage',

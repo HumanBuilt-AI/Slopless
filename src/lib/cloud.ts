@@ -1,5 +1,6 @@
 import { cloudHistory } from './history-cloud'
 import { issuePass } from './finished'
+import { issueFileCheck } from './file-check-pass'
 import { briefBody, type BriefSummary } from './briefs'
 import { conflict } from './directions'
 import {
@@ -215,6 +216,10 @@ export async function cloudStore(
       mcp && !user.is_anonymous && secretKey
         ? (piece) => issuePass(user.id, piece, secretKey)
         : undefined,
+    fileCheckPass:
+      mcp && !user.is_anonymous && secretKey
+        ? (request) => issueFileCheck(request, secretKey)
+        : undefined,
     loops:
       !user.is_anonymous && process.env.SUPABASE_SECRET_KEY
         ? loopStore(url, process.env.SUPABASE_SECRET_KEY, user.id)
@@ -372,8 +377,8 @@ export async function cloudStore(
   }
 }
 
-// An agent with a connection key instead of a browser sign-in. It can read the library and prepare
-// upload links. Paid artwork, creative loops, Work and every other change need a sign-in.
+// An agent with a connection key instead of a browser sign-in. It can read the library, prepare
+// upload links and have a finished file measured. Paid artwork, creative loops, Work and every other change need a sign-in.
 export async function keyStore(url: string, secretKey: string, key: string): Promise<Store> {
   const admin = createClient(url, secretKey, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
@@ -409,6 +414,7 @@ export async function keyStore(url: string, secretKey: string, key: string): Pro
     ...ownedLibrary(admin, owner),
     kind: 'hosted',
     setupScope: 'hosted-' + owner,
+    fileCheckPass: (request) => issueFileCheck(request, secretKey),
     async markUsed() {
       if (Date.now() - (Date.parse(data.last_used) || 0) > 60_000) await stamp({})
     },

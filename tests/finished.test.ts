@@ -91,6 +91,13 @@ test('an agent saves one finished piece per pass', async (t) => {
   assert.equal(session.brief.note, 'Real type')
   const art = await sharp(Buffer.from((await history.image(id, 1))!, 'base64')).metadata()
   assert.deepEqual([art.format, art.width], ['webp', 2400])
+  assert.deepEqual([entry.pick, entry.cover], [null, 1])
+  // The gallery asks for a small copy. Opening a piece still gets the full one.
+  const width = async (small?: boolean) => {
+    const res = await historyRequest(history, { action: 'image', id, attempt: 1, small })
+    return (await sharp(await (res as Response).arrayBuffer()).metadata()).width
+  }
+  assert.deepEqual([await width(true), await width()], [800, 2400])
 
   // A piece can point back to any saved image, and outlives it.
   const linked = passOf(await ask({ made_from: { loop_id: id, attempt: 1 } }))
@@ -125,4 +132,41 @@ test('a hosted piece is written to its owner and removed if its image fails', as
   assert.equal(last.method, 'DELETE')
   assert.equal(last.url.searchParams.get('owner'), 'eq.owner-id')
   assert.equal(last.url.searchParams.get('id'), 'eq.' + id)
+})
+
+test('hosted work names a cover for each session without loading artwork', async (t) => {
+  const calls: URL[] = []
+  const row = {
+    project: '',
+    task: 'Post',
+    created: 1,
+    phase: 'stopped',
+    winner: null,
+    choice: null,
+  }
+  const choice = { pick: 1, revisit: [], reason: '', cost: null }
+  t.mock.method(globalThis, 'fetch', async (input: string | URL) => {
+    const url = new URL(input)
+    calls.push(url)
+    return Response.json(
+      url.pathname.endsWith('slo_creative_art')
+        ? ['a', 'b', 'c'].flatMap((id) => [2, 3, 1].map((attempt) => ({ id, attempt })))
+        : [
+            { ...row, id: 'a', winner: 2, choice },
+            { ...row, id: 'b', winner: 2 },
+            { ...row, id: 'c' },
+            { ...row, id: 'd' },
+          ],
+    )
+  })
+  const list = await cloudHistory('https://db.example.org', 'key', 'owner-id').list(0)
+  // Your pick, the agent's pick, the newest image, then nothing to show.
+  assert.deepEqual(
+    list.map((s) => s.cover),
+    [1, 2, 3, null],
+  )
+  assert.ok(!('choice' in list[0]))
+  const art = calls.find((url) => url.pathname.endsWith('slo_creative_art'))!
+  assert.equal(art.searchParams.get('owner'), 'eq.owner-id')
+  assert.equal(art.searchParams.get('select'), 'id,attempt')
 })
