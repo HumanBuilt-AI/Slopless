@@ -99,7 +99,7 @@ export function pieceFormat(task: string): Format {
 
 // Other connected apps can spend the user's credits, so an agent shouldn't pick one on its own.
 const imageTools =
-  '• For any image you generate, use your own built-in image generator. If you have none, offer Slopless’s generate_artwork tool if it is available, and wait for the user to approve the cost. Use another connected app to make images only when the user names it. If neither option works, say so and ask before going further.'
+  '• For any image you generate, use your own built-in image generator. If you have none, offer Slopless’s generate_artwork tool if it is available, and use it once the user agrees. Use another connected app to make images only when the user names it. If neither option works, say so and ask before going further.'
 
 export function formatLines(task: string) {
   const { name, how } = formats[pieceFormat(task)]

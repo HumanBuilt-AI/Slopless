@@ -1,7 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { ledger, preflight, reserveSpend } from '../src/lib/spending'
+import {
+  allowance,
+  imagesLeft,
+  ledger,
+  preflight,
+  reserveSpend,
+  takeImage,
+} from '../src/lib/spending'
 import { generate } from '../src/mcp/generate'
 import { askDirector } from '../src/mcp/director'
 import { describeSaved } from '../src/lib/images'
@@ -103,4 +110,38 @@ test('only one matching positive reservation can authorize a request, never esti
   })
   reply = 'ok'
   await reserveSpend(profile)
+})
+
+test('direct images stop at the daily count and whenever it cannot be read', async (t) => {
+  let left: number | null = null
+  t.mock.method(allowance, 'request', async () => left)
+  await assert.rejects(takeImage(), /could not be read/)
+  assert.deepEqual(await imagesLeft(1), { state: 'unavailable' })
+  left = -1
+  await assert.rejects(takeImage(), /left today/)
+  left = 2
+  assert.equal((await imagesLeft(2)).state, 'available')
+  assert.deepEqual(await imagesLeft(3), { state: 'daily_limit', images_left_today: 2 })
+  left = 0
+  await takeImage()
+})
+
+test('the daily count comes only from the production database', async (t) => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = 'https://fixture.invalid'
+  process.env.SUPABASE_SECRET_KEY = 'mock'
+  process.env.VERCEL_ENV = 'preview'
+  let reply: unknown = 5
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async (input: URL, init: RequestInit) => {
+    calls++
+    assert.equal(input.href, 'https://fixture.invalid/rest/v1/rpc/slo_image_allowance')
+    assert.deepEqual(JSON.parse(String(init.body)), { take: true })
+    return reply === 404 ? new Response('{}', { status: 404 }) : Response.json(reply)
+  })
+  assert.equal(await allowance.request(true), null)
+  assert.equal(calls, 0)
+  delete process.env.VERCEL_ENV
+  assert.equal(await allowance.request(true), 5)
+  for (reply of [404, null, '5', -2, 1.5, { left: 5 }])
+    assert.equal(await allowance.request(true), null)
 })

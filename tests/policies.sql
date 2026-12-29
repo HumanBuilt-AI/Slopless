@@ -470,3 +470,24 @@ begin
   assert (select held from slo_spend.budget)=8270000;
 end$$;
 rollback;
+
+-- Direct images have a daily count of their own. Only the server can use it, and it can't raise the limit.
+\ir ../supabase/migrations/20261229150000_image_allowance.sql
+do $$begin
+  assert not has_function_privilege('anon','public.slo_image_allowance(boolean)','execute');
+  assert not has_function_privilege('authenticated','public.slo_image_allowance(boolean)','execute');
+  assert not has_column_privilege('service_role','slo_spend.image_allowance','daily','update');
+end$$;
+update slo_spend.image_allowance set daily=2;
+set role service_role;
+do $$begin
+  assert public.slo_image_allowance(false)=2;
+  assert public.slo_image_allowance(true)=1;
+  assert public.slo_image_allowance(true)=0;
+  assert public.slo_image_allowance(true)=-1;
+  assert public.slo_image_allowance(false)=0;
+  update slo_spend.image_allowance set day=day-1;
+  assert public.slo_image_allowance(false)=2;
+  assert public.slo_image_allowance(true)=1;
+end$$;
+reset role;

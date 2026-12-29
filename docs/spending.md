@@ -1,8 +1,18 @@
 # Shared $10 AI spending limit
 
-One production ledger covers Slopless requests across all accounts, servers, workers and sessions. It never renews. The guard covers Gemini planning and critique through Google, Claude planning and critique through Vercel or Anthropic, OpenAI artwork, image analysis and helper answers, plus Gemini artwork. Other applications, independent clients, infrastructure and earlier deployments are outside this ledger.
+One production ledger covers Slopless requests across all accounts, servers, workers and sessions. It never renews. The guard covers Gemini planning and critique through Google, Claude planning and critique through Vercel or Anthropic, image analysis, helper answers, and artwork made by background Creative Loops. Other applications, independent clients, infrastructure and earlier deployments are outside this ledger.
 
 The migration starts locked. Creative Loop previews show `spending.state`. Only `available` permits starting a run. A preview estimates no missing prices and reserves nothing. A change to the spending decision invalidates an autonomous preview. The helper uses its written guide while blocked. Local image measurements remain available. Offline installations without the shared database cannot authorize paid requests.
+
+## Images asked for directly
+
+Artwork that an account in `SLOPLESS_IMAGE_USERS` requests through `generate_artwork` does not use this ledger. It counts against `slo_spend.image_allowance`, which allows 50 images a day across the whole installation and resets at midnight UTC. Failed requests count. Accounts outside that list, guests and signed-out visitors never get the tool.
+
+A database administrator can change the limit. Zero turns these images off.
+
+```sql
+update slo_spend.image_allowance set daily = 100;
+```
 
 ## Reconcile before enabling
 
@@ -21,11 +31,11 @@ While charges are still posting, keep the ledger disabled and the unreconciled a
 
 The December 28, 2026 migration rejects certificates below these token allowances. Each allowance uses the entire model input limit and rounds up to a cent.
 
-| Operation | Standard rate calculation in USD per million tokens | Minimum reservation |
-| --- | --- | ---: |
-| [Gemini Nano Banana 3](https://aistudio.google.com/docs/models/gemini-nano-banana-3#pricing) | 131,072 inputs × 1.50 plus 65,536 outputs × 30 | $2.17 |
-| [Claude Sonnet 4.6](https://vercel.com/ai-gateway/models/anthropic/claude-sonnet-4.6) planning | 1,000,000 inputs × 3 plus 4,096 outputs × 15 | $3.07 |
-| Claude review | 1,000,000 inputs × 3 plus 1,500 outputs × 15 | $3.03 |
+| Operation                                                                                      | Standard rate calculation in USD per million tokens | Minimum reservation |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------: |
+| [Gemini Nano Banana 3](https://aistudio.google.com/docs/models/gemini-nano-banana-3#pricing)   | 131,072 inputs × 1.50 plus 65,536 outputs × 30      |               $2.17 |
+| [Claude Sonnet 4.6](https://vercel.com/ai-gateway/models/anthropic/claude-sonnet-4.6) planning | 1,000,000 inputs × 3 plus 4,096 outputs × 15        |               $3.07 |
+| Claude review                                                                                  | 1,000,000 inputs × 3 plus 1,500 outputs × 15        |               $3.03 |
 
 These checks alone cannot authorize requests. Verify the dedicated credentials, late charges, paid access, routing, retries, cache pricing, thinking tokens, fees and taxes. Check [Google billing](https://aistudio.google.com/docs/billing) and [Gateway billing](https://vercel.com/docs/ai-gateway/pricing) before funding. Count any required new payments against the same $10 limit, including unused prepaid credit and processing fees. Avoid double counting usage covered by a prepayment. Keep auto-reloads off. Keep the ledger locked if either the cash outlay or the total service cost is uncertain.
 

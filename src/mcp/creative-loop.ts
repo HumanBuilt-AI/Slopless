@@ -37,7 +37,7 @@ export const planFields = {
     .default(1)
     .describe('Extra attempts total, spent improving the strongest candidate.'),
   max_calls: ordinal.describe(
-    'Explicit ceiling in paid image requests, including failed attempts. The shared $10 spending limit also applies.',
+    'Explicit ceiling in paid image requests, including failed attempts. A daily image limit also applies.',
   ),
   target: score.default(90),
   checkpoint: z
@@ -123,7 +123,7 @@ const active = (s: State) => ['ready', 'generating', 'review'].includes(s.phase)
 const best = (s: State) => s.ranking.find((x) => x.eligible)
 const limit = (s: State) => Math.min(s.max_calls, s.concepts + s.refinements)
 const amount =
-  'Attempt limits include failures. The shared $10 limit also covers prior charges and reservations across sessions. Never convert a dollar-only request into approval.'
+  'Attempt limits include failures. A daily image limit also applies across sessions. Never convert a dollar-only request into approval.'
 const criteria = {
   weights,
   scoring:
