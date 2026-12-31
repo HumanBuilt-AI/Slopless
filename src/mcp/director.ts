@@ -64,7 +64,7 @@ export async function askDirector(
         JSON.stringify(weights) +
         '. Flag incorrect copy, facts, missing assets, distorted forms, copying or prohibited patterns as hard failures. Specify what to preserve and one actionable correction. Never claim to see absent details.',
     studio
-      ? 'Studio mode overrides the copy instructions above. Plan and judge only original background artwork. Leave the upper third quiet. Omit all copy and logos from image prompts. Studio adds those separately. Their absence is correct. Score typography null.'
+      ? 'Studio mode overrides the copy instructions above. Plan and judge only original background artwork. For each plan include composition. Choose headline and supporting typefaces from the schema using the brief and reference typography. Vary hierarchy, scale and anchor to complement each concept. Use offer emphasis for a prominent price or discount. Leave quiet space at that anchor. Omit all copy and logos from image prompts. Studio adds those separately. Their absence is correct. Score typography null.'
       : '',
     gemini
       ? 'Return only JSON matching the requested schema.'

@@ -6,6 +6,16 @@ import type { Files } from './brief-files'
 const color = z.string().regex(/^#[0-9a-f]{6}$/i)
 const pos = z.number().min(-200).max(300)
 const dimension = z.number().int().min(64).max(4096)
+const font = z.enum(['Bricolage Poster', 'Impact', 'Arial', 'Georgia', 'monospace', 'system-ui'])
+// A director chooses a treatment, never the wording, assets or raw canvas coordinates.
+export const artDirection = z.strictObject({
+  headline: font,
+  supporting: font,
+  anchor: z.enum(['top left', 'top right', 'bottom left', 'bottom right']),
+  emphasis: z.enum(['offer', 'headline', 'balanced']),
+  scale: z.enum(['bold', 'restrained']),
+})
+export type ArtDirection = z.infer<typeof artDirection>
 const layer = z.object({
   x: pos,
   y: pos,
@@ -14,13 +24,14 @@ const layer = z.object({
   color,
   // Inline text shares the previous baseline. X is an offset from the next word position.
   inlineGap: z.number().min(-1).max(2).optional(),
-  font: z.enum(['Bricolage Poster', 'Impact', 'Arial', 'Georgia', 'monospace', 'system-ui']),
+  font,
 })
 const board = z.object({
   title: z.string().max(100).optional(),
   width: dimension,
   height: dimension,
   paper: color,
+  shadeEdge: z.enum(['top', 'bottom']).optional(),
   shade: z.number().min(0).max(100).optional(),
   art: z
     .discriminatedUnion('kind', [

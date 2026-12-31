@@ -324,7 +324,7 @@ function Editor({ brief, files, briefId, close }: Props) {
             <h3>Posters</h3>
             {b.art && (
               <label>
-                Top shade · {b.shade ?? 0}%
+                {b.shadeEdge === 'bottom' ? 'Bottom' : 'Top'} shade · {b.shade ?? 0}%
                 <input
                   type="range"
                   min={0}

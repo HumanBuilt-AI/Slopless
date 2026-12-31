@@ -40,7 +40,12 @@ export type HistoryEvent =
   | {
       kind: 'plan'
       attempt: 0
-      concepts: { name: string; rationale: string; prompt: string }[]
+      concepts: {
+        name: string
+        rationale: string
+        prompt: string
+        composition?: import('./studio').ArtDirection
+      }[]
       directorTokens?: { input: number; output: number }
       claudeTokens?: { input: number; output: number }
     }

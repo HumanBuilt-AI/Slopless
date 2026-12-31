@@ -26,7 +26,15 @@ async function nextImage(s: Snapshot['state'], session: Session, history: Creati
     throw Error('Incomplete source review.')
   const source = best ? await history.image(s.loop_id, n) : undefined
   if (best && !source) throw Error('Source artwork unavailable.')
+  // Follow the winning concept through any chain of refinements.
+  let origin = n
+  while (origin > s.concepts) {
+    const step = session.events.find((e) => e.kind === 'request' && e.attempt === origin)
+    if (step?.kind !== 'request' || !step.from || step.from >= origin) break
+    origin = step.from
+  }
   return {
+    composition: concepts[origin - 1]?.composition,
     name: ('Refinement ' + (s.used - s.concepts + 1) + ' · ' + (request.name ?? '#' + n)).slice(
       0,
       90,
@@ -115,7 +123,7 @@ export async function tick(db: WorkerStore, expectedLoop?: string) {
       if (!claim) throw Error('No image reservation.')
       const result = await generate(
         s.provider,
-        document ? artPrompt(art.prompt, document) : art.prompt,
+        document ? artPrompt(art.prompt, document, art.composition) : art.prompt,
         images,
         fetch,
         art.source,
@@ -125,7 +133,14 @@ export async function tick(db: WorkerStore, expectedLoop?: string) {
         // The paid attempt has settled. A publishing outage must never replay it.
         try {
           await history.publish(
-            await design(document, s.loop_id, claim.state.used, result.image.data, art.name),
+            await design(
+              document,
+              s.loop_id,
+              claim.state.used,
+              result.image.data,
+              art.name,
+              art.composition,
+            ),
           )
         } catch {
           console.warn('Studio save failed for a completed Work attempt.')
