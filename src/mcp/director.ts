@@ -5,6 +5,7 @@ import { concept, directorProfile, directorProvider } from './autonomy'
 import { reviewFields, weights } from './creative-loop'
 
 const critique = z.strictObject({
+  composition: reviewFields.composition,
   scores: reviewFields.scores,
   hard_failures: reviewFields.hard_failures,
   observation: reviewFields.observation,
@@ -41,7 +42,9 @@ export async function askDirector(
   model: string,
   brief: string,
   references: string[],
-  task: { kind: 'plan'; count: number } | { kind: 'review'; image: string; prompt: string },
+  task:
+    | { kind: 'plan'; count: number }
+    | { kind: 'review'; image: string; prompt: string; proof?: string },
   studio = false,
 ) {
   const planning = task.kind === 'plan'
@@ -63,9 +66,12 @@ export async function askDirector(
       : 'Visually judge ONLY the final image against the brief and preceding style references. Use concrete visual evidence. Give each criterion an integer 0–100. Typography is null only when lettering is out of scope. Weights: ' +
         JSON.stringify(weights) +
         '. Flag incorrect copy, facts, missing assets, distorted forms, copying or prohibited patterns as hard failures. Specify what to preserve and one actionable correction. Never claim to see absent details.',
-    studio
-      ? 'Studio mode overrides the copy instructions above. Plan and judge only original background artwork. For each plan include composition. Choose headline and supporting typefaces from the schema using the brief and reference typography. Vary hierarchy, scale and anchor to complement each concept. Use offer emphasis for a prominent price or discount. Leave quiet space at that anchor. Omit all copy and logos from image prompts. Studio adds those separately. Their absence is correct. Score typography null.'
-      : '',
+    !planning && task.proof
+      ? task.proof +
+        ' Evaluate the composed piece, including exact copy, typographic hierarchy, contrast, collisions and focal point. Score typography. Give concrete evidence. If needed, return composition to correct the next layout. Keep change and preserve limited to the background image. Never request baked-in text.'
+      : studio
+        ? 'Studio mode overrides the copy instructions above. Plan and judge only original background artwork. For each plan include composition. Choose headline and supporting typefaces from the schema using the brief and reference typography. Vary hierarchy, scale and anchor to complement each concept. Use offer emphasis for a prominent price or discount. Leave quiet space at that anchor. Omit all copy and logos from image prompts. Studio adds those separately. Their absence is correct. Score typography null.'
+        : '',
     gemini
       ? 'Return only JSON matching the requested schema.'
       : 'Return the requested tool result only.',

@@ -1,3 +1,4 @@
+import { artDirection, type ArtDirection } from '../lib/studio'
 import {
   automation,
   directorProvider,
@@ -62,6 +63,11 @@ export const loopStep = {
 const note = z.string().trim().min(1).max(600)
 export const reviewFields = {
   ...loopStep,
+  composition: artDirection
+    .optional()
+    .describe(
+      'For a Studio proof, propose a revised type treatment only when the next approved refinement needs one.',
+    ),
   scores: z.strictObject({
     taste: score,
     direction: score,
@@ -367,6 +373,7 @@ export async function reserve(
     name?: string
     mode?: string
     rationale?: string
+    composition?: ArtDirection
   },
   workerRevision?: string,
 ) {
@@ -415,6 +422,7 @@ export async function reserve(
       mode: request.mode ?? 'generate',
       name: request.name,
       rationale: request.rationale,
+      ...(request.composition ? { composition: request.composition } : {}),
       refinement,
       from: refinement ? best(s)?.attempt : undefined,
     },
@@ -496,6 +504,7 @@ export async function reviewRound(db: LoopStore, r: Assessment, claim?: Snapshot
     event: {
       kind: 'review',
       ...result,
+      ...(r.composition ? { composition: r.composition } : {}),
       scores: r.scores,
       hard_failures: r.hard_failures,
       ...(s.worker ? directorTokens(s.worker) : {}),

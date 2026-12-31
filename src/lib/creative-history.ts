@@ -51,6 +51,7 @@ export type HistoryEvent =
     }
   | {
       kind: 'request'
+      composition?: import('./studio').ArtDirection
       attempt: number
       prompt: string
       name?: string
@@ -68,6 +69,7 @@ export type HistoryEvent =
     }
   | {
       kind: 'review'
+      composition?: import('./studio').ArtDirection
       directorTokens?: { input: number; output: number }
       claudeTokens?: { input: number; output: number }
       attempt: number

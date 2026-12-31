@@ -131,3 +131,21 @@ test('busy subject and logo regions yield to readable corners and old plans stil
   assert.ok(shaded.shade)
   assert.equal(shaded.shadeEdge, 'bottom')
 })
+
+test('a review proof contains live copy while the original WebP stays clean', async () => {
+  const { studioProof } = await import('../src/mcp/studio-proof')
+  const p = makeBrief([], 'Field', 'A poster saying “40% off”').portable
+  p.guidelines = 'Typeface: Bricolage Grotesque | Bold'
+  const data = (
+    await sharp({ create: { width: 512, height: 640, channels: 3, background: 'white' } })
+      .webp()
+      .toBuffer()
+  ).toString('base64')
+  const doc = await design(p, randomUUID(), 1, data)
+  const proof = await studioProof({ ...doc.portable!, text: doc.text }, data)
+  assert.ok(proof)
+  assert.ok((await sharp(Buffer.from(proof.data, 'base64')).stats()).channels[0].min < 80)
+  assert.ok((await sharp(Buffer.from(data, 'base64')).stats()).channels[0].min > 250)
+  assert.equal(await studioProof(p, data), undefined)
+  assert.equal(doc.portable!.studio!.reviewOnOpen, true)
+})

@@ -231,3 +231,21 @@ dialog.sloStudio {
   font-weight: 400;
   font-display: swap;
 }
+
+.ssReview {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e0e3de;
+}
+.ssReview > div {
+  background: #f2f5f1;
+  padding: 12px;
+  border-radius: 9px;
+}
+.ssReview p {
+  margin: 5px 0;
+}
+.ssReview div button {
+  background: #164b37;
+  color: white;
+  text-align: center;
+}

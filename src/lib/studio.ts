@@ -53,6 +53,7 @@ export const layout = z
 export const studioDocument = z
   .object({
     version: z.literal(1),
+    reviewOnOpen: z.boolean().optional(),
     source: z.object({ id: z.uuid(), attempt: z.number().int().min(1).max(10) }),
     layout,
   })
