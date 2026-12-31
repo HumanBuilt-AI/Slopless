@@ -299,7 +299,7 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   const standalone = designs.find((d) => d.source?.id !== loop_id)!
   assert.ok(await history.image(standalone.source!.id, 1))
   assert.equal(calls, 6)
-  const outage = t.mock.method(history, 'publish', async () => {
+  const outage = t.mock.method(history as Required<typeof history>, 'publish', async () => {
     throw Error('Studio offline')
   })
   const recovered = await call({ save_history: true })
