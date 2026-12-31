@@ -1,0 +1,178 @@
+dialog.sloStudio {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: 96vw;
+  height: 94dvh;
+  max-width: none;
+  max-height: none;
+  background: #fafaf9;
+  color: #20221f;
+  border: 1px solid #ddd;
+  border-radius: 16px;
+  padding: 0;
+  overflow: auto;
+  font: 14px/1.4 system-ui;
+}
+.sloStudio[open] {
+  display: flex;
+  flex-direction: column;
+}
+.sloStudio::backdrop {
+  background: #1119;
+}
+.sloStudio button,
+.sloStudio select,
+.sloStudio input {
+  border: 1px solid #d8dad6;
+  background: white;
+  color: #21241f;
+  border-radius: 7px;
+  font: inherit;
+  line-height: 1.3;
+  min-width: 0;
+  height: auto;
+  min-height: 35px;
+  padding: 7px 9px;
+  white-space: normal;
+  text-align: left;
+}
+.sloStudio button {
+  cursor: pointer;
+}
+.sloStudio button:disabled {
+  opacity: 0.45;
+}
+.sloStudio button:hover,
+.sloStudio button[aria-pressed='true'] {
+  background: #e1ede5;
+  color: #15593c;
+}
+.ssTop,
+.ssWork > div:first-child {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ssTop {
+  padding: 14px 20px;
+  border-bottom: 1px solid #ddd;
+}
+.ssTop span {
+  margin-left: auto;
+  font-size: 12px;
+}
+.ssTop button:first-of-type {
+  background: #185a45;
+  color: white;
+}
+.ssGrid {
+  display: grid;
+  grid-template-columns: 220px 1fr 260px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  margin: 0;
+}
+.ssSide {
+  padding: 16px;
+  overflow: auto;
+  min-width: 0;
+  background: white;
+}
+.ssSide h3,
+.ssSide summary {
+  font: 600 15px system-ui;
+  margin: 14px 0 8px;
+  cursor: pointer;
+}
+.ssSide h3:first-child {
+  margin-top: 0;
+}
+.ssSide button,
+.ssSide select,
+.ssSide input {
+  display: block;
+  width: 100%;
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+.ssSide label {
+  display: block;
+  margin-top: 10px;
+  font: 13px system-ui;
+}
+.ssSide p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 13px/1.5 system-ui;
+}
+.ssWork {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 14px;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px;
+  background: radial-gradient(#d2d5d1 0.7px, transparent 1px) 0 0/16px 16px #efefed;
+}
+.ssStage {
+  container-type: size;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.ssStage canvas {
+  touch-action: none;
+  height: auto;
+  cursor: move;
+  box-shadow: 0 4px 20px #2222;
+}
+.sloStudio p[role='alert'],
+.ssWork small {
+  padding: 5px 12px;
+  color: #824011;
+}
+@media (max-width: 900px) {
+  .ssGrid {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .ssWork {
+    order: -1;
+    flex: none;
+    height: 55dvh;
+  }
+  .ssSide {
+    overflow: visible;
+  }
+  .ssTop {
+    padding: 8px;
+  }
+  .ssTop span {
+    display: block;
+  }
+}
+.sloStudio input[type='color'] {
+  height: 40px;
+  padding: 3px;
+}
+.ssCompare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  overflow: auto;
+}
+.ssCompare button {
+  align-self: center;
+  text-align: center;
+}
+.ssCompare canvas {
+  display: block;
+  width: 100%;
+  margin-bottom: 6px;
+}

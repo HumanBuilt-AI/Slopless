@@ -1419,6 +1419,7 @@ export function Brief({
   const [mode, setMode] = useState<PickMode>(restored?.mode ?? (reference ? 'pick' : 'auto'))
   const [problem, fail] = useState('')
   const result = useRef<HTMLHeadingElement>(null)
+  const [studioId, setStudioId] = useState<string>()
   const [keeping, keep] = useState<'saving' | 'saved' | 'failed'>()
   const kept = useRef({ id: '', project: '', text: '', last: Promise.resolve() })
   const previews = useRef<HTMLDivElement>(null)
@@ -1463,6 +1464,7 @@ export function Brief({
     state.text = next.portable.text
     state.project = project
     const { id } = state
+    setStudioId(id)
     const body = {
       id,
       project,
@@ -1582,7 +1584,10 @@ export function Brief({
           />
         )}
         <OpenInAgent names={agents} prompt={brief.prompt(mcpLibrary)} />
-        <BriefDelivery brief={brief.portable}>
+        <BriefDelivery
+          brief={brief.portable}
+          briefId={project && keeping === 'saved' ? studioId : undefined}
+        >
           <BriefCopyButton kind="agent" value={brief.prompt(mcpLibrary)} />
         </BriefDelivery>
         <div className="brief-more">

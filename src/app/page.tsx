@@ -44,6 +44,7 @@ import { SidebarMenu } from './sidebar-menu'
 import { SidebarProjects, useProjectsOpen } from './sidebar-projects'
 import { SidebarResize, useSidebarWidth } from './sidebar-resize'
 import { GooeyNav } from './GooeyNav'
+import { StudioProjects } from './studio-projects'
 import { SavedBriefs, SavedBriefView } from './saved-briefs'
 import type { BriefSummary, SavedBrief } from '@/lib/briefs'
 import { GutCheck } from './gut-check'
@@ -134,7 +135,7 @@ function Workspace({ user }: { user: string }) {
   const setup = useSetup(lib?.setupScope ?? user)
   const [briefReference, setBriefReference] = useState<Reference>()
   const [briefChoices, setBriefChoices] = useState<BriefChoices>()
-  const [tab, switchTab] = useState<'references' | 'briefs'>('references')
+  const [tab, switchTab] = useState<'references' | 'briefs' | 'studio'>('references')
   const [openBrief, setOpenBrief] = useState<BriefSummary>()
   const [startingPoint, startFrom] = useState<SavedBrief>()
   const [poster, showPoster] = useState('')
@@ -850,6 +851,9 @@ function Workspace({ user }: { user: string }) {
             <button aria-pressed={tab === 'briefs'} onClick={() => switchTab('briefs')}>
               Briefs<span>{projectBriefs.length}</span>
             </button>
+            <button aria-pressed={tab === 'studio'} onClick={() => switchTab('studio')}>
+              Studio
+            </button>
           </GooeyNav>
         )}
         {view === 'history' ? (
@@ -888,6 +892,8 @@ function Workspace({ user }: { user: string }) {
             references={lib.references}
             add={(file, source, title) => add(file ? [file] : undefined, source, title)}
           />
+        ) : projectBriefs && tab === 'studio' ? (
+          <StudioProjects key={project} briefs={projectBriefs} build={() => open('brief')} />
         ) : projectBriefs && tab === 'briefs' ? (
           <SavedBriefs
             briefs={projectBriefs}

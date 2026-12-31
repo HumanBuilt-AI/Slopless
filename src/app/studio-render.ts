@@ -1,0 +1,78 @@
+import type { Board } from '@/lib/studio'
+import type { Session } from '@/lib/creative-history'
+import { api, request } from './client'
+
+export const artKey = (b: Board) =>
+  b.art?.kind === 'history' ? 'session:' + b.art.id + ':' + b.art.attempt : b.art?.id
+export async function historyImage(project: string, id: string, attempt: number) {
+  const s: Session = await api({ action: 'open', id }, '?history')
+  if (
+    !project ||
+    s.project !== project ||
+    !s.events.some((e) => e.kind === 'image' && e.attempt === attempt)
+  )
+    throw Error('Artwork is no longer in this project.')
+  return (await request('?history', { action: 'image', id, attempt })).blob()
+}
+export async function decode(blob: Blob) {
+  const url = URL.createObjectURL(blob)
+  try {
+    const im = new Image()
+    im.src = url
+    await im.decode()
+    return im
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+}
+export type Pictures = Map<string, HTMLImageElement>
+export function paint(canvas: HTMLCanvasElement, b: Board, copy: string[], images: Pictures) {
+  const { width: w, height: h } = b
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')!,
+    problems: string[] = []
+  ctx.fillStyle = b.paper
+  ctx.fillRect(0, 0, w, h)
+  const bg = images.get(artKey(b) ?? '')
+  if (bg) {
+    const s = Math.max(w / bg.naturalWidth, h / bg.naturalHeight),
+      a = s * bg.naturalWidth,
+      d = s * bg.naturalHeight
+    ctx.drawImage(bg, (w - a) / 2, (h - d) / 2, a, d)
+  } else if (b.art) problems.push('Background unavailable')
+  const boxes: { x: number; y: number; r: number; bottom: number; index: number }[] = []
+  b.lines.forEach((l, k) => {
+    const x = (l.x * w) / 100,
+      y = (l.y * h) / 100,
+      t = copy[k]
+    if (!t) return
+    ctx.font = '800 ' + l.size + 'px ' + l.font
+    ctx.letterSpacing = l.tracking + 'px'
+    ctx.fillStyle = l.color
+    ctx.fillText(t, x, y)
+    const m = ctx.measureText(t)
+    boxes.push({
+      x: x - m.actualBoundingBoxLeft,
+      y: y - m.actualBoundingBoxAscent,
+      r: x + m.actualBoundingBoxRight,
+      bottom: y + m.actualBoundingBoxDescent,
+      index: k,
+    })
+  })
+  const logo = images.get(b.logo)
+  if (logo) {
+    const x = (b.mark.x * w) / 100,
+      y = (b.mark.y * h) / 100,
+      a = (b.mark.size * w) / 100,
+      d = (a * logo.naturalHeight) / logo.naturalWidth
+    ctx.drawImage(logo, x, y, a, d)
+    boxes.push({ x, y, r: x + a, bottom: y + d, index: -1 })
+  } else if (b.logo) problems.push('Logo unavailable')
+  for (const [k, a] of boxes.entries()) {
+    if (a.x < 0 || a.y < 0 || a.r > w || a.bottom > h) problems.push('Content outside canvas')
+    if (boxes.slice(0, k).some((z) => a.x < z.r && a.r > z.x && a.y < z.bottom && a.bottom > z.y))
+      problems.push('Check overlap')
+  }
+  return { boxes, warning: [...new Set(problems)].join(' · ') }
+}
