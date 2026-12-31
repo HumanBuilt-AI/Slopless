@@ -13,6 +13,7 @@ import { starters } from '@/lib/directions'
 import { request } from './client'
 import { BriefCopyButton, useAction } from './shared'
 
+const emptyFiles: Files = new Map()
 const Studio = lazy(() => import('./studio'))
 
 function download(data: Uint8Array, name: string, type: string) {
@@ -43,20 +44,25 @@ export function BriefDelivery({
   children,
   primary = true,
   briefId,
-  studioOnly = false,
+  onStudioClose,
 }: {
   brief: Portable
   children: ReactNode
   briefId?: string
-  studioOnly?: boolean
+  onStudioClose?: () => void
   primary?: boolean
 }) {
   const [editing, edit] = useState<{ brief: Portable; files: Files; briefId?: string }>()
   const [checked, setChecked] = useState<{ key: string; files: Files }>()
   const [attempt, retry] = useState(0)
   const { pending, error, run } = useAction()
-  const key = JSON.stringify([attempt, brief.assets])
+  // The editor only needs production originals. Keep the complete manifest in the brief.
+  const inputs = onStudioClose
+    ? brief.assets.filter((a) => production(a) && a.original && !a.still)
+    : brief.assets
+  const key = JSON.stringify([attempt, inputs])
   useEffect(() => {
+    if (!JSON.parse(key)[1].length) return
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(30000)])
     const files: Files = new Map()
@@ -144,7 +150,7 @@ export function BriefDelivery({
     }
   }, [key])
   const files = checked?.key === key ? checked.files : undefined
-  const ready = !!files || !brief.assets.length
+  const ready = !!files || !inputs.length
   const missing = files ? brief.assets.filter((a) => !files.get(a.id)?.file).map((a) => a.id) : []
   const available = brief.assets.filter((a) => !missing.includes(a.id))
   const logos = available.filter((a) => a.role === 'Official logo').length
@@ -174,14 +180,13 @@ export function BriefDelivery({
       )}
     </>
   )
-  if (studioOnly)
-    return (
-      <>
-        {warnings.map((w, i) => (
-          <p key={i}>{w}</p>
-        ))}
-        {launch}
-      </>
+  if (onStudioClose)
+    return ready ? (
+      <Suspense fallback={<span role="status">Opening Studio…</span>}>
+        <Studio brief={brief} files={files ?? emptyFiles} briefId={briefId} close={onStudioClose} />
+      </Suspense>
+    ) : (
+      <span role="status">Checking files…</span>
     )
   return (
     <>

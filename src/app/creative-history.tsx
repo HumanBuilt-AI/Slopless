@@ -23,7 +23,7 @@ const review = (s: Session, n: number) =>
     (e): e is Extract<HistoryEvent, { kind: 'review' }> => e.kind === 'review' && e.attempt === n,
   )
 
-function Art({
+export function Art({
   id,
   n,
   title,

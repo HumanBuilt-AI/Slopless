@@ -247,7 +247,7 @@ export const designChecks = (task: string) =>
         ? digitalGuidelines
         : guidelines.filter((g) => g.when.test(task)).slice(0, 3)
 // Exact copy in double quotes. Skips inch marks ("18" x 24"") and wording the task rules out.
-function quotedCopy(task: string) {
+export function quotedCopy(task: string) {
   return [...task.matchAll(/(?<![\d\w])"([^"]+)"|“([^”]+)”/g)]
     .filter(
       (m) =>
