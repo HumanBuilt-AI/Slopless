@@ -42,6 +42,7 @@ export async function askDirector(
   brief: string,
   references: string[],
   task: { kind: 'plan'; count: number } | { kind: 'review'; image: string; prompt: string },
+  studio = false,
 ) {
   const planning = task.kind === 'plan'
   const gemini = directorProvider(model) === 'gemini'
@@ -62,6 +63,9 @@ export async function askDirector(
       : 'Visually judge ONLY the final image against the brief and preceding style references. Use concrete visual evidence. Give each criterion an integer 0–100. Typography is null only when lettering is out of scope. Weights: ' +
         JSON.stringify(weights) +
         '. Flag incorrect copy, facts, missing assets, distorted forms, copying or prohibited patterns as hard failures. Specify what to preserve and one actionable correction. Never claim to see absent details.',
+    studio
+      ? 'Studio mode overrides the copy instructions above. Plan and judge only original background artwork. Leave the upper third quiet. Omit all copy and logos from image prompts. Studio adds those separately. Their absence is correct. Score typography null.'
+      : '',
     gemini
       ? 'Return only JSON matching the requested schema.'
       : 'Return the requested tool result only.',

@@ -4,6 +4,7 @@ import type { BriefSummary, SavedBrief } from '@/lib/briefs'
 import type { Portable } from '@/lib/portable'
 import { studioBrief } from '@/lib/studio-brief'
 import { api, message, type State } from './client'
+import { Art } from './creative-history'
 import { Artwork } from './shared'
 import { BriefDelivery } from './brief-delivery'
 import './studio-projects.css'
@@ -63,7 +64,7 @@ export function StudioProjects({
   return (
     <section className="studioShelf" aria-label="Studio briefs">
       <div className="shelfIntro">
-        <h2>Saved briefs</h2>
+        <h2>{briefs.some((s) => s.source) ? 'Designs and briefs' : 'Saved briefs'}</h2>
         <span>Newest first</span>
       </div>
       {error && <p role="alert">{error}</p>}
@@ -86,8 +87,14 @@ export function StudioProjects({
                   select(s.id)
                 }}
               >
-                <span className="shelfImages" data-count={covers.length} aria-hidden="true">
-                  {covers.length ? (
+                <span
+                  className="shelfImages"
+                  data-count={s.source ? 1 : covers.length}
+                  aria-hidden="true"
+                >
+                  {s.source ? (
+                    <Art id={s.source.id} n={s.source.attempt} title={s.title} />
+                  ) : covers.length ? (
                     covers.map((r) => (
                       <span key={r.id}>
                         <Artwork item={r} />
@@ -111,7 +118,13 @@ export function StudioProjects({
                 </span>
                 <span className="shelfFoot">
                   <span>
-                    {s.images.length} reference{s.images.length === 1 ? '' : 's'}
+                    {s.source ? (
+                      'Editable design'
+                    ) : (
+                      <>
+                        {s.images.length} reference{s.images.length === 1 ? '' : 's'}
+                      </>
+                    )}
                   </span>
                   <b>
                     {active ? 'Opening…' : 'Open in Studio'}

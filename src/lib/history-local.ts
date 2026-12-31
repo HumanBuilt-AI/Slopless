@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import {
-  finishedEvents,
+  pieceEvents,
   finishedPhase,
   withCover,
   type CreativeHistory,
@@ -10,6 +10,24 @@ import {
 
 export function localHistory(db: DatabaseSync): CreativeHistory {
   return {
+    async publish(input) {
+      const source = input.portable?.studio?.source
+      if (
+        !source ||
+        !db
+          .prepare(
+            'INSERT INTO briefs(id,json) SELECT ?,? FROM creative_history h JOIN creative_art a ON a.id=h.id JOIN projects p ON h.project=p.name WHERE h.id=? AND h.project=? AND a.attempt=?',
+          )
+          .run(
+            input.id,
+            JSON.stringify({ ...input, created: new Date().toISOString() }),
+            source.id,
+            input.project,
+            source.attempt,
+          ).changes
+      )
+        throw Error('Design source unavailable.')
+    },
     async list(offset) {
       const rows = db
         .prepare(
@@ -64,7 +82,7 @@ export function localHistory(db: DatabaseSync): CreativeHistory {
             brief.created,
             JSON.stringify(brief),
             finishedPhase,
-            JSON.stringify(finishedEvents),
+            JSON.stringify(pieceEvents(brief)),
           )
         if (changes) db.prepare('INSERT INTO creative_art VALUES(?,1,?)').run(id, image)
         db.exec('COMMIT')

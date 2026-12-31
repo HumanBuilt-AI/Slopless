@@ -1,3 +1,4 @@
+import { artPrompt, design } from './studio-output'
 import type { CreativeHistory, Session } from '../lib/creative-history'
 import { digest, type LoopStore } from '../lib/store'
 import { director, directorProvider, directorTokens } from './autonomy'
@@ -83,6 +84,9 @@ export async function tick(db: WorkerStore, expectedLoop?: string) {
       JSON.stringify(session.brief.references.map((r) => r.id)) !== JSON.stringify(s.style_ids)
     )
       return interrupt(row)
+    const document = session.brief.studio
+    if (document && (!history.publish || document.project !== session.project))
+      return interrupt(row)
     const images = await Promise.all(
       s.style_ids.map(async (id, i) => {
         const bytes = await db.image(id)
@@ -109,8 +113,24 @@ export async function tick(db: WorkerStore, expectedLoop?: string) {
         row.revision,
       )
       if (!claim) throw Error('No image reservation.')
-      const result = await generate(s.provider, art.prompt, images, fetch, art.source)
+      const result = await generate(
+        s.provider,
+        document ? artPrompt(art.prompt, document) : art.prompt,
+        images,
+        fetch,
+        art.source,
+      )
       await settle(loops, claim, true, result)
+      if (document && history.publish) {
+        // The paid attempt has settled. A publishing outage must never replay it.
+        try {
+          await history.publish(
+            await design(document, s.loop_id, claim.state.used, result.image.data, art.name),
+          )
+        } catch {
+          console.warn('Studio save failed for a completed Work attempt.')
+        }
+      }
       return 'generated'
     }
     const planning = worker.calls === 0
@@ -136,6 +156,7 @@ export async function tick(db: WorkerStore, expectedLoop?: string) {
       image && request?.kind === 'request'
         ? { kind: 'review', image, prompt: request.prompt }
         : { kind: 'plan', count: s.concepts },
+      !!document,
     )
     worker.inputTokens += usage.input_tokens
     worker.outputTokens += usage.output_tokens

@@ -1,3 +1,4 @@
+import { studioDocument } from './studio'
 import { publicationSchema } from './publication'
 import { z } from 'zod'
 import { fields, isLogo, originals, same, type Reference } from './model'
@@ -32,6 +33,7 @@ export const assetSchema = fields
   })
 export const portableSchema = z.object({
   publication: publicationSchema.optional(),
+  studio: studioDocument.optional(),
   project: z.string().max(60),
   direction: z.string().max(60),
   guidelines: z.string().max(12000),

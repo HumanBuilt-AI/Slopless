@@ -21,6 +21,7 @@ const board = z.object({
   width: dimension,
   height: dimension,
   paper: color,
+  shade: z.number().min(0).max(100).optional(),
   art: z
     .discriminatedUnion('kind', [
       z.object({ kind: z.literal('asset'), id: z.string() }),
@@ -37,6 +38,19 @@ export const layout = z
     boards: z.array(board).min(1).max(12),
   })
   .refine((d) => d.boards.every((b) => b.lines.length === d.copy.length))
+// Version the initial design separately from subsequent user revisions.
+export const studioDocument = z
+  .object({
+    version: z.literal(1),
+    source: z.object({ id: z.uuid(), attempt: z.number().int().min(1).max(10) }),
+    layout,
+  })
+  .refine(({ source, layout }) =>
+    layout.boards.every(
+      ({ art }) =>
+        art?.kind === 'history' && art.id === source.id && art.attempt === source.attempt,
+    ),
+  )
 export type Layout = z.infer<typeof layout>
 export type Board = Layout['boards'][number]
 export function originalAssets(p: Portable, files: Files) {
@@ -59,6 +73,7 @@ export function lineAt(i: number, w: number, h: number): Board['lines'][number] 
   }
 }
 export function start(p: Portable, files: Files): Layout {
+  if (p.studio) return structuredClone(p.studio.layout)
   const fields = p.publication && editorial(p.publication, p.guidelines)
   const dims = fields?.specs.match(/\b(\d{2,4})\s*[×x]\s*(\d{2,4})\s*(?:px|$|\/)/i)
   const width = dimension.safeParse(Number(dims?.[1])).data ?? 1080

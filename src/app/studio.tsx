@@ -21,6 +21,7 @@ function Editor({ brief, files, briefId, close }: Props) {
     canvas = useRef<HTMLCanvasElement>(null)
   const [doc, set] = useState(() => {
       const initial = start(brief, files)
+      if (brief.studio) return initial
       const ctx = document.createElement('canvas').getContext('2d')!
       for (const board of initial.boards)
         board.lines.forEach((l, i) => {
@@ -321,6 +322,18 @@ function Editor({ brief, files, briefId, close }: Props) {
         <fieldset disabled={saving} className="ssGrid">
           <div className="ssSide">
             <h3>Posters</h3>
+            {b.art && (
+              <label>
+                Top shade · {b.shade ?? 0}%
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={b.shade ?? 0}
+                  onChange={(e) => change((a) => (a.shade = Number(e.target.value)))}
+                />
+              </label>
+            )}
             {!b.art && (
               <p>
                 Choose artwork from Creative History or upload a background. Reference images stay
