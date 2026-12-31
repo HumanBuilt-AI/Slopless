@@ -103,7 +103,18 @@ function answer(input: unknown, plan = false) {
 }
 const concepts = [
   { name: 'Ink', prompt: 'Botanical linocut', rationale: 'Organic edges from the print' },
-  { name: 'Dawn', prompt: 'Documentary photograph', rationale: 'Natural light from the reference' },
+  {
+    name: 'Dawn',
+    composition: {
+      headline: 'Georgia',
+      supporting: 'Arial',
+      anchor: 'bottom left',
+      scale: 'bold',
+      emphasis: 'headline',
+    },
+    prompt: 'Documentary photograph',
+    rationale: 'Natural light from the reference',
+  },
 ]
 test('free previews pin the opt-in plan, references and approval to a single run', async (t) => {
   const { run, db, tool, plan, worker } = await fixture(t)
@@ -202,6 +213,10 @@ test('a separate worker plans, critiques actual WebPs, edits the best eligible s
   const designs = (await db.briefs())!
   assert.deepEqual(designs.map((d) => d.source?.attempt).sort(), [1, 2, 3])
   assert.ok(designs.every((d) => d.source?.id === id))
+  for (const d of designs.filter((d) => d.source!.attempt >= 2)) {
+    const saved = await db.brief(d.id)
+    assert.equal(saved.portable?.studio?.layout.boards[0].lines[0].font, 'Georgia')
+  }
   assert.equal(session?.events.filter((e) => e.kind === 'request').at(-1)?.from, 2)
   assert.deepEqual(session?.events.filter((e) => e.kind === 'review').at(-1)?.claudeTokens, {
     input: 400,

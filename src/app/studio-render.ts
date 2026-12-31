@@ -41,7 +41,10 @@ export function paint(canvas: HTMLCanvasElement, b: Board, copy: string[], image
       d = s * bg.naturalHeight
     ctx.drawImage(bg, (w - a) / 2, (h - d) / 2, a, d)
     if (b.shade) {
-      const shade = ctx.createLinearGradient(0, 0, 0, h * 0.55)
+      const shade =
+        b.shadeEdge === 'bottom'
+          ? ctx.createLinearGradient(0, h, 0, h * 0.45)
+          : ctx.createLinearGradient(0, 0, 0, h * 0.55)
       shade.addColorStop(0, 'rgba(0,0,0,' + b.shade / 100 + ')')
       shade.addColorStop(0.53, 'rgba(0,0,0,' + b.shade / 125 + ')')
       shade.addColorStop(1, 'rgba(0,0,0,0)')

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { artDirection } from '../lib/studio'
 import { artPrompt, design } from './studio-output'
 import { sheet } from '../lib/portable'
 import { parentSchema, hasImage } from '../lib/creative-history'
@@ -602,6 +603,11 @@ export function createSloplessServer(store: Store, origin: string) {
             .describe(
               'Only true after the user confirms this specific attempt for an each-checkpoint loop.',
             ),
+          composition: artDirection
+            .optional()
+            .describe(
+              'For every saved Studio design choose headline and supporting fonts, emphasis, scale and quiet corner based on the project direction, exact copy and inspected references. Keep the focal subject clear of this corner.',
+            ),
           concept_name: z
             .string()
             .trim()
@@ -630,6 +636,7 @@ export function createSloplessServer(store: Store, origin: string) {
         style_ids,
         prompt,
         concept_name,
+        composition,
         save_history,
         brief_id,
         mode,
@@ -679,7 +686,7 @@ export function createSloplessServer(store: Store, origin: string) {
         try {
           result = await generate(
             provider,
-            editable ? artPrompt(prompt, brief.portable) : prompt,
+            editable ? artPrompt(prompt, brief.portable, composition) : prompt,
             images,
             fetch,
             undefined,
@@ -741,6 +748,7 @@ export function createSloplessServer(store: Store, origin: string) {
               n,
               image.data,
               concept_name || (held ? 'Attempt ' + n + ' · ' + args.task : undefined),
+              composition,
             )
             if (store.history?.publish) await store.history.publish(doc)
             else await store.saveBrief(doc)

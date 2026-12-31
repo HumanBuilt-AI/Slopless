@@ -88,3 +88,46 @@ test('hosted publication verifies owner, project and attempt before an insert', 
   await db.publish!(doc)
   assert.equal(inserts, 1)
 })
+
+import { compose } from '../src/mcp/compose'
+import { artDirection } from '../src/lib/studio'
+
+const treatment = artDirection.parse({
+  headline: 'Georgia',
+  supporting: 'Arial',
+  scale: 'bold',
+  emphasis: 'offer',
+  anchor: 'bottom left',
+})
+
+test('director selects typography and negative space, with project faces and copy protected', () => {
+  const p = makeBrief([], 'Market', 'Poster saying “Save 40% off through January”').portable
+  assert.match(artPrompt('Produce', p, treatment), /bottom left/)
+  const pixels = Buffer.alloc(64 * 64 * 3, 245)
+  const first = compose(p, treatment, 1080, 1350, pixels, false)
+  assert.deepEqual(first.lines, ['Save', '40% off', 'through January'])
+  assert.equal(first.styles[1].font, 'Georgia')
+  assert.equal(first.styles[0].font, 'Arial')
+  assert.ok(first.styles[1].size > first.styles[0].size)
+  assert.ok(first.styles[0].y > 50)
+  p.guidelines = 'Typeface: Bricolage Grotesque | ExtraBold Condensed\nColor: Forest #173526'
+  const branded = compose(p, treatment, 1080, 1350, pixels, false)
+  assert.equal(branded.styles[1].font, 'Bricolage Poster')
+  assert.equal(branded.styles[1].color, '#173526')
+  assert.equal(artDirection.safeParse({ ...treatment, copy: 'overwrite' }).success, false)
+  assert.equal(artDirection.safeParse({ ...treatment, headline: 'missing' }).success, false)
+})
+
+test('busy subject and logo regions yield to readable corners and old plans still compose', () => {
+  const p = makeBrief([], 'Social', 'Post saying “First line\nSecond line”').portable
+  const pixels = Buffer.alloc(64 * 64 * 3, 245)
+  for (let i = 2048; i < 4096; i += 2) pixels.fill(0, i * 3, i * 3 + 3)
+  const moved = compose(p, treatment, 1080, 1350, pixels, true)
+  assert.ok(moved.styles.every((l) => l.y < 50 && l.x === 6))
+  assert.deepEqual(moved.lines, ['First line', 'Second line'])
+  assert.equal(compose(p, undefined, 1080, 1350, pixels, false).styles.length, 2)
+  for (let i = 0; i < 2048; i += 2) pixels.fill(0, i * 3, i * 3 + 3)
+  const shaded = compose(p, treatment, 1080, 1350, pixels, false)
+  assert.ok(shaded.shade)
+  assert.equal(shaded.shadeEdge, 'bottom')
+})

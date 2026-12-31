@@ -1,9 +1,11 @@
+import { artDirection } from '../lib/studio'
 import { z } from 'zod'
 import { digest } from '../lib/store'
 import { profile } from '../lib/spending'
 import type { Provider } from './generate'
 
 export const concept = z.strictObject({
+  composition: artDirection.optional(),
   name: z.string().trim().min(1).max(80),
   rationale: z.string().trim().min(1).max(240),
   prompt: z.string().trim().min(1).max(1200),
