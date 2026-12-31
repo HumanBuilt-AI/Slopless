@@ -1,3 +1,4 @@
+import { StudioPrompt } from './studio-prompt'
 import { review } from './studio-review'
 import { Art } from './creative-history'
 import { smaller } from './clip'
@@ -35,6 +36,7 @@ function Editor({ brief, files, briefId, close }: Props) {
     }),
     [index, select] = useState(0),
     [layer, pick] = useState(0)
+  const [preview, propose] = useState<Layout>()
   const [compare, toggle] = useState(false)
   const [pictures, show] = useState<Pictures>(new Map()),
     [warning, warn] = useState(''),
@@ -64,7 +66,7 @@ function Editor({ brief, files, briefId, close }: Props) {
   const checked = useRef(false)
   const result = reportCard?.copy === doc.copy ? reportCard.result : undefined
   const applied = !!result && result.proposal === b
-  const visible = result && (result.original === b || applied) ? result : undefined
+  const visible = !preview && result && (result.original === b || applied) ? result : undefined
   function evaluate(auto = false) {
     try {
       const report = review(b, doc.copy, pictures)
@@ -175,10 +177,18 @@ function Editor({ brief, files, briefId, close }: Props) {
   }, [needed, brief.project])
   useEffect(() => {
     if (!ready || compare || !canvas.current) return
-    const result = paint(canvas.current, b, doc.copy, pictures)
+    const result = paint(
+      canvas.current,
+      preview?.boards[index] ?? b,
+      preview?.copy ?? doc.copy,
+      pictures,
+    )
     boxes.current = result.boxes
-    warn(result.warning)
-  }, [ready, b, doc.copy, pictures, compare])
+    if (preview) {
+      const check = review(preview.boards[index], preview.copy, pictures)
+      warn(check?.issues.join(' ') || result.warning)
+    } else warn(result.warning)
+  }, [ready, b, doc.copy, pictures, compare, preview, index])
   useEffect(() => {
     if (!brief.project) return
     let active = true
@@ -215,8 +225,9 @@ function Editor({ brief, files, briefId, close }: Props) {
   }
   function restore(next: Layout) {
     set(next)
-    select(0)
-    pick(0)
+    const restored = Math.min(index, next.boards.length - 1)
+    select(restored)
+    pick(layer === -1 && !next.boards[restored].logo ? 0 : Math.min(layer, next.copy.length - 1))
     mark(true)
   }
   async function save() {
@@ -341,7 +352,8 @@ function Editor({ brief, files, briefId, close }: Props) {
       onCancel={(e) => {
         e.preventDefault()
         e.stopPropagation()
-        exit()
+        if (preview) propose(undefined)
+        else exit()
       }}
       onClick={(e) => e.stopPropagation()}
     >
@@ -354,7 +366,7 @@ function Editor({ brief, files, briefId, close }: Props) {
               ? store.mode + ' · v' + latest + (dirty ? ' · Edited' : '')
               : 'Export only'}
         </span>
-        <button disabled={saving || !store} onClick={save}>
+        <button disabled={saving || !store || !!preview} onClick={save}>
           Save revision
         </button>
         <button disabled={saving} onClick={exit}>
@@ -364,7 +376,7 @@ function Editor({ brief, files, briefId, close }: Props) {
       {error && <p role="alert">{error}</p>}
       {ready && (
         <fieldset disabled={saving} className="ssGrid">
-          <div className="ssSide">
+          <div className="ssSide" inert={!!preview}>
             <h3>Posters</h3>
             {b.art && (
               <label>
@@ -554,7 +566,7 @@ function Editor({ brief, files, briefId, close }: Props) {
             </details>
           </div>
           <div className="ssWork">
-            <div>
+            <div inert={!!preview}>
               <button
                 disabled={!past.length}
                 onClick={() => {
@@ -634,7 +646,7 @@ function Editor({ brief, files, briefId, close }: Props) {
                             r.y <= y * b.height &&
                             r.bottom >= y * b.height,
                         )
-                    if (!box || saving) return
+                    if (!box || saving || preview) return
                     e.currentTarget.setPointerCapture(e.pointerId)
                     pick(box.index)
                     drag.current = { x, y, doc, id: box.index }
@@ -661,13 +673,33 @@ function Editor({ brief, files, briefId, close }: Props) {
                 />
               </div>
             )}
-            <small role="status">
-              {compare
-                ? 'Select a poster to edit its layers.'
-                : warning || 'Drag a line or logo to position it.'}
-            </small>
+            <div className="ssFooter">
+              <small role="status">
+                {compare
+                  ? 'Select a poster to edit its layers.'
+                  : warning ||
+                    (preview
+                      ? 'Preview · Apply to keep these changes.'
+                      : 'Drag a line or logo to position it.')}
+              </small>
+              {!compare && (
+                <StudioPrompt
+                  key={index}
+                  doc={doc}
+                  index={index}
+                  selected={layer + 1}
+                  canvas={canvas}
+                  preview={preview}
+                  show={propose}
+                  apply={(next, target) => {
+                    change((_, d) => Object.assign(d, next))
+                    pick(target - 1)
+                  }}
+                />
+              )}
+            </div>
           </div>
-          <div className="ssSide">
+          <div className="ssSide" inert={!!preview}>
             <section className="ssReview" aria-label="Layout review">
               <button type="button" onClick={() => evaluate()} disabled={compare}>
                 Review layout
