@@ -1,3 +1,5 @@
+import { Art } from './creative-history'
+import { smaller } from './clip'
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import type { Portable } from '@/lib/portable'
@@ -17,7 +19,18 @@ export default function Studio(props: Props) {
 function Editor({ brief, files, briefId, close }: Props) {
   const modal = useRef<HTMLDialogElement>(null),
     canvas = useRef<HTMLCanvasElement>(null)
-  const [doc, set] = useState(() => start(brief, files)),
+  const [doc, set] = useState(() => {
+      const initial = start(brief, files)
+      const ctx = document.createElement('canvas').getContext('2d')!
+      for (const board of initial.boards)
+        board.lines.forEach((l, i) => {
+          ctx.font = '800 ' + l.size + 'px ' + l.font
+          const width = ctx.measureText(initial.copy[i]).width
+          const space = board.width * (board.logo && i === 0 ? 0.65 : 0.88)
+          if (width > space) l.size = Math.max(1, Math.floor((l.size * space) / width))
+        })
+      return initial
+    }),
     [index, select] = useState(0),
     [layer, pick] = useState(0)
   const [compare, toggle] = useState(false)
@@ -28,6 +41,7 @@ function Editor({ brief, files, briefId, close }: Props) {
     [ready, enable] = useState(false),
     [saving, busy] = useState(false),
     [dirty, mark] = useState(false)
+  const [refreshId, refresh] = useState(0)
   const [sessions, list] = useState<HistoryEntry[]>([]),
     [offset, page] = useState(0),
     [session, open] = useState<Session>(),
@@ -128,7 +142,7 @@ function Editor({ brief, files, briefId, close }: Props) {
     return () => {
       active = false
     }
-  }, [offset, brief.project])
+  }, [offset, brief.project, refreshId])
   useEffect(() => {
     if (!dirty) return
     function guard(e: BeforeUnloadEvent) {
@@ -238,6 +252,30 @@ function Editor({ brief, files, briefId, close }: Props) {
       </label>
     )
   }
+  async function upload(file: File) {
+    busy(true)
+    fail('')
+    try {
+      const data = new FormData()
+      data.set('image', await smaller(file))
+      data.set(
+        'piece',
+        JSON.stringify({
+          task: file.name.slice(0, 120),
+          project: brief.project,
+          note: 'Studio background',
+        }),
+      )
+      const { id } = await api(data, '?history')
+      change((a) => (a.art = { kind: 'history', id, attempt: 1 }))
+      page(0)
+      refresh((n) => n + 1)
+    } catch (e) {
+      fail(message(e))
+    } finally {
+      busy(false)
+    }
+  }
   function point(e: React.PointerEvent<HTMLCanvasElement>) {
     const r = e.currentTarget.getBoundingClientRect()
     return [(e.clientX - r.x) / r.width, (e.clientY - r.y) / r.height]
@@ -275,6 +313,12 @@ function Editor({ brief, files, briefId, close }: Props) {
         <fieldset disabled={saving} className="ssGrid">
           <div className="ssSide">
             <h3>Posters</h3>
+            {!b.art && (
+              <p>
+                Choose artwork from Creative History or upload a background. Reference images stay
+                separate.
+              </p>
+            )}
             {doc.boards.map((a, n) => (
               <button
                 key={n}
@@ -308,6 +352,21 @@ function Editor({ brief, files, briefId, close }: Props) {
               </button>
             )}
             <h3>Background</h3>
+            {brief.project && (
+              <label className="ssUpload">
+                Upload artwork
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0]
+                    e.target.value = ''
+                    if (f) upload(f)
+                  }}
+                />
+                <small>Saved to Creative History</small>
+              </label>
+            )}
             <select
               aria-label="Background"
               value={artKey(b) ?? ''}
@@ -380,6 +439,7 @@ function Editor({ brief, files, briefId, close }: Props) {
                           }
                         }}
                       >
+                        <Art id={s.id} n={s.cover!} title={s.task} />
                         {s.task.slice(0, 65)}
                       </button>
                     ))}
@@ -403,6 +463,7 @@ function Editor({ brief, files, briefId, close }: Props) {
                               )
                             }
                           >
+                            <Art id={session.id} n={e.attempt} title={session.task} />
                             Use attempt {e.attempt}
                           </button>
                         ),
@@ -413,6 +474,9 @@ function Editor({ brief, files, briefId, close }: Props) {
             )}
             <details>
               <summary>Brief &amp; guidelines</summary>
+              {brief.warnings.map((w, i) => (
+                <p key={i}>{w}</p>
+              ))}
               <p>{brief.text}</p>
               <p>{brief.guidelines}</p>
               {brief.assets.map((a) => (
@@ -539,15 +603,41 @@ function Editor({ brief, files, briefId, close }: Props) {
           </div>
           <div className="ssSide">
             <h3>Shared copy</h3>
+            <p>Press Enter to split a line.</p>
             {doc.copy.map((t, k) => (
-              <input
+              <textarea
                 key={k}
+                rows={Math.min(6, Math.max(1, Math.ceil(t.length / 24)))}
                 aria-label={'Line ' + (k + 1)}
                 placeholder={'Line ' + (k + 1)}
                 maxLength={1500}
                 value={t}
                 onFocus={() => pick(k)}
-                onChange={(e) => change((_, d) => (d.copy[k] = e.target.value))}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+                  e.preventDefault()
+                  if (doc.copy.length >= 24) return
+                  const at = e.currentTarget.selectionStart
+                  change((_, d) => {
+                    d.copy.splice(k, 1, t.slice(0, at).trimEnd(), t.slice(at).trimStart())
+                    for (const board of d.boards) {
+                      const l = board.lines[k]
+                      const step = (110 * l.size) / board.height
+                      for (const other of board.lines.slice(k + 1))
+                        if (other.y > l.y) other.y = Math.min(100, other.y + step)
+                      board.lines.splice(k + 1, 0, { ...l, y: Math.min(98, l.y + step) })
+                    }
+                  })
+                  pick(k + 1)
+                  requestAnimationFrame(() => {
+                    const next = modal.current?.querySelectorAll('textarea')[k + 1]
+                    next?.focus()
+                    next?.setSelectionRange(0, 0)
+                  })
+                }}
+                onChange={(e) =>
+                  change((_, d) => (d.copy[k] = e.target.value.replace(/[\r\n]+/g, ' ')))
+                }
               />
             ))}
             <button

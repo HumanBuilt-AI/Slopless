@@ -1,3 +1,5 @@
+import { studioBrief } from '@/lib/studio-brief'
+import type { Portable } from '@/lib/portable'
 import { BriefDelivery } from './brief-delivery'
 import './saved-briefs.css'
 import { useEffect, useState } from 'react'
@@ -75,6 +77,7 @@ export function SavedBriefView({
   removed: () => void
   reuse: (brief: SavedBrief) => void
 }) {
+  const [editing, edit] = useState<Portable>()
   const [brief, show] = useState<SavedBrief>()
   const [problem, fail] = useState('')
   const [attempt, retry] = useState(0)
@@ -164,14 +167,32 @@ export function SavedBriefView({
               {null}
             </BriefDelivery>
           ) : (
-            <BriefCopyButton
-              primary
-              kind="chat"
-              value={
-                'Historical text only. No files attached. Request any required originals before producing artwork.\n' +
-                brief.text
-              }
-            />
+            <>
+              <button
+                className="btn"
+                type="button"
+                onClick={() => edit(studioBrief(brief, library))}
+              >
+                Open in Studio
+              </button>
+              {editing && (
+                <BriefDelivery
+                  briefId={brief.id}
+                  brief={editing}
+                  onStudioClose={() => edit(undefined)}
+                >
+                  {null}
+                </BriefDelivery>
+              )}
+              <BriefCopyButton
+                primary
+                kind="chat"
+                value={
+                  'Historical text only. No files attached. Request any required originals before producing artwork.\n' +
+                  brief.text
+                }
+              />
+            </>
           )}
           <div className="brief-copy">
             <button className="btn" onClick={() => reuse(brief)}>

@@ -820,18 +820,19 @@ function Workspace({ user }: { user: string }) {
           </div>
         )}
         {view === 'project' && (
-          <ProjectDirection
-            key={project}
-            library={lib}
-            project={project}
-            spinUp={
-              refs.length && lib.settings.directions.length < 32 ? () => spin(project) : undefined
-            }
-            save={(settings) => {
-              updateSettings(settings)
-              say('Design direction saved')
-            }}
-          />
+          <div key={'settings:' + project} hidden={tab === 'studio'}>
+            <ProjectDirection
+              library={lib}
+              project={project}
+              spinUp={
+                refs.length && lib.settings.directions.length < 32 ? () => spin(project) : undefined
+              }
+              save={(settings) => {
+                updateSettings(settings)
+                say('Design direction saved')
+              }}
+            />
+          </div>
         )}
         {parts && (
           <GooeyNav key={title} className="page-tabs" label={title + ' views'} active={view}>
@@ -893,7 +894,12 @@ function Workspace({ user }: { user: string }) {
             add={(file, source, title) => add(file ? [file] : undefined, source, title)}
           />
         ) : projectBriefs && tab === 'studio' ? (
-          <StudioProjects key={project} briefs={projectBriefs} build={() => open('brief')} />
+          <StudioProjects
+            key={'studio:' + project}
+            library={lib}
+            briefs={projectBriefs}
+            build={() => open('brief')}
+          />
         ) : projectBriefs && tab === 'briefs' ? (
           <SavedBriefs
             briefs={projectBriefs}
