@@ -1,4 +1,4 @@
-import { useState, useEffect, type ReactNode } from 'react'
+import { lazy, Suspense, useState, useEffect, type ReactNode } from 'react'
 import {
   filename,
   handoff,
@@ -12,6 +12,8 @@ import type { Files } from '@/lib/brief-files'
 import { starters } from '@/lib/directions'
 import { request } from './client'
 import { BriefCopyButton, useAction } from './shared'
+
+const Studio = lazy(() => import('./studio'))
 
 function download(data: Uint8Array, name: string, type: string) {
   const url = URL.createObjectURL(new Blob([new Uint8Array(data)], { type }))
@@ -40,11 +42,16 @@ export function BriefDelivery({
   brief,
   children,
   primary = true,
+  briefId,
+  studioOnly = false,
 }: {
   brief: Portable
   children: ReactNode
+  briefId?: string
+  studioOnly?: boolean
   primary?: boolean
 }) {
+  const [editing, edit] = useState<{ brief: Portable; files: Files; briefId?: string }>()
   const [checked, setChecked] = useState<{ key: string; files: Files }>()
   const [attempt, retry] = useState(0)
   const { pending, error, run } = useAction()
@@ -151,6 +158,31 @@ export function BriefDelivery({
       download(output, base + (zip ? '.zip' : '.pdf'), zip ? 'application/zip' : 'application/pdf')
     })
   }
+  const launch = (
+    <>
+      <button
+        type="button"
+        disabled={!ready || pending}
+        onClick={() => edit({ brief, files: files ?? new Map(), briefId })}
+      >
+        {ready ? 'Open in Studio' : 'Checking Studio assets…'}
+      </button>
+      {editing && (
+        <Suspense fallback={<span role="status">Opening Studio…</span>}>
+          <Studio {...editing} close={() => edit(undefined)} />
+        </Suspense>
+      )}
+    </>
+  )
+  if (studioOnly)
+    return (
+      <>
+        {warnings.map((w, i) => (
+          <p key={i}>{w}</p>
+        ))}
+        {launch}
+      </>
+    )
   return (
     <>
       <div className="brief-copy">
@@ -187,6 +219,7 @@ export function BriefDelivery({
             : ''}
         </p>
         <div className="downloads">
+          {launch}
           <button
             type="button"
             className="text-link"

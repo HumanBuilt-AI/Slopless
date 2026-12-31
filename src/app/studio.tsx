@@ -1,0 +1,692 @@
+import { useState, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import type { Portable } from '@/lib/portable'
+import type { Files } from '@/lib/brief-files'
+import type { HistoryEntry, Session } from '@/lib/creative-history'
+import { layout, start, originalAssets, lineAt, type Layout, type Board } from '@/lib/studio'
+import { api, message } from './client'
+import { revisions } from './studio-store'
+import { artKey, decode, paint, historyImage, type Pictures } from './studio-render'
+import './studio.css'
+
+type Props = { brief: Portable; files: Files; briefId?: string; close: () => void }
+type Store = Awaited<ReturnType<typeof revisions>>
+export default function Studio(props: Props) {
+  return createPortal(<Editor {...props} />, document.body)
+}
+function Editor({ brief, files, briefId, close }: Props) {
+  const modal = useRef<HTMLDialogElement>(null),
+    canvas = useRef<HTMLCanvasElement>(null)
+  const [doc, set] = useState(() => start(brief, files)),
+    [index, select] = useState(0),
+    [layer, pick] = useState(0)
+  const [compare, toggle] = useState(false)
+  const [pictures, show] = useState<Pictures>(new Map()),
+    [warning, warn] = useState(''),
+    [error, fail] = useState('')
+  const [store, connect] = useState<Store>(),
+    [ready, enable] = useState(false),
+    [saving, busy] = useState(false),
+    [dirty, mark] = useState(false)
+  const [sessions, list] = useState<HistoryEntry[]>([]),
+    [offset, page] = useState(0),
+    [session, open] = useState<Session>(),
+    [historyError, report] = useState('')
+  const [past, remember] = useState<Layout[]>([]),
+    [future, redo] = useState<Layout[]>([])
+  const boxes = useRef<ReturnType<typeof paint>['boxes']>([]),
+    drag = useRef<{ x: number; y: number; doc: Layout; id: number } | undefined>(undefined)
+  const assets = originalAssets(brief, files)
+  const b = doc.boards[index],
+    line = b.lines[layer],
+    item = line ?? b.mark
+  const latest = store?.latest ?? store?.list.length ?? 0
+  function exit() {
+    if (!saving && (!dirty || window.confirm('Close Studio and discard unsaved edits?'))) close()
+  }
+  useEffect(() => {
+    const d = modal.current!
+    d.showModal()
+    let active = true
+    async function init() {
+      const imgs: Pictures = new Map()
+      for (const a of originalAssets(brief, files)) {
+        const type =
+          a.original === 'svg'
+            ? 'image/svg+xml'
+            : a.original === 'jpg'
+              ? 'image/jpeg'
+              : 'image/' + a.original
+        try {
+          imgs.set(a.id, await decode(new Blob([new Uint8Array(files.get(a.id)!.file!)], { type })))
+        } catch {
+          /* The canvas reports missing originals. */
+        }
+      }
+      if (!active) return
+      show(imgs)
+      try {
+        if (briefId) {
+          const s = await revisions(briefId)
+          if (active) {
+            connect(s)
+            const last = s.list.at(-1)
+            if (last) set(last)
+          }
+        }
+      } catch (e) {
+        if (active) fail(message(e))
+      }
+      if (active) enable(true)
+    }
+    init()
+    return () => {
+      active = false
+      d.close()
+    }
+  }, [brief, files, briefId])
+  const needed = JSON.stringify(doc.boards.map((x) => x.art).filter((a) => a?.kind === 'history'))
+  useEffect(() => {
+    let active = true
+    async function load() {
+      const arts: Board['art'][] = JSON.parse(needed)
+      for (const art of arts) {
+        if (!active || art?.kind !== 'history') continue
+        const key = 'session:' + art.id + ':' + art.attempt
+        try {
+          const img = await decode(await historyImage(brief.project, art.id, art.attempt))
+          if (active) show((old) => new Map(old).set(key, img))
+        } catch (e) {
+          if (active) fail(message(e))
+        }
+      }
+    }
+    load()
+    return () => {
+      active = false
+    }
+  }, [needed, brief.project])
+  useEffect(() => {
+    if (!ready || compare || !canvas.current) return
+    const result = paint(canvas.current, b, doc.copy, pictures)
+    boxes.current = result.boxes
+    warn(result.warning)
+  }, [ready, b, doc.copy, pictures, compare])
+  useEffect(() => {
+    if (!brief.project) return
+    let active = true
+    api({ action: 'list', offset }, '?history')
+      .then((rows) => {
+        if (active) {
+          list(rows)
+          report('')
+        }
+      })
+      .catch((e) => {
+        if (active) report(message(e))
+      })
+    return () => {
+      active = false
+    }
+  }, [offset, brief.project])
+  useEffect(() => {
+    if (!dirty) return
+    function guard(e: BeforeUnloadEvent) {
+      e.preventDefault()
+      e.returnValue = true
+    }
+    window.addEventListener('beforeunload', guard)
+    return () => window.removeEventListener('beforeunload', guard)
+  }, [dirty])
+  function change(fn: (a: Board, d: Layout) => void) {
+    const next = structuredClone(doc)
+    fn(next.boards[index], next)
+    remember([...past.slice(-39), doc])
+    redo([])
+    set(next)
+    mark(true)
+  }
+  function restore(next: Layout) {
+    set(next)
+    select(0)
+    pick(0)
+    mark(true)
+  }
+  async function save() {
+    if (!store) return
+    busy(true)
+    fail('')
+    try {
+      const body = layout.parse(doc)
+      await store.append(body, latest + 1)
+      connect({ ...store, latest: latest + 1, list: [...store.list, body].slice(-20) })
+      mark(false)
+    } catch (e) {
+      fail(message(e))
+    } finally {
+      busy(false)
+    }
+  }
+  async function output(mode: 'png' | 'all' | 'pdf') {
+    busy(true)
+    fail('')
+    try {
+      const boards = mode === 'png' ? [b] : doc.boards
+      const entries: Record<string, Uint8Array> = {}
+      const pdf = mode === 'pdf' ? await (await import('pdf-lib')).PDFDocument.create() : null
+      for (const [n, a] of boards.entries()) {
+        const c = document.createElement('canvas')
+        const check = paint(c, a, doc.copy, pictures)
+        if (check.warning.includes('unavailable'))
+          throw Error('Restore or remove missing artwork before exporting poster ' + (n + 1) + '.')
+        const blob = await new Promise<Blob>((resolve, reject) =>
+          c.toBlob((v) => (v ? resolve(v) : reject(Error('Could not export this canvas.')))),
+        )
+        const png = new Uint8Array(await blob.arrayBuffer())
+        if (pdf) {
+          const img = await pdf.embedPng(png)
+          pdf
+            .addPage([a.width, a.height])
+            .drawImage(img, { x: 0, y: 0, width: a.width, height: a.height })
+        } else entries['poster-' + (n + 1) + '.png'] = png
+      }
+      const bytes = pdf
+        ? await pdf.save()
+        : mode === 'png'
+          ? Object.values(entries)[0]
+          : (await import('fflate')).zipSync(entries, { level: 0 })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(
+        new Blob([new Uint8Array(bytes)], {
+          type: pdf ? 'application/pdf' : mode === 'png' ? 'image/png' : 'application/zip',
+        }),
+      )
+      a.download =
+        (brief.project || 'Studio') +
+        (mode === 'png' ? '-' + (index + 1) + '.png' : pdf ? '.pdf' : '.zip')
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+    } catch (e) {
+      fail(message(e))
+    } finally {
+      busy(false)
+    }
+  }
+  function number(
+    label: string,
+    value: number,
+    apply: (a: Board, v: number) => void,
+    min = -200,
+    max = 300,
+  ) {
+    return (
+      <label>
+        {label}
+        <input
+          type="number"
+          min={min}
+          max={max}
+          step="any"
+          key={index + '-' + layer + '-' + label + '-' + value}
+          defaultValue={value}
+          onBlur={(e) => {
+            const v = Math.min(max, Math.max(min, e.target.valueAsNumber))
+            if (Number.isFinite(v) && v !== value) change((a) => apply(a, v))
+            else e.target.value = String(value)
+          }}
+        />
+      </label>
+    )
+  }
+  function point(e: React.PointerEvent<HTMLCanvasElement>) {
+    const r = e.currentTarget.getBoundingClientRect()
+    return [(e.clientX - r.x) / r.width, (e.clientY - r.y) / r.height]
+  }
+  return (
+    <dialog
+      className="sloStudio"
+      aria-label="Slopless Studio"
+      ref={modal}
+      onCancel={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        exit()
+      }}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="ssTop">
+        <strong>Studio / {brief.project || 'General'}</strong>
+        <span role="status">
+          {!ready
+            ? 'Opening…'
+            : store
+              ? store.mode + ' · v' + latest + (dirty ? ' · Edited' : '')
+              : 'Export only'}
+        </span>
+        <button disabled={saving || !store} onClick={save}>
+          Save revision
+        </button>
+        <button disabled={saving} onClick={exit}>
+          Close
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {ready && (
+        <fieldset disabled={saving} className="ssGrid">
+          <div className="ssSide">
+            <h3>Posters</h3>
+            {doc.boards.map((a, n) => (
+              <button
+                key={n}
+                aria-pressed={index === n}
+                onClick={() => {
+                  select(n)
+                  pick(0)
+                  toggle(false)
+                }}
+              >
+                {n + 1} · {a.width} × {a.height}
+              </button>
+            ))}
+            <button
+              disabled={doc.boards.length >= 12}
+              onClick={() => {
+                change((a, d) => d.boards.push(structuredClone(a)))
+                select(doc.boards.length)
+              }}
+            >
+              + Duplicate
+            </button>
+            {doc.boards.length > 1 && (
+              <button
+                onClick={() => {
+                  change((_, d) => d.boards.splice(index, 1))
+                  select(0)
+                }}
+              >
+                Remove poster
+              </button>
+            )}
+            <h3>Background</h3>
+            <select
+              aria-label="Background"
+              value={artKey(b) ?? ''}
+              onChange={(e) =>
+                change((a) => {
+                  a.art = e.target.value ? { kind: 'asset', id: e.target.value } : null
+                })
+              }
+            >
+              <option value="">Solid color</option>
+              {b.art?.kind === 'history' && (
+                <option disabled value={artKey(b)}>
+                  History · {b.art.attempt}
+                </option>
+              )}
+              {assets
+                .filter((a) => a.role === 'Required image')
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.title}
+                  </option>
+                ))}
+            </select>
+            {!b.art && (
+              <input
+                type="color"
+                aria-label="Paper"
+                value={b.paper}
+                onChange={(e) => change((a) => (a.paper = e.target.value))}
+              />
+            )}
+            <label>
+              Logo
+              <select
+                value={b.logo}
+                onChange={(e) => {
+                  change((a) => (a.logo = e.target.value))
+                  pick(e.target.value ? -1 : 0)
+                }}
+              >
+                <option value="">No logo</option>
+                {assets
+                  .filter((a) => a.role === 'Official logo')
+                  .map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {brief.project && (
+              <details open>
+                <summary>Creative History</summary>
+                {historyError ||
+                  sessions
+                    .slice(0, 20)
+                    .filter((s) => s.project === brief.project && s.cover)
+                    .map((s) => (
+                      <button
+                        key={s.id}
+                        onClick={async () => {
+                          try {
+                            const next: Session = await api(
+                              { action: 'open', id: s.id },
+                              '?history',
+                            )
+                            if (next.project === brief.project) open(next)
+                          } catch (e) {
+                            fail(message(e))
+                          }
+                        }}
+                      >
+                        {s.task.slice(0, 65)}
+                      </button>
+                    ))}
+                {!sessions.slice(0, 20).some((s) => s.project === brief.project && s.cover) && (
+                  <p>No project artwork on this page.</p>
+                )}
+                {offset > 0 && <button onClick={() => page(offset - 20)}>Newer</button>}
+                {sessions.length > 20 && <button onClick={() => page(offset + 20)}>Older</button>}
+                {session && (
+                  <>
+                    <p>{session.task}</p>
+                    {session.events.map(
+                      (e) =>
+                        e.kind === 'image' && (
+                          <button
+                            key={e.attempt}
+                            onClick={() =>
+                              change(
+                                (a) =>
+                                  (a.art = { kind: 'history', id: session.id, attempt: e.attempt }),
+                              )
+                            }
+                          >
+                            Use attempt {e.attempt}
+                          </button>
+                        ),
+                    )}
+                  </>
+                )}
+              </details>
+            )}
+            <details>
+              <summary>Brief &amp; guidelines</summary>
+              <p>{brief.text}</p>
+              <p>{brief.guidelines}</p>
+              {brief.assets.map((a) => (
+                <p key={a.id}>
+                  {a.title} · {a.role}
+                  {!pictures.has(a.id) && ' · Reference or unavailable'}
+                </p>
+              ))}
+            </details>
+          </div>
+          <div className="ssWork">
+            <div>
+              <button
+                disabled={!past.length}
+                onClick={() => {
+                  redo([...future, doc])
+                  restore(past.at(-1)!)
+                  remember(past.slice(0, -1))
+                }}
+              >
+                Undo
+              </button>
+              <button
+                disabled={!future.length}
+                onClick={() => {
+                  remember([...past, doc])
+                  restore(future.at(-1)!)
+                  redo(future.slice(0, -1))
+                }}
+              >
+                Redo
+              </button>
+              <button aria-pressed={compare} onClick={() => toggle(!compare)}>
+                {compare ? 'Canvas' : 'Compare'}
+              </button>
+              <button onClick={() => output('png')}>PNG</button>
+              <button onClick={() => output('all')}>All PNGs</button>
+              <button onClick={() => output('pdf')}>PDF</button>
+            </div>
+            {compare ? (
+              <div className="ssCompare">
+                {doc.boards.map((a, n) => (
+                  <button
+                    key={n}
+                    onClick={() => {
+                      select(n)
+                      pick(0)
+                      toggle(false)
+                    }}
+                  >
+                    <canvas
+                      ref={(c) => {
+                        if (c) {
+                          const off = document.createElement('canvas')
+                          paint(off, a, doc.copy, pictures)
+                          c.width = 420
+                          c.height = Math.min(900, Math.round((420 * a.height) / a.width))
+                          const k = Math.min(c.width / off.width, c.height / off.height)
+                          c.getContext('2d')!.drawImage(
+                            off,
+                            (c.width - k * off.width) / 2,
+                            0,
+                            k * off.width,
+                            k * off.height,
+                          )
+                          off.width = 0
+                        }
+                      }}
+                    />
+                    Poster {n + 1}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="ssStage">
+                <canvas
+                  ref={canvas}
+                  aria-label="Editable poster"
+                  style={{ width: 'min(100cqw, ' + (100 * b.width) / b.height + 'cqh)' }}
+                  onPointerDown={(e) => {
+                    const [x, y] = point(e),
+                      box = boxes.current
+                        .slice()
+                        .reverse()
+                        .find(
+                          (r) =>
+                            r.x <= x * b.width &&
+                            r.r >= x * b.width &&
+                            r.y <= y * b.height &&
+                            r.bottom >= y * b.height,
+                        )
+                    if (!box || saving) return
+                    e.currentTarget.setPointerCapture(e.pointerId)
+                    pick(box.index)
+                    drag.current = { x, y, doc, id: box.index }
+                  }}
+                  onPointerMove={(e) => {
+                    const d = drag.current
+                    if (!d) return
+                    const [x, y] = point(e),
+                      next = structuredClone(d.doc),
+                      a = next.boards[index],
+                      l = a.lines[d.id] ?? a.mark
+                    l.x = Math.round((l.x + 100 * (x - d.x)) * 100) / 100
+                    l.y = Math.round((l.y + 100 * (y - d.y)) * 100) / 100
+                    set(next)
+                    mark(true)
+                  }}
+                  onLostPointerCapture={() => {
+                    if (drag.current && doc !== drag.current.doc) {
+                      remember([...past.slice(-39), drag.current.doc])
+                      redo([])
+                    }
+                    drag.current = undefined
+                  }}
+                />
+              </div>
+            )}
+            <small role="status">
+              {compare
+                ? 'Select a poster to edit its layers.'
+                : warning || 'Drag a line or logo to position it.'}
+            </small>
+          </div>
+          <div className="ssSide">
+            <h3>Shared copy</h3>
+            {doc.copy.map((t, k) => (
+              <input
+                key={k}
+                aria-label={'Line ' + (k + 1)}
+                placeholder={'Line ' + (k + 1)}
+                maxLength={1500}
+                value={t}
+                onFocus={() => pick(k)}
+                onChange={(e) => change((_, d) => (d.copy[k] = e.target.value))}
+              />
+            ))}
+            <button
+              disabled={doc.copy.length >= 24}
+              onClick={() => {
+                change((_, d) => {
+                  d.copy.push('')
+                  d.boards.forEach((a) =>
+                    a.lines.push(lineAt(d.copy.length - 1, a.width, a.height)),
+                  )
+                })
+                pick(doc.copy.length)
+              }}
+            >
+              + Add line
+            </button>
+            {line && doc.copy.length > 1 && (
+              <button
+                onClick={() => {
+                  change((_, d) => {
+                    d.copy.splice(layer, 1)
+                    d.boards.forEach((a) => a.lines.splice(layer, 1))
+                  })
+                  pick(0)
+                }}
+              >
+                Remove line {layer + 1}
+              </button>
+            )}
+            <h3>Poster {index + 1}</h3>
+            <select aria-label="Layer" value={layer} onChange={(e) => pick(+e.target.value)}>
+              {doc.copy.map((t, k) => (
+                <option key={k} value={k}>
+                  {t || 'Line ' + (k + 1)}
+                </option>
+              ))}
+              {b.logo && <option value={-1}>Logo</option>}
+            </select>
+            {line && (
+              <>
+                <select
+                  aria-label="Font"
+                  value={line.font}
+                  onChange={(e) =>
+                    change((a) => (a.lines[layer].font = e.target.value as typeof line.font))
+                  }
+                >
+                  {['system-ui', 'Arial', 'Georgia', 'Impact', 'monospace'].map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </select>
+                <input
+                  type="color"
+                  aria-label="Text color"
+                  value={line.color}
+                  onChange={(e) => change((a) => (a.lines[layer].color = e.target.value))}
+                />
+                {[...new Set(brief.guidelines.match(/#[a-f0-9]{6}\b/gi))].map((c) => (
+                  <button
+                    key={c}
+                    style={{ borderLeft: '14px solid ' + c }}
+                    onClick={() => change((a) => (a.lines[layer].color = c))}
+                  >
+                    {c}
+                  </button>
+                ))}
+                {number(
+                  'Tracking',
+                  line.tracking,
+                  (a, v) => (a.lines[layer].tracking = v),
+                  -100,
+                  500,
+                )}
+                <button
+                  disabled={!doc.copy[layer]}
+                  onClick={() =>
+                    change((a) => {
+                      const c = document.createElement('canvas'),
+                        l = a.lines[layer]
+                      l.x = 6
+                      let lo = 1,
+                        hi = 4096
+                      for (let n = 0; n < 15; n++) {
+                        l.size = (lo + hi) / 2
+                        const r = paint(
+                          c,
+                          { ...a, art: null, logo: '' },
+                          doc.copy,
+                          pictures,
+                        ).boxes.find((q) => q.index === layer)
+                        if (r && (r.r > a.width * 0.94 || r.y < 0 || r.bottom > a.height))
+                          hi = l.size
+                        else lo = l.size
+                      }
+                      l.size = +lo.toFixed(2)
+                    })
+                  }
+                >
+                  Fit line to width
+                </button>
+              </>
+            )}
+            {number(
+              line ? 'Size (px)' : 'Width (%)',
+              item.size,
+              (a, v) => ((a.lines[layer] ?? a.mark).size = v),
+              1,
+              line ? 4096 : 100,
+            )}
+            {number('X (%)', item.x, (a, v) => ((a.lines[layer] ?? a.mark).x = v))}
+            {number('Y (%)', item.y, (a, v) => ((a.lines[layer] ?? a.mark).y = v))}
+            {number('Width (px)', b.width, (a, v) => (a.width = Math.round(v)), 64, 4096)}
+            {number('Height (px)', b.height, (a, v) => (a.height = Math.round(v)), 64, 4096)}
+            {!!store?.list.length && (
+              <label>
+                Saved revisions
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const next = store.list[+e.target.value]
+                    change((_, d) => Object.assign(d, structuredClone(next)))
+                    select(0)
+                    pick(0)
+                  }}
+                >
+                  <option value="" disabled>
+                    Restore revision…
+                  </option>
+                  {store.list.map((_, n) => (
+                    <option key={n} value={n}>
+                      v{latest - store.list.length + n + 1}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        </fieldset>
+      )}
+    </dialog>
+  )
+}

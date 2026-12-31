@@ -1,0 +1,77 @@
+import { z } from 'zod'
+import { editorial } from './publication'
+import type { Portable } from './portable'
+import type { Files } from './brief-files'
+
+const color = z.string().regex(/^#[0-9a-f]{6}$/i)
+const pos = z.number().min(-200).max(300)
+const dimension = z.number().int().min(64).max(4096)
+const layer = z.object({
+  x: pos,
+  y: pos,
+  size: z.number().min(1).max(4096),
+  tracking: z.number().min(-100).max(500),
+  color,
+  font: z.enum(['Impact', 'Arial', 'Georgia', 'monospace', 'system-ui']),
+})
+const board = z.object({
+  width: dimension,
+  height: dimension,
+  paper: color,
+  art: z
+    .discriminatedUnion('kind', [
+      z.object({ kind: z.literal('asset'), id: z.string() }),
+      z.object({ kind: z.literal('history'), id: z.uuid(), attempt: z.number().int().positive() }),
+    ])
+    .nullable(),
+  logo: z.string(),
+  mark: z.object({ x: pos, y: pos, size: z.number().min(1).max(100) }),
+  lines: z.array(layer).min(1).max(24),
+})
+export const layout = z
+  .object({
+    copy: z.array(z.string().max(1500)).min(1).max(24),
+    boards: z.array(board).min(1).max(12),
+  })
+  .refine((d) => d.boards.every((b) => b.lines.length === d.copy.length))
+export type Layout = z.infer<typeof layout>
+export type Board = Layout['boards'][number]
+export function originalAssets(p: Portable, files: Files) {
+  return p.assets.filter(
+    (a) =>
+      (a.role === 'Required image' || a.role === 'Official logo') &&
+      a.original &&
+      !a.still &&
+      files.get(a.id)?.file?.length,
+  )
+}
+export function lineAt(i: number, w: number, h: number): Board['lines'][number] {
+  return {
+    x: 6,
+    y: Math.min(94, 15 + i * 11),
+    size: Math.round(Math.min(w, h) * 0.085),
+    tracking: 0,
+    color: '#232720',
+    font: 'system-ui',
+  }
+}
+export function start(p: Portable, files: Files): Layout {
+  const fields = p.publication && editorial(p.publication, p.guidelines)
+  const dims = fields?.specs.match(/\b(\d{2,4})\s*[×x]\s*(\d{2,4})\s*(?:px|$|\/)/i)
+  const width = dimension.safeParse(Number(dims?.[1])).data ?? 1080
+  const height = dimension.safeParse(Number(dims?.[2])).data ?? 1350
+  const copy = fields?.copy.length ? fields.copy.flatMap((t) => t.split('\n')) : ['']
+  const assets = originalAssets(p, files),
+    logos = assets.filter((a) => a.role === 'Official logo'),
+    art = assets.filter((a) => a.role === 'Required image')
+  const boards = (art.length ? art : [null]).map((a): Board => ({
+    width,
+    height,
+    paper: '#faf8f0',
+    art: a ? { kind: 'asset', id: a.id } : null,
+    logo: logos.length === 1 ? logos[0].id : '',
+    mark: { x: 77, y: 5, size: 17 },
+    lines: copy.map((_, i) => lineAt(i, width, height)),
+  }))
+  return { copy, boards }
+}

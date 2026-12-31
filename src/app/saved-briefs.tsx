@@ -160,7 +160,9 @@ export function SavedBriefView({
         <>
           <BriefText text={brief.text} task={brief.portable?.publication?.task ?? brief.task} />
           {brief.portable && brief.portable.project === brief.project ? (
-            <BriefDelivery brief={{ ...brief.portable, text: brief.text }}>{null}</BriefDelivery>
+            <BriefDelivery briefId={brief.id} brief={{ ...brief.portable, text: brief.text }}>
+              {null}
+            </BriefDelivery>
           ) : (
             <BriefCopyButton
               primary
