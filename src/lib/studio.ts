@@ -12,9 +12,12 @@ const layer = z.object({
   size: z.number().min(1).max(4096),
   tracking: z.number().min(-100).max(500),
   color,
-  font: z.enum(['Impact', 'Arial', 'Georgia', 'monospace', 'system-ui']),
+  // Inline text shares the previous baseline. X is an offset from the next word position.
+  inlineGap: z.number().min(-1).max(2).optional(),
+  font: z.enum(['Bricolage Poster', 'Impact', 'Arial', 'Georgia', 'monospace', 'system-ui']),
 })
 const board = z.object({
+  title: z.string().max(100).optional(),
   width: dimension,
   height: dimension,
   paper: color,
