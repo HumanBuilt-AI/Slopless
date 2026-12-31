@@ -11,7 +11,8 @@ alter table public.slo_studio_revisions enable row level security;
 revoke all on public.slo_studio_revisions from public, anon, authenticated;
 grant select, insert on public.slo_studio_revisions to authenticated;
 create policy studio_read on public.slo_studio_revisions for select to authenticated
-  using (owner = (select auth.uid()) and (select auth.jwt()->>'client_id') is null);
+  using (owner = (select auth.uid()) and (select auth.jwt()->>'client_id') is null
+  and exists (select 1 from public.slo_briefs b where b.owner = (select auth.uid()) and b.id = brief_id));
 create policy studio_append on public.slo_studio_revisions for insert to authenticated
   with check (owner = (select auth.uid()) and (select auth.jwt()->>'client_id') is null
   and exists (select 1 from public.slo_briefs b where b.owner = (select auth.uid()) and b.id = brief_id));
