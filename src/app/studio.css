@@ -249,3 +249,99 @@ dialog.sloStudio {
   color: white;
   text-align: center;
 }
+
+.ssFooter {
+  min-width: 0;
+}
+.ssWork .ssFooter small {
+  display: block;
+  padding: 0 0 7px;
+  color: #535953;
+}
+.ssPrompt {
+  border: 1px solid #cbd3cc;
+  background: #fff;
+  box-shadow: 0 2px 6px #18281d09;
+  border-radius: 14px;
+  padding: 8px 10px;
+  color: #284836;
+}
+.ssPrompt:focus-within {
+  border-color: #497a62;
+  box-shadow: 0 0 0 2px #28553b1a;
+}
+.ssPromptBar,
+.ssPromptMeta,
+.ssPromptMeta label,
+.ssPromptBar .ssSend {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ssPromptBar > svg {
+  flex: none;
+  margin-left: 4px;
+}
+.ssPromptBar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  padding: 6px 4px;
+}
+.ssPromptBar .ssSend {
+  background: #185a45;
+  color: white;
+  white-space: nowrap;
+}
+.ssPromptBar .ssSend:disabled {
+  background: #e8ece9;
+  color: #486151;
+  opacity: 1;
+}
+.ssPromptBar .ssSend:hover:not(:disabled) {
+  background: #104232;
+  color: white;
+}
+.ssPromptMeta {
+  font-size: 12px;
+  color: #565f58;
+  gap: 12px;
+  padding: 5px 4px 0;
+  flex-wrap: wrap;
+}
+.ssPromptMeta label {
+  white-space: nowrap;
+  gap: 4px;
+}
+.ssPromptMeta input {
+  min-height: 0;
+  accent-color: #195741;
+  margin: 0;
+}
+.ssPromptMeta select {
+  min-height: 26px;
+  padding: 2px 5px;
+  font: inherit;
+}
+.ssPromptMeta span {
+  flex: 1;
+  min-width: 140px;
+  overflow-wrap: anywhere;
+}
+.sloStudio [inert] {
+  opacity: 0.65;
+}
+@media (max-width: 900px) {
+  .ssWork {
+    height: max(70dvh, 510px);
+    padding: 10px;
+    gap: 8px;
+  }
+  .ssPromptMeta {
+    gap: 6px;
+  }
+  .ssPromptBar > svg {
+    display: none;
+  }
+}

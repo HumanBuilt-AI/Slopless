@@ -4,6 +4,16 @@
 export type Topic = { id: string; title: string; also: string; text: string }
 
 export const topics: Topic[] = [
+  {
+    id: 'studio',
+    title: 'Edit a design in Studio',
+    also: 'poster text conversational edit words typography preview apply undo layout',
+    text: `Open a project, choose **Studio**, and open a design. Use **Edit with words** below the canvas. Try “Make the offer bigger” or “Move line 1 down 3%”. Select **Preview**, then **Apply edit** or **Cancel**. Follow up with “Move it left” to adjust the same layer. **Undo** reverses one applied request. Choose **Save revision** to keep it.
+
+Formatting applies to the active poster unless you select all posters. The wording is shared. Use “Change line 1 to "Winter sale"” to replace a line. Text and logos embedded in the background cannot be edited independently.
+
+Local edits stay in the browser. With **Use AI** selected, previewing sends a reduced poster image, text and layer details, your request and up to three recent requests to OpenAI. AI editing requires available spending capacity.`,
+  },
   // Slopless
   {
     id: 'slopless',
