@@ -1,10 +1,11 @@
 import { reserveSpend } from '../lib/spending'
+import { studioEnabled } from '../lib/features'
 import { getVercelOidcTokenSync } from '@vercel/oidc'
 import { z } from 'zod'
 import { concept, directorProfile, directorProvider } from './autonomy'
 import { reviewFields, weights } from './creative-loop'
 
-const critique = z.strictObject({
+const studioCritique = z.strictObject({
   composition: reviewFields.composition,
   scores: reviewFields.scores,
   hard_failures: reviewFields.hard_failures,
@@ -12,11 +13,13 @@ const critique = z.strictObject({
   preserve: reviewFields.preserve,
   change: reviewFields.change,
 })
+const critique = studioEnabled ? studioCritique : studioCritique.omit({ composition: true })
+const planConcept = studioEnabled ? concept : concept.omit({ composition: true })
 // Gemini omits string limits from its wire schema. Allow a full history note
 // for the rationale, which is never sent to the image provider.
-const geminiConcept = concept.extend({ rationale: z.string().trim().min(1).max(600) })
+const geminiConcept = planConcept.extend({ rationale: z.string().trim().min(1).max(600) })
 export const directions = (count: number, gemini = false) =>
-  z.strictObject({ concepts: z.array(gemini ? geminiConcept : concept).length(count) })
+  z.strictObject({ concepts: z.array(gemini ? geminiConcept : planConcept).length(count) })
 const tokenCount = z.number().int().nonnegative()
 const geminiResponse = z.object({
   candidates: z
@@ -66,10 +69,10 @@ export async function askDirector(
       : 'Visually judge ONLY the final image against the brief and preceding style references. Use concrete visual evidence. Give each criterion an integer 0–100. Typography is null only when lettering is out of scope. Weights: ' +
         JSON.stringify(weights) +
         '. Flag incorrect copy, facts, missing assets, distorted forms, copying or prohibited patterns as hard failures. Specify what to preserve and one actionable correction. Never claim to see absent details.',
-    !planning && task.proof
+    studioEnabled && !planning && task.proof
       ? task.proof +
         ' Evaluate the composed piece, including exact copy, typographic hierarchy, contrast, collisions and focal point. Score typography. Give concrete evidence. If needed, return composition to correct the next layout. Keep change and preserve limited to the background image. Never request baked-in text.'
-      : studio
+      : studioEnabled && studio
         ? 'Studio mode overrides the copy instructions above. Plan and judge only original background artwork. For each plan include composition. Choose headline and supporting typefaces from the schema using the brief and reference typography. Vary hierarchy, scale and anchor to complement each concept. Use offer emphasis for a prominent price or discount. Leave quiet space at that anchor. Omit all copy and logos from image prompts. Studio adds those separately. Their absence is correct. Score typography null.'
         : '',
     gemini

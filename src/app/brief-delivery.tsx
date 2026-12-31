@@ -9,6 +9,7 @@ import {
   type Asset,
 } from '@/lib/portable'
 import type { Files } from '@/lib/brief-files'
+import { studioEnabled } from '@/lib/features'
 import { starters } from '@/lib/directions'
 import { request } from './client'
 import { BriefCopyButton, useAction } from './shared'
@@ -57,9 +58,10 @@ export function BriefDelivery({
   const [attempt, retry] = useState(0)
   const { pending, error, run } = useAction()
   // The editor only needs production originals. Keep the complete manifest in the brief.
-  const inputs = onStudioClose
-    ? brief.assets.filter((a) => production(a) && a.original && !a.still)
-    : brief.assets
+  const inputs =
+    studioEnabled && onStudioClose
+      ? brief.assets.filter((a) => production(a) && a.original && !a.still)
+      : brief.assets
   const key = JSON.stringify([attempt, inputs])
   useEffect(() => {
     if (!JSON.parse(key)[1].length) return
@@ -164,7 +166,7 @@ export function BriefDelivery({
       download(output, base + (zip ? '.zip' : '.pdf'), zip ? 'application/zip' : 'application/pdf')
     })
   }
-  const launch = (
+  const launch = studioEnabled && (
     <>
       <button
         type="button"
@@ -180,7 +182,7 @@ export function BriefDelivery({
       )}
     </>
   )
-  if (onStudioClose)
+  if (studioEnabled && onStudioClose)
     return ready ? (
       <Suspense fallback={<span role="status">Opening Studio…</span>}>
         <Studio brief={brief} files={files ?? emptyFiles} briefId={briefId} close={onStudioClose} />

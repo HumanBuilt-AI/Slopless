@@ -1,3 +1,4 @@
+import { studioEnabled } from '@/lib/features'
 import { studioBrief } from '@/lib/studio-brief'
 import type { Portable } from '@/lib/portable'
 import { BriefDelivery } from './brief-delivery'
@@ -168,14 +169,16 @@ export function SavedBriefView({
             </BriefDelivery>
           ) : (
             <>
-              <button
-                className="btn"
-                type="button"
-                onClick={() => edit(studioBrief(brief, library))}
-              >
-                Open in Studio
-              </button>
-              {editing && (
+              {studioEnabled && (
+                <button
+                  className="btn"
+                  type="button"
+                  onClick={() => edit(studioBrief(brief, library))}
+                >
+                  Open in Studio
+                </button>
+              )}
+              {studioEnabled && editing && (
                 <BriefDelivery
                   briefId={brief.id}
                   brief={editing}
