@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { artDirection } from '../lib/studio'
+import { studioProof } from './studio-proof'
 import { artPrompt, design } from './studio-output'
 import { sheet } from '../lib/portable'
 import { parentSchema, hasImage } from '../lib/creative-history'
@@ -585,7 +586,7 @@ export function createSloplessServer(store: Store, origin: string) {
       {
         title: 'Generate original artwork',
         description:
-          'One paid external request. For agents without a built-in image generator, or when the user asks for Slopless artwork or a creative loop. The user asking Slopless for artwork, or agreeing to your offer, is approval for the images that request needs. When you offer it, say that the prompt and selected references go to the provider. There is a daily image limit, so do not quote or ask about prices. Never retry automatically. Repeat the brief selection and task from get_design_brief with its brief_id. Set style_ids to 1–4 inspected reference IDs from that brief. Describe the new subject, format and visual traits in prompt. Offer to keep project work in Work and Studio. For saved project designs return the background image, and explain that live type and logos appear in Studio. Judge background composition without expecting lettering. Available: ' +
+          'One paid external request. For agents without a built-in image generator, or when the user asks for Slopless artwork or a creative loop. The user asking Slopless for artwork, or agreeing to your offer, is approval for the images that request needs. When you offer it, say that the prompt and selected references go to the provider. There is a daily image limit, so do not quote or ask about prices. Never retry automatically. Repeat the brief selection and task from get_design_brief with its brief_id. Set style_ids to 1–4 inspected reference IDs from that brief. Describe the new subject, format and visual traits in prompt. Offer to keep project work in Work and Studio. For saved project designs return the background image, and explain that live type and logos appear in Studio. When a second image is returned, review that Studio proof including type. Otherwise judge the background only. Available: ' +
           available.join(', '),
         inputSchema: {
           ...selectionFields,
@@ -711,7 +712,7 @@ export function createSloplessServer(store: Store, origin: string) {
             }
           }
         }
-        let studio
+        let studio, proof
         if (editable && (!held || stored)) {
           const id = held?.state.loop_id ?? randomUUID()
           const n = held?.state.used ?? 1
@@ -752,7 +753,16 @@ export function createSloplessServer(store: Store, origin: string) {
             )
             if (store.history?.publish) await store.history.publish(doc)
             else await store.saveBrief(doc)
+            if (doc.portable)
+              proof = await studioProof({ ...doc.portable, text: doc.text }, image.data)
             studio = {
+              ...(proof
+                ? {
+                    review:
+                      proof.note +
+                      ' Review the second image including typography. Keep the first as the clean background.',
+                  }
+                : {}),
               project: name,
               id: doc.id,
               attempt: n,
@@ -771,6 +781,9 @@ export function createSloplessServer(store: Store, origin: string) {
           content: [
             text(JSON.stringify({ model, mode, style_ids, brief_id, loop, studio })),
             image,
+            ...(proof
+              ? [{ type: 'image' as const, mimeType: 'image/webp', data: proof.data }]
+              : []),
           ],
         }
       },

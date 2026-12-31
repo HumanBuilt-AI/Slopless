@@ -52,6 +52,31 @@ export function paint(canvas: HTMLCanvasElement, b: Board, copy: string[], image
       ctx.fillRect(0, 0, w, h)
     }
   } else if (b.art) problems.push('Background unavailable')
+  const boxes = textLayers(ctx, b, copy)
+  const logo = images.get(b.logo)
+  if (logo) {
+    const x = (b.mark.x * w) / 100,
+      y = (b.mark.y * h) / 100,
+      a = (b.mark.size * w) / 100,
+      d = (a * logo.naturalHeight) / logo.naturalWidth
+    ctx.drawImage(logo, x, y, a, d)
+    boxes.push({ x, y, r: x + a, bottom: y + d, index: -1 })
+  } else if (b.logo) problems.push('Logo unavailable')
+  for (const [k, a] of boxes.entries()) {
+    if (a.x < 0 || a.y < 0 || a.r > w || a.bottom > h) problems.push('Content outside canvas')
+    if (boxes.slice(0, k).some((z) => a.x < z.r && a.r > z.x && a.y < z.bottom && a.bottom > z.y))
+      problems.push('Check overlap')
+  }
+  return { boxes, warning: [...new Set(problems)].join(' · ') }
+}
+
+export function textLayers(
+  ctx: CanvasRenderingContext2D,
+  b: Board,
+  copy: string[],
+  visit?: (index: number, text: string, x: number, y: number) => void,
+) {
+  const { width: w, height: h } = b
   const boxes: { x: number; y: number; r: number; bottom: number; index: number }[] = []
   let nextX = 0
   let previousSize = 0
@@ -73,7 +98,8 @@ export function paint(canvas: HTMLCanvasElement, b: Board, copy: string[], image
         : '800 ' + l.size + 'px ' + l.font
     ctx.letterSpacing = l.tracking + 'px'
     ctx.fillStyle = l.color
-    ctx.fillText(t, x, y)
+    if (visit) visit(k, t, x, y)
+    else ctx.fillText(t, x, y)
     const m = ctx.measureText(t)
     nextX = x + ctx.measureText(t + ' ').width
     previousSize = l.size
@@ -85,19 +111,5 @@ export function paint(canvas: HTMLCanvasElement, b: Board, copy: string[], image
       index: k,
     })
   })
-  const logo = images.get(b.logo)
-  if (logo) {
-    const x = (b.mark.x * w) / 100,
-      y = (b.mark.y * h) / 100,
-      a = (b.mark.size * w) / 100,
-      d = (a * logo.naturalHeight) / logo.naturalWidth
-    ctx.drawImage(logo, x, y, a, d)
-    boxes.push({ x, y, r: x + a, bottom: y + d, index: -1 })
-  } else if (b.logo) problems.push('Logo unavailable')
-  for (const [k, a] of boxes.entries()) {
-    if (a.x < 0 || a.y < 0 || a.r > w || a.bottom > h) problems.push('Content outside canvas')
-    if (boxes.slice(0, k).some((z) => a.x < z.r && a.r > z.x && a.y < z.bottom && a.bottom > z.y))
-      problems.push('Check overlap')
-  }
-  return { boxes, warning: [...new Set(problems)].join(' · ') }
+  return boxes
 }

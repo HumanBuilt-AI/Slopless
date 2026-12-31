@@ -1,6 +1,7 @@
+import { review } from './studio-review'
 import { Art } from './creative-history'
 import { smaller } from './clip'
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import type { Portable } from '@/lib/portable'
 import type { Files } from '@/lib/brief-files'
@@ -56,6 +57,49 @@ function Editor({ brief, files, briefId, close }: Props) {
     line = b.lines[layer],
     item = line ?? b.mark
   const latest = store?.latest ?? store?.list.length ?? 0
+  const [reportCard, showReport] = useState<{
+    result: NonNullable<ReturnType<typeof review>>
+    copy: string[]
+  }>()
+  const checked = useRef(false)
+  const result = reportCard?.copy === doc.copy ? reportCard.result : undefined
+  const applied = !!result && result.proposal === b
+  const visible = result && (result.original === b || applied) ? result : undefined
+  function evaluate(auto = false) {
+    try {
+      const report = review(b, doc.copy, pictures)
+      if (!report) {
+        if (!auto) fail('Load the background and logo before reviewing.')
+        return
+      }
+      checked.current = true
+      showReport({ result: report, copy: doc.copy })
+      if (auto && report.proposal) {
+        remember([doc])
+        set({ ...doc, boards: [report.proposal] })
+      }
+    } catch {
+      checked.current = true
+      fail('Layout review unavailable. You can still edit the poster.')
+    }
+  }
+  // Only a fresh, generated single-board seed can be refined automatically.
+  // Never replace a saved revision, a restored layout or a manual edit.
+  useLayoutEffect(() => {
+    if (
+      ready &&
+      !checked.current &&
+      !dirty &&
+      !latest &&
+      !error &&
+      !past.length &&
+      !future.length &&
+      brief.studio?.reviewOnOpen &&
+      doc.boards.length === 1 &&
+      (!briefId || store)
+    )
+      evaluate(true)
+  }, [ready, pictures, dirty, latest, error, brief, doc, past, future, store, briefId])
   function exit() {
     if (!saving && (!dirty || window.confirm('Close Studio and discard unsaved edits?'))) close()
   }
@@ -87,7 +131,7 @@ function Editor({ brief, files, briefId, close }: Props) {
         }
       }
       if (!active) return
-      show(imgs)
+      show((old) => new Map([...old, ...imgs]))
       try {
         if (briefId) {
           const s = await revisions(briefId)
@@ -624,6 +668,44 @@ function Editor({ brief, files, briefId, close }: Props) {
             </small>
           </div>
           <div className="ssSide">
+            <section className="ssReview" aria-label="Layout review">
+              <button type="button" onClick={() => evaluate()} disabled={compare}>
+                Review layout
+              </button>
+              {visible && (
+                <div aria-live="polite">
+                  <strong>
+                    {applied
+                      ? 'Layout refined'
+                      : visible.issues.length
+                        ? 'Review notes'
+                        : 'Layout checked'}
+                  </strong>
+                  {!visible.issues.length && <p>No clipping, overlap or low contrast detected.</p>}
+                  {visible.issues.map((item) => (
+                    <p key={item}>
+                      {applied && !visible.remaining.includes(item) ? 'Fixed · ' : ''}
+                      {item}
+                    </p>
+                  ))}
+                  {visible.proposal && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const boards = doc.boards.slice()
+                        boards[index] = applied ? visible.original : visible.proposal!
+                        remember([...past.slice(-39), doc])
+                        redo([])
+                        set({ ...doc, boards })
+                        mark(true)
+                      }}
+                    >
+                      {applied ? 'Restore original' : 'Apply refinement'}
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
             <h3>Shared copy</h3>
             <p>Press Enter to split a line.</p>
             {doc.copy.map((t, k) => (

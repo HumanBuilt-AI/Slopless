@@ -15,7 +15,7 @@ import { createSloplessServer } from '../src/mcp/server'
 import { tick } from '../src/mcp/worker'
 import { read, save, status } from '../src/mcp/creative-loop'
 
-async function fixture(t: TestContext) {
+async function fixture(t: TestContext, task = 'Make a botanical print') {
   simulateBudget(t)
   Object.assign(process.env, {
     SLOPLESS_IMAGE_USERS: 'local',
@@ -46,7 +46,7 @@ async function fixture(t: TestContext) {
   }
   const selection = {
     project: 'Studio site',
-    task: 'Make a botanical print',
+    task,
     reference_ids: ['example-forma'],
   }
   const { brief_id } = await tool('get_design_brief', selection)
@@ -750,4 +750,45 @@ test('missing credentials or invalid Gemini output never triggers a Claude retry
   assert.equal(await tick(worker(), loop), 'interrupted')
   assert.equal(await tick(worker(), loop), 'idle')
   assert.equal(calls, 1)
+})
+
+test('the director reviews a Studio proof, then revises editable type without changing the clean source', async (t) => {
+  const { db, start, worker } = await fixture(t, 'Poster saying “Spring sale”')
+  const id = await start({ concepts: 1, refinements: 1, max_calls: 2, target: 100 })
+  const data = await sharp({
+    create: { width: 512, height: 512, channels: 3, background: 'white' },
+  })
+    .jpeg()
+    .toBuffer()
+  let count = 0
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    count++
+    if (url.includes('openai.com')) {
+      if (count === 4)
+        assert.equal(
+          Buffer.from(
+            await (init.body as FormData)
+              .getAll('image[]')
+              .map((x) => x as File)[0]
+              .arrayBuffer(),
+          ).toString('base64'),
+          await db.history!.image(id, 1),
+        )
+      return Response.json({ data: [{ b64_json: data.toString('base64') }] })
+    }
+    if (count === 1) return answer({ concepts: [concepts[0]] }, true)
+    const body = JSON.parse(String(init.body))
+    assert.match(body.system, /Studio composition proof/)
+    assert.notEqual(body.messages[0].content.at(-1).source.data, await db.history!.image(id, 1))
+    return answer({
+      ...critique,
+      composition: concepts[1].composition,
+      scores: { ...critique.scores, typography: 76 },
+    })
+  })
+  for (const stage of ['planned', 'generated', 'reviewed', 'generated'])
+    assert.equal(await tick(worker()), stage)
+  assert.equal(count, 4)
+  const d = (await db.briefs())!.find((x) => x.source?.attempt === 2)!
+  assert.equal((await db.brief(d.id)).portable?.studio?.layout.boards[0].lines[0].font, 'Georgia')
 })

@@ -1,3 +1,4 @@
+import { studioProof } from './studio-proof'
 import { artPrompt, design } from './studio-output'
 import type { CreativeHistory, Session } from '../lib/creative-history'
 import { digest, type LoopStore } from '../lib/store'
@@ -34,7 +35,7 @@ async function nextImage(s: Snapshot['state'], session: Session, history: Creati
     origin = step.from
   }
   return {
-    composition: concepts[origin - 1]?.composition,
+    composition: review.composition ?? request.composition ?? concepts[origin - 1]?.composition,
     name: ('Refinement ' + (s.used - s.concepts + 1) + ' · ' + (request.name ?? '#' + n)).slice(
       0,
       90,
@@ -116,6 +117,7 @@ export async function tick(db: WorkerStore, expectedLoop?: string) {
           prompt: art.prompt,
           name: art.name,
           rationale: art.rationale,
+          composition: art.composition,
           mode: art.source ? 'edit' : 'generate',
         },
         row.revision,
@@ -164,12 +166,31 @@ export async function tick(db: WorkerStore, expectedLoop?: string) {
     worker.since = Date.now()
     worker.calls++
     claim = await save(loops, row.revision, s)
+    // Use the same plan and crop as publication without sending a second request.
+    let proof
+    if (document && image && request?.kind === 'request') {
+      const published = await design(
+        document,
+        s.loop_id,
+        s.used,
+        image,
+        request.name,
+        request.composition,
+      ).catch(() => undefined)
+      if (published?.portable)
+        proof = await studioProof({ ...published.portable, text: published.text }, image)
+    }
     const { value, usage } = await askDirector(
       worker.model,
       session.brief.text,
       images,
       image && request?.kind === 'request'
-        ? { kind: 'review', image, prompt: request.prompt }
+        ? {
+            kind: 'review',
+            image: proof?.data ?? image,
+            proof: proof?.note,
+            prompt: request.prompt,
+          }
         : { kind: 'plan', count: s.concepts },
       !!document,
     )

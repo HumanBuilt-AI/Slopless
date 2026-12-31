@@ -83,6 +83,7 @@ export async function design(
   const { lines, styles, shade, shadeEdge } = compose(p, plan, width, height, pixels, !!logo)
   const studio = studioDocument.parse({
     version: 1,
+    reviewOnOpen: true,
     source,
     layout: {
       copy: lines,
