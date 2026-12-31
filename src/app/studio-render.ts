@@ -42,16 +42,30 @@ export function paint(canvas: HTMLCanvasElement, b: Board, copy: string[], image
     ctx.drawImage(bg, (w - a) / 2, (h - d) / 2, a, d)
   } else if (b.art) problems.push('Background unavailable')
   const boxes: { x: number; y: number; r: number; bottom: number; index: number }[] = []
+  let nextX = 0
+  let previousSize = 0
   b.lines.forEach((l, k) => {
-    const x = (l.x * w) / 100,
+    const inline = k > 0 && l.inlineGap !== undefined
+    const x = (l.x * w) / 100 + (inline ? nextX + previousSize * (l.inlineGap ?? 0) : 0),
       y = (l.y * h) / 100,
       t = copy[k]
-    if (!t) return
-    ctx.font = '800 ' + l.size + 'px ' + l.font
+    if (!t) {
+      if (!inline) {
+        nextX = x
+        previousSize = 0
+      }
+      return
+    }
+    ctx.font =
+      l.font === 'Bricolage Poster'
+        ? l.size + 'px "Bricolage Poster"'
+        : '800 ' + l.size + 'px ' + l.font
     ctx.letterSpacing = l.tracking + 'px'
     ctx.fillStyle = l.color
     ctx.fillText(t, x, y)
     const m = ctx.measureText(t)
+    nextX = x + ctx.measureText(t + ' ').width
+    previousSize = l.size
     boxes.push({
       x: x - m.actualBoundingBoxLeft,
       y: y - m.actualBoundingBoxAscent,

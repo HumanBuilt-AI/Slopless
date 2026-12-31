@@ -225,3 +225,9 @@ dialog.sloStudio {
   font: 14px/1.4 system-ui;
   min-height: 40px;
 }
+@font-face {
+  font-family: 'Bricolage Poster';
+  src: url('/fonts/bricolage-poster.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}

@@ -63,6 +63,14 @@ function Editor({ brief, files, briefId, close }: Props) {
     d.showModal()
     let active = true
     async function init() {
+      // Canvas does not wait for web fonts. Repaint only after the face is ready.
+      try {
+        const faces = await document.fonts.load('100px "Bricolage Poster"')
+        if (!faces.length) throw Error()
+      } catch {
+        if (active)
+          fail('Bricolage Poster could not load. Reload before exporting designs that use it.')
+      }
       const imgs: Pictures = new Map()
       for (const a of originalAssets(brief, files)) {
         const type =
@@ -329,6 +337,7 @@ function Editor({ brief, files, briefId, close }: Props) {
                   toggle(false)
                 }}
               >
+                {a.title && <strong style={{ display: 'block' }}>{a.title}</strong>}
                 {n + 1} · {a.width} × {a.height}
               </button>
             ))}
@@ -546,7 +555,7 @@ function Editor({ brief, files, briefId, close }: Props) {
                         }
                       }}
                     />
-                    Poster {n + 1}
+                    {a.title || 'Poster ' + (n + 1)}
                   </button>
                 ))}
               </div>
@@ -625,7 +634,12 @@ function Editor({ brief, files, briefId, close }: Props) {
                       const step = (110 * l.size) / board.height
                       for (const other of board.lines.slice(k + 1))
                         if (other.y > l.y) other.y = Math.min(100, other.y + step)
-                      board.lines.splice(k + 1, 0, { ...l, y: Math.min(98, l.y + step) })
+                      board.lines.splice(k + 1, 0, {
+                        ...l,
+                        x: l.inlineGap === undefined ? l.x : 6,
+                        inlineGap: undefined,
+                        y: Math.min(98, l.y + step),
+                      })
                     }
                   })
                   pick(k + 1)
@@ -659,7 +673,14 @@ function Editor({ brief, files, briefId, close }: Props) {
                 onClick={() => {
                   change((_, d) => {
                     d.copy.splice(layer, 1)
-                    d.boards.forEach((a) => a.lines.splice(layer, 1))
+                    d.boards.forEach((a) => {
+                      const removed = a.lines.splice(layer, 1)[0]
+                      const next = a.lines[layer]
+                      if (next?.inlineGap !== undefined && removed.inlineGap === undefined) {
+                        next.x = removed.x
+                        delete next.inlineGap
+                      }
+                    })
                   })
                   pick(0)
                 }}
@@ -685,9 +706,11 @@ function Editor({ brief, files, briefId, close }: Props) {
                     change((a) => (a.lines[layer].font = e.target.value as typeof line.font))
                   }
                 >
-                  {['system-ui', 'Arial', 'Georgia', 'Impact', 'monospace'].map((f) => (
-                    <option key={f}>{f}</option>
-                  ))}
+                  {['system-ui', 'Bricolage Poster', 'Arial', 'Georgia', 'Impact', 'monospace'].map(
+                    (f) => (
+                      <option key={f}>{f}</option>
+                    ),
+                  )}
                 </select>
                 <input
                   type="color"
@@ -717,7 +740,7 @@ function Editor({ brief, files, briefId, close }: Props) {
                     change((a) => {
                       const c = document.createElement('canvas'),
                         l = a.lines[layer]
-                      l.x = 6
+                      if (l.inlineGap === undefined) l.x = 6
                       let lo = 1,
                         hi = 4096
                       for (let n = 0; n < 15; n++) {
@@ -747,7 +770,11 @@ function Editor({ brief, files, briefId, close }: Props) {
               1,
               line ? 4096 : 100,
             )}
-            {number('X (%)', item.x, (a, v) => ((a.lines[layer] ?? a.mark).x = v))}
+            {number(
+              line?.inlineGap !== undefined ? 'Word offset (%)' : 'X (%)',
+              item.x,
+              (a, v) => ((a.lines[layer] ?? a.mark).x = v),
+            )}
             {number('Y (%)', item.y, (a, v) => ((a.lines[layer] ?? a.mark).y = v))}
             {number('Width (px)', b.width, (a, v) => (a.width = Math.round(v)), 64, 4096)}
             {number('Height (px)', b.height, (a, v) => (a.height = Math.round(v)), 64, 4096)}
