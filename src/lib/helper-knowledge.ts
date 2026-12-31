@@ -1,19 +1,30 @@
+import { studioEnabled } from './features'
+
 // What the helper knows. Each topic answers on its own, so it can be shown word for word when
 // no AI model is configured, and the whole set is given to the model when one is.
 // Update the matching topic whenever a feature, label or setup step changes.
 export type Topic = { id: string; title: string; also: string; text: string }
 
 export const topics: Topic[] = [
-  {
-    id: 'studio',
-    title: 'Edit a design in Studio',
-    also: 'poster text conversational edit words typography preview apply undo layout',
-    text: `Open a project, choose **Studio**, and open a design. Use **Edit with words** below the canvas. Try “Make the offer bigger” or “Move line 1 down 3%”. Select **Preview**, then **Apply edit** or **Cancel**. Follow up with “Move it left” to adjust the same layer. **Undo** reverses one applied request. Choose **Save revision** to keep it.
+  studioEnabled
+    ? {
+        id: 'studio',
+        title: 'Edit a design in Studio',
+        also: 'poster text conversational edit words typography preview apply undo layout',
+        text: `Open a project, choose **Studio**, and open a design. Use **Edit with words** below the canvas. Try “Make the offer bigger” or “Move line 1 down 3%”. Select **Preview**, then **Apply edit** or **Cancel**. Follow up with “Move it left” to adjust the same layer. **Undo** reverses one applied request. Choose **Save revision** to keep it.
 
 Formatting applies to the active poster unless you select all posters. The wording is shared. Use “Change line 1 to "Winter sale"” to replace a line. Text and logos embedded in the background cannot be edited independently.
 
 Local edits stay in the browser. With **Use AI** selected, previewing sends a reduced poster image, text and layer details, your request and up to three recent requests to OpenAI. AI editing requires available spending capacity.`,
-  },
+      }
+    : {
+        id: 'generate-artwork',
+        title: 'Generate artwork with a coding agent',
+        also: 'image production poster generate_artwork save_history final artwork',
+        text: `Connect your coding agent to Slopless through MCP. Ask the agent to get the project brief, inspect the references and prepare the full design, including any exact wording. Ask it to show you the plan before generating.
+
+If your account has **generate_artwork**, each generation sends the prompt and chosen references to the provider and uses a paid request. Tell the agent if you want it to save the result in **Work**. You can also copy or download the brief and use it in your own workflow.`,
+      },
   // Slopless
   {
     id: 'slopless',

@@ -1,3 +1,4 @@
+import { studioEnabled } from '../src/lib/features'
 import { simulateBudget } from './spending-fixture'
 import { historyRequest } from '../src/lib/creative-history'
 import assert from 'node:assert/strict'
@@ -90,6 +91,15 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   assert.equal(await artwork(await connect('owner', true)), undefined)
   const client = await connect('owner')
   assert.equal((await artwork(client))?.annotations?.readOnlyHint, false)
+  if (!studioEnabled) {
+    const tools = (await client.listTools()).tools
+    for (const name of ['generate_artwork', 'start_creative_loop', 'review_creative_round']) {
+      const tool = tools.find((t) => t.name === name)!
+      assert.ok(tool)
+      assert.doesNotMatch(JSON.stringify(tool), /Studio|background-only/i)
+      assert.ok(!('composition' in (tool.inputSchema.properties ?? {})))
+    }
+  }
   const selection = {
     task: 'Make a botanical print',
     expected_library: 'hosted',
@@ -107,7 +117,7 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
     style_ids: selection.reference_ids,
     provider: 'openai',
     approved: true,
-    prompt: 'A pea shoot',
+    prompt: 'A pea shoot poster with the words “Spring sale”',
     mode: 'generate',
   }
   const call = async (changes: object) =>
@@ -120,6 +130,11 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
     assert.equal(url, 'https://api.openai.com/v1/images/edits')
     assert.ok(init.body instanceof FormData)
     assert.equal(init.body.getAll('image[]').length, 1)
+    if (!studioEnabled) {
+      const prompt = String(init.body.get('prompt'))
+      assert.ok(prompt.includes(request.prompt))
+      assert.doesNotMatch(prompt, /Generate only the background artwork|reserved for Studio/)
+    }
     return Response.json({ data: [{ b64_json: jpeg.toString('base64') }] })
   })
   for (const invalid of [
@@ -181,8 +196,13 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   assert.equal(pair.filter((r) => !r.isError).length, 1)
   assert.equal(calls, 2)
   const generated = (await db.briefs())!
-  assert.equal(generated.length, 1)
-  assert.deepEqual(generated[0].source, { id: loop_id, attempt: 1 })
+  if (studioEnabled) {
+    assert.equal(generated.length, 1)
+    assert.deepEqual(generated[0].source, { id: loop_id, attempt: 1 })
+  } else {
+    assert.deepEqual(generated, [])
+    assert.ok(await history.image(String(loop_id), 1))
+  }
   const fresh = await connect('owner')
   const resumed = CallToolResultSchema.parse(
     await fresh.callTool({ name: 'creative_loop_status', arguments: {} }),
@@ -263,7 +283,7 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   assert.equal((await history.list(0)).length, 1)
   assert.equal((await history.get(saved.id))?.choice?.pick, 2)
   assert.equal(await localStore(join(dir, 'other')).history!.get(saved.id), null)
-  assert.equal((await db.briefs())!.length, 3)
+  assert.equal((await db.briefs())!.length, studioEnabled ? 3 : 0)
   const branch_from = { loop_id: saved.id, attempt: 1 }
   await tool('start_creative_loop', { ...start, branch_from }, false)
   await tool(
@@ -295,16 +315,37 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   const direct = await call({ save_history: true })
   assert.ok(!direct.isError)
   const designs = (await db.briefs())!
-  assert.equal(designs.length, 4)
-  const standalone = designs.find((d) => d.source?.id !== loop_id)!
-  assert.ok(await history.image(standalone.source!.id, 1))
   assert.equal(calls, 6)
-  const outage = t.mock.method(history as Required<typeof history>, 'publish', async () => {
-    throw Error('Studio offline')
-  })
+  if (studioEnabled) {
+    assert.equal(designs.length, 4)
+    const standalone = designs.find((d) => d.source?.id !== loop_id)!
+    assert.ok(await history.image(standalone.source!.id, 1))
+  } else {
+    assert.deepEqual(designs, [])
+    assert.equal(direct.content.length, 2)
+    const info = direct.content[0]
+    assert.ok(info.type === 'text')
+    const details = JSON.parse(info.text)
+    assert.equal(details.studio, undefined)
+    assert.equal(details.work.project, selection.project)
+    assert.equal(details.work.attempt, 1)
+    const original = direct.content[1]
+    assert.ok(original.type === 'image')
+    assert.equal(await history.image(details.work.id, 1), original.data)
+  }
+  const outage = studioEnabled
+    ? t.mock.method(history as Required<typeof history>, 'publish', async () => {
+        throw Error('Studio offline')
+      })
+    : t.mock.method(history, 'add', async () => {
+        throw Error('Work offline')
+      })
   const recovered = await call({ save_history: true })
   assert.ok(!recovered.isError)
-  assert.match(JSON.stringify(recovered.content[0]), /Background saved in Work/)
+  assert.match(
+    JSON.stringify(recovered.content[0]),
+    studioEnabled ? /Background saved in Work/ : /Work save failed.*Do not regenerate/,
+  )
   assert.equal(recovered.content[1].type, 'image')
   assert.equal(calls, 7)
   outage.mock.restore()

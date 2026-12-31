@@ -1,3 +1,4 @@
+import { studioEnabled } from '../src/lib/features'
 import { ledger } from '../src/lib/spending'
 import { simulateBudget } from './spending-fixture'
 import assert from 'node:assert/strict'
@@ -105,13 +106,17 @@ const concepts = [
   { name: 'Ink', prompt: 'Botanical linocut', rationale: 'Organic edges from the print' },
   {
     name: 'Dawn',
-    composition: {
-      headline: 'Georgia',
-      supporting: 'Arial',
-      anchor: 'bottom left',
-      scale: 'bold',
-      emphasis: 'headline',
-    },
+    ...(studioEnabled
+      ? {
+          composition: {
+            headline: 'Georgia',
+            supporting: 'Arial',
+            anchor: 'bottom left',
+            scale: 'bold',
+            emphasis: 'headline',
+          },
+        }
+      : {}),
     prompt: 'Documentary photograph',
     rationale: 'Natural light from the reference',
   },
@@ -211,11 +216,16 @@ test('a separate worker plans, critiques actual WebPs, edits the best eligible s
   const session = await db.history!.get(id)
   assert.equal(session?.events.length, 10)
   const designs = (await db.briefs())!
-  assert.deepEqual(designs.map((d) => d.source?.attempt).sort(), [1, 2, 3])
-  assert.ok(designs.every((d) => d.source?.id === id))
-  for (const d of designs.filter((d) => d.source!.attempt >= 2)) {
-    const saved = await db.brief(d.id)
-    assert.equal(saved.portable?.studio?.layout.boards[0].lines[0].font, 'Georgia')
+  if (studioEnabled) {
+    assert.deepEqual(designs.map((d) => d.source?.attempt).sort(), [1, 2, 3])
+    assert.ok(designs.every((d) => d.source?.id === id))
+    for (const d of designs.filter((d) => d.source!.attempt >= 2)) {
+      const saved = await db.brief(d.id)
+      assert.equal(saved.portable?.studio?.layout.boards[0].lines[0].font, 'Georgia')
+    }
+  } else {
+    assert.deepEqual(designs, [])
+    assert.equal(session?.brief.studio, undefined)
   }
   assert.equal(session?.events.filter((e) => e.kind === 'request').at(-1)?.from, 2)
   assert.deepEqual(session?.events.filter((e) => e.kind === 'review').at(-1)?.claudeTokens, {
@@ -752,7 +762,7 @@ test('missing credentials or invalid Gemini output never triggers a Claude retry
   assert.equal(calls, 1)
 })
 
-test('the director reviews a Studio proof, then revises editable type without changing the clean source', async (t) => {
+test('the director reviews the delivered artwork and refines from the retained source', async (t) => {
   const { db, start, worker } = await fixture(t, 'Poster saying “Spring sale”')
   const id = await start({ concepts: 1, refinements: 1, max_calls: 2, target: 100 })
   const data = await sharp({
@@ -764,6 +774,11 @@ test('the director reviews a Studio proof, then revises editable type without ch
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     count++
     if (url.includes('openai.com')) {
+      if (!studioEnabled)
+        assert.doesNotMatch(
+          String((init.body as FormData).get('prompt')),
+          /Generate only the background artwork/,
+        )
       if (count === 4)
         assert.equal(
           Buffer.from(
@@ -778,17 +793,29 @@ test('the director reviews a Studio proof, then revises editable type without ch
     }
     if (count === 1) return answer({ concepts: [concepts[0]] }, true)
     const body = JSON.parse(String(init.body))
-    assert.match(body.system, /Studio composition proof/)
-    assert.notEqual(body.messages[0].content.at(-1).source.data, await db.history!.image(id, 1))
+    const submitted = body.messages[0].content.at(-1).source.data
+    const source = await db.history!.image(id, 1)
+    if (!studioEnabled) {
+      assert.doesNotMatch(body.system, /Studio composition proof|Studio mode/)
+      assert.equal(submitted, source)
+    } else {
+      assert.match(body.system, /Studio composition proof/)
+      assert.notEqual(submitted, source)
+    }
     return answer({
       ...critique,
-      composition: concepts[1].composition,
+      ...(studioEnabled ? { composition: concepts[1].composition } : {}),
       scores: { ...critique.scores, typography: 76 },
     })
   })
   for (const stage of ['planned', 'generated', 'reviewed', 'generated'])
     assert.equal(await tick(worker()), stage)
   assert.equal(count, 4)
+  if (!studioEnabled) {
+    assert.deepEqual(await db.briefs(), [])
+    assert.ok(await db.history!.image(id, 2))
+    return
+  }
   const d = (await db.briefs())!.find((x) => x.source?.attempt === 2)!
   assert.equal((await db.brief(d.id)).portable?.studio?.layout.boards[0].lines[0].font, 'Georgia')
 })

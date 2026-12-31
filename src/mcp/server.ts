@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { studioEnabled } from '../lib/features'
 import { artDirection } from '../lib/studio'
 import { studioProof } from './studio-proof'
 import { artPrompt, design } from './studio-output'
@@ -368,7 +369,7 @@ export function createSloplessServer(store: Store, origin: string) {
   const guidance =
     'Use references as inspiration by default. In hybrid work assemble approved assets separately. ' +
     (available.length
-      ? 'For original artwork use your own built-in image generator if you have one. Otherwise offer generate_artwork and use it once the user agrees. Say that the prompt and selected references go to ' +
+      ? 'For Slopless generation or for generating artwork to keep in Work, use generate_artwork after approval. Respect the user’s choice of generator. Otherwise use your built-in image generator if available, or offer generate_artwork. Saving in Work requires separate consent. Before using generate_artwork, explain that the prompt and selected references go to ' +
         available.join(' or ') +
         '. Use another connected app only when the user names it. Inspect for similarity before use.'
       : 'Slopless generation is disabled. Use your own built-in image generator, or another connected app only when the user names it. Never silently substitute source artwork.')
@@ -430,7 +431,9 @@ export function createSloplessServer(store: Store, origin: string) {
             .boolean()
             .default(false)
             .describe(
-              'Only true with explicit consent to save in Work. Saved project attempts also create editable designs in Studio. Disclose both before starting. Generate backgrounds only and review without expecting type or logos.',
+              studioEnabled
+                ? 'Only true with explicit consent to save in Work. Saved project attempts also create editable designs in Studio. Disclose both before starting. Generate backgrounds only and review without expecting type or logos.'
+                : 'Only true with explicit consent to save the complete artwork and its history in Work.',
             ),
           branch_from: parentSchema
             .optional()
@@ -521,7 +524,7 @@ export function createSloplessServer(store: Store, origin: string) {
                 task: args.task,
                 direction: brief.direction.name,
                 text: brief.text,
-                ...(background && name ? { studio: brief.portable } : {}),
+                ...(studioEnabled && background && name ? { studio: brief.portable } : {}),
                 parent: branch_from,
                 references: style_ids.map((id) => ({
                   id,
@@ -565,7 +568,9 @@ export function createSloplessServer(store: Store, origin: string) {
         ...toolMetadata('Evaluate a creative loop image', internal),
         description:
           'After visually inspecting the actual output, submit evidence and scores for this attempt. Returns ranking, stopping decision and next step. Never score a missing image. Does not generate.',
-        inputSchema: reviewFields,
+        inputSchema: studioEnabled
+          ? reviewFields
+          : z.object(reviewFields).omit({ composition: true }).shape,
       },
       async (r) => output(await reviewRound(loops, r)),
     )
@@ -586,7 +591,11 @@ export function createSloplessServer(store: Store, origin: string) {
       {
         title: 'Generate original artwork',
         description:
-          'One paid external request. For agents without a built-in image generator, or when the user asks for Slopless artwork or a creative loop. The user asking Slopless for artwork, or agreeing to your offer, is approval for the images that request needs. When you offer it, say that the prompt and selected references go to the provider. There is a daily image limit, so do not quote or ask about prices. Never retry automatically. Repeat the brief selection and task from get_design_brief with its brief_id. Set style_ids to 1–4 inspected reference IDs from that brief. Describe the new subject, format and visual traits in prompt. Offer to keep project work in Work and Studio. For saved project designs return the background image, and explain that live type and logos appear in Studio. When a second image is returned, review that Studio proof including type. Otherwise judge the background only. Available: ' +
+          'One paid external request. For agents without a built-in image generator, or when the user asks for Slopless artwork or a creative loop. The user asking Slopless for artwork, or agreeing to your offer, is approval for the images that request needs. When you offer it, say that the prompt and selected references go to the provider. There is a daily image limit, so do not quote or ask about prices. Never retry automatically. Repeat the brief selection and task from get_design_brief with its brief_id. Set style_ids to 1–4 inspected reference IDs from that brief. Describe the new subject, format and visual traits in prompt. ' +
+          (studioEnabled
+            ? 'Offer to keep project work in Work and Studio. For saved project designs return the background image, and explain that live type and logos appear in Studio. When a second image is returned, review that Studio proof including type. Otherwise judge the background only.'
+            : 'Request the complete artwork including exact required copy and brand details from the brief. Offer to keep the result in Work.') +
+          ' Available: ' +
           available.join(', '),
         inputSchema: {
           ...selectionFields,
@@ -594,7 +603,9 @@ export function createSloplessServer(store: Store, origin: string) {
             .boolean()
             .optional()
             .describe(
-              'Standalone project only. Set true with explicit consent to keep the background in Work and an editable design in Studio. Loops inherit their original choice.',
+              studioEnabled
+                ? 'Standalone project only. Set true with explicit consent to keep the background in Work and an editable design in Studio. Loops inherit their original choice.'
+                : 'Standalone project only. Set true with explicit consent to keep the artwork in Work. Loops inherit their original choice.',
             ),
           loop_id: loopStep.loop_id.optional(),
           attempt: loopStep.attempt.optional(),
@@ -604,11 +615,15 @@ export function createSloplessServer(store: Store, origin: string) {
             .describe(
               'Only true after the user confirms this specific attempt for an each-checkpoint loop.',
             ),
-          composition: artDirection
-            .optional()
-            .describe(
-              'For every saved Studio design choose headline and supporting fonts, emphasis, scale and quiet corner based on the project direction, exact copy and inspected references. Keep the focal subject clear of this corner.',
-            ),
+          ...(studioEnabled
+            ? {
+                composition: artDirection
+                  .optional()
+                  .describe(
+                    'For every saved Studio design choose headline and supporting fonts, emphasis, scale and quiet corner based on the project direction, exact copy and inspected references. Keep the focal subject clear of this corner.',
+                  ),
+              }
+            : {}),
           concept_name: z
             .string()
             .trim()
@@ -677,17 +692,18 @@ export function createSloplessServer(store: Store, origin: string) {
               provider,
               style_ids,
               brief_id,
+              project: name,
               prompt,
               mode,
               name: concept_name,
             })
           : undefined
-        const editable = !!name && !!(held?.state.saved || save_history)
+        const retain = !!name && !!(held?.state.saved || save_history)
         let result
         try {
           result = await generate(
             provider,
-            editable ? artPrompt(prompt, brief.portable, composition) : prompt,
+            studioEnabled && retain ? artPrompt(prompt, brief.portable, composition) : prompt,
             images,
             fetch,
             undefined,
@@ -712,8 +728,8 @@ export function createSloplessServer(store: Store, origin: string) {
             }
           }
         }
-        let studio, proof
-        if (editable && (!held || stored)) {
+        let work, studio, proof
+        if (retain && (!held || stored)) {
           const id = held?.state.loop_id ?? randomUUID()
           const n = held?.state.used ?? 1
           try {
@@ -743,43 +759,49 @@ export function createSloplessServer(store: Store, origin: string) {
               ))
               if (!stored) throw Error('Work save failed.')
             }
-            const doc = await design(
-              brief.portable,
-              id,
-              n,
-              image.data,
-              concept_name || (held ? 'Attempt ' + n + ' · ' + args.task : undefined),
-              composition,
-            )
-            if (store.history?.publish) await store.history.publish(doc)
-            else await store.saveBrief(doc)
-            if (doc.portable)
-              proof = await studioProof({ ...doc.portable, text: doc.text }, image.data)
-            studio = {
-              ...(proof
-                ? {
-                    review:
-                      proof.note +
-                      ' Review the second image including typography. Keep the first as the clean background.',
-                  }
-                : {}),
-              project: name,
-              id: doc.id,
-              attempt: n,
-              background_only: true,
-              copy: doc.portable?.studio?.layout.copy,
+            if (!studioEnabled) {
+              work = { project: name, id, attempt: n }
+            } else {
+              const doc = await design(
+                brief.portable,
+                id,
+                n,
+                image.data,
+                concept_name || (held ? 'Attempt ' + n + ' · ' + args.task : undefined),
+                composition,
+              )
+              if (store.history?.publish) await store.history.publish(doc)
+              else await store.saveBrief(doc)
+              if (doc.portable)
+                proof = await studioProof({ ...doc.portable, text: doc.text }, image.data)
+              studio = {
+                ...(proof
+                  ? {
+                      review:
+                        proof.note +
+                        ' Review the second image including typography. Keep the first as the clean background.',
+                    }
+                  : {}),
+                project: name,
+                id: doc.id,
+                attempt: n,
+                background_only: true,
+                copy: doc.portable?.studio?.layout.copy,
+              }
             }
           } catch {
-            studio = {
+            const failure = {
               warning: stored
                 ? 'Background saved in Work. Studio save failed. Do not regenerate.'
                 : 'Image generated but Work save failed. Keep the returned image. Do not regenerate.',
             }
+            if (studioEnabled) studio = failure
+            else work = failure
           }
         }
         return {
           content: [
-            text(JSON.stringify({ model, mode, style_ids, brief_id, loop, studio })),
+            text(JSON.stringify({ model, mode, style_ids, brief_id, loop, work, studio })),
             image,
             ...(proof
               ? [{ type: 'image' as const, mimeType: 'image/webp', data: proof.data }]

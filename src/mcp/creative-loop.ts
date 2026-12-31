@@ -1,4 +1,5 @@
 import { artDirection, type ArtDirection } from '../lib/studio'
+import { studioEnabled } from '../lib/features'
 import {
   automation,
   directorProvider,
@@ -24,6 +25,7 @@ export const weights = {
 }
 const score = z.number().int().min(0).max(100)
 const ordinal = z.number().int().min(1).max(10)
+const projectOutput: 'background' | 'artwork' = studioEnabled ? 'background' : 'artwork'
 export const planFields = {
   action: z
     .enum(['preview', 'start'])
@@ -97,6 +99,7 @@ export type Plan = z.infer<z.ZodObject<typeof planFields>> & {
 const stateSchema = z.object({
   worker: automation.optional(),
   saved: z.boolean().optional(),
+  output: z.enum(['artwork', 'background']).optional(),
   loop_id: z.uuid(),
   brief_id: z.string().length(64),
   style_ids: z.array(z.string()).min(1).max(4),
@@ -244,6 +247,7 @@ export async function startLoop(
     max_calls,
     target,
     checkpoint,
+    ...(archive?.project ? { output: projectOutput } : {}),
   }
   const total = Math.min(max_calls, concepts + refinements)
   let worker: Automation | undefined
@@ -369,6 +373,7 @@ export async function reserve(
     loop_id?: string
     attempt?: number
     confirmed_now?: boolean
+    project?: string
     prompt?: string
     name?: string
     mode?: string
@@ -405,6 +410,10 @@ export async function reserve(
     throw Error(
       'Inactive or mismatched loop, brief, provider, references or attempt. Check creative_loop_status.',
     )
+  // Saved project loops created before the switch produced backgrounds.
+  // A new output mode needs a fresh approval, never a silent paid conversion.
+  if (s.saved && !s.worker && request.project && (s.output ?? 'background') !== projectOutput)
+    throw Error('Artwork output changed. Stop this loop and preview a new plan before approval.')
   if (s.checkpoint === 'each' && !request.confirmed_now)
     throw Error('Ask the user to confirm this individual attempt.')
   s.used++

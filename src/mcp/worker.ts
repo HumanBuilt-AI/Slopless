@@ -1,4 +1,5 @@
 import { studioProof } from './studio-proof'
+import { studioEnabled } from '../lib/features'
 import { artPrompt, design } from './studio-output'
 import type { CreativeHistory, Session } from '../lib/creative-history'
 import { digest, type LoopStore } from '../lib/store'
@@ -94,7 +95,9 @@ export async function tick(db: WorkerStore, expectedLoop?: string) {
     )
       return interrupt(row)
     const document = session.brief.studio
-    if (document && (!history.publish || document.project !== session.project))
+    // An existing layered run was approved for backgrounds only. Never spend
+    // another call changing its deliverable after a deployment.
+    if (document && (!studioEnabled || !history.publish || document.project !== session.project))
       return interrupt(row)
     const images = await Promise.all(
       s.style_ids.map(async (id, i) => {

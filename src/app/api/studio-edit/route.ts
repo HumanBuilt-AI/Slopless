@@ -1,3 +1,4 @@
+import { studioEnabled } from '@/lib/features'
 import { access, failure } from '@/lib/server'
 import { Problem } from '@/lib/model'
 import { directEdit } from '@/lib/studio-director'
@@ -6,6 +7,8 @@ export const runtime = 'nodejs'
 export const maxDuration = 60
 
 export async function POST(req: Request) {
+  if (!studioEnabled)
+    return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } })
   try {
     const store = await access(req)
     if (store.guest || !process.env.OPENAI_API_KEY)
