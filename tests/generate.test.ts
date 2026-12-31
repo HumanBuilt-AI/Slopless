@@ -180,6 +180,9 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   const pair = await Promise.all([call(step), call(step)])
   assert.equal(pair.filter((r) => !r.isError).length, 1)
   assert.equal(calls, 2)
+  const generated = (await db.briefs())!
+  assert.equal(generated.length, 1)
+  assert.deepEqual(generated[0].source, { id: loop_id, attempt: 1 })
   const fresh = await connect('owner')
   const resumed = CallToolResultSchema.parse(
     await fresh.callTool({ name: 'creative_loop_status', arguments: {} }),
@@ -260,6 +263,7 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   assert.equal((await history.list(0)).length, 1)
   assert.equal((await history.get(saved.id))?.choice?.pick, 2)
   assert.equal(await localStore(join(dir, 'other')).history!.get(saved.id), null)
+  assert.equal((await db.briefs())!.length, 3)
   const branch_from = { loop_id: saved.id, attempt: 1 }
   await tool('start_creative_loop', { ...start, branch_from }, false)
   await tool(
@@ -288,6 +292,22 @@ test('MCP exposes paid artwork only to enabled users and checks the brief before
   assert.equal((await tool('creative_loop_status', {})).phase, 'expired')
   assert.ok((await call({ ...step, loop_id: expiring.loop_id })).isError)
   assert.equal(calls, 5)
+  const direct = await call({ save_history: true })
+  assert.ok(!direct.isError)
+  const designs = (await db.briefs())!
+  assert.equal(designs.length, 4)
+  const standalone = designs.find((d) => d.source?.id !== loop_id)!
+  assert.ok(await history.image(standalone.source!.id, 1))
+  assert.equal(calls, 6)
+  const outage = t.mock.method(history as Required<typeof history>, 'publish', async () => {
+    throw Error('Studio offline')
+  })
+  const recovered = await call({ save_history: true })
+  assert.ok(!recovered.isError)
+  assert.match(JSON.stringify(recovered.content[0]), /Background saved in Work/)
+  assert.equal(recovered.content[1].type, 'image')
+  assert.equal(calls, 7)
+  outage.mock.restore()
   const interrupted = await tool('start_creative_loop', start)
   clock.mock.restore()
   t.mock.method(globalThis, 'fetch', async () => new Response('denied', { status: 429 }))

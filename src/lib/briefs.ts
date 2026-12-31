@@ -32,13 +32,14 @@ export type SavedBrief = BriefInput & { created: string }
 export type BriefSummary = Pick<
   SavedBrief,
   'id' | 'project' | 'title' | 'direction' | 'images' | 'created'
->
+> & { source?: { id: string; attempt: number } | null }
 export const summarize = (brief: SavedBrief): BriefSummary => ({
   id: brief.id,
   project: brief.project,
   title: brief.title,
   direction: brief.direction,
   images: brief.images,
+  ...(brief.portable?.studio ? { source: brief.portable.studio.source } : {}),
   created: brief.created,
 })
 export function titleFor(task: string) {

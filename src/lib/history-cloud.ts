@@ -1,5 +1,6 @@
+import { briefInput } from './briefs'
 import { createClient } from '@supabase/supabase-js'
-import { finishedEvents, finishedPhase, withCover, type CreativeHistory } from './creative-history'
+import { pieceEvents, finishedPhase, withCover, type CreativeHistory } from './creative-history'
 import { Problem } from './model'
 
 // Only called after session verification. The service client bypasses RLS, so all
@@ -13,6 +14,32 @@ export function cloudHistory(url: string, key: string, owner: string): CreativeH
     if (error) throw new Problem(503, 'Work is unavailable. Check the history migration.')
   }
   return {
+    // OAuth connections cannot write arbitrary briefs. Publish only a new
+    // design linked to an existing image in this owner's matching project.
+    async publish(input) {
+      const { id, project, title, ...body } = briefInput.parse(input)
+      const source = body.portable?.studio?.source
+      if (!source || body.portable?.project !== project)
+        throw new Problem(422, 'Missing design source.')
+      const session = await table()
+        .select('id')
+        .eq('owner', owner)
+        .eq('id', source.id)
+        .eq('project', project)
+        .maybeSingle()
+      check(session.error)
+      if (!session.data) throw new Problem(404, 'Project session unavailable.')
+      const art = await admin
+        .from('slo_creative_art')
+        .select('attempt')
+        .eq('owner', owner)
+        .eq('id', source.id)
+        .eq('attempt', source.attempt)
+        .maybeSingle()
+      check(art.error)
+      if (!art.data) throw new Problem(404, 'Background unavailable.')
+      check((await admin.from('slo_briefs').insert({ owner, id, project, title, body })).error)
+    },
     async list(offset) {
       const { data, error } = await table()
         .select('id,project,task,created,phase,winner,choice')
@@ -78,7 +105,7 @@ export function cloudHistory(url: string, key: string, owner: string): CreativeH
         created,
         brief,
         phase: finishedPhase,
-        events: finishedEvents,
+        events: pieceEvents(brief),
       })
       if (error?.code === '23505') return false
       check(error)

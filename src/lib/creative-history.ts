@@ -6,6 +6,7 @@ const attempt = z.number().int().min(1).max(10)
 export const parentSchema = z.strictObject({ loop_id: z.uuid(), attempt })
 export type Parent = z.infer<typeof parentSchema>
 export type HistoryBrief = {
+  studio?: import('./portable').Portable
   project: string
   task: string
   direction: string
@@ -14,6 +15,7 @@ export type HistoryBrief = {
   parent?: Parent
 }
 export type HistoryStart = HistoryBrief & {
+  generatedModel?: string
   autonomous?: {
     model: string
     director_provider?: 'gemini' | 'claude'
@@ -104,6 +106,7 @@ export type Session = HistorySummary & {
   version: number
 }
 export interface CreativeHistory {
+  publish?(input: import('./briefs').BriefInput): Promise<void>
   list(offset: number): Promise<HistoryEntry[]>
   get(id: string): Promise<Session | null>
   image(id: string, attempt: number): Promise<string | null>
@@ -120,6 +123,10 @@ export const finishedPhase = 'finished'
 export const finishedEvents: HistoryEvent[] = [
   { kind: 'image', attempt: 1, model: 'upload', estimate: null, tokens: null },
 ]
+export const pieceEvents = (brief: HistoryStart) =>
+  brief.generatedModel
+    ? finishedEvents.map((e) => ({ ...e, model: brief.generatedModel! }))
+    : finishedEvents
 export const historyAction = z.discriminatedUnion('action', [
   z.strictObject({
     action: z.literal('list'),

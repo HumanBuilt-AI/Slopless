@@ -199,6 +199,9 @@ test('a separate worker plans, critiques actual WebPs, edits the best eligible s
   assert.ok(!JSON.stringify(final).includes('linocut'))
   const session = await db.history!.get(id)
   assert.equal(session?.events.length, 10)
+  const designs = (await db.briefs())!
+  assert.deepEqual(designs.map((d) => d.source?.attempt).sort(), [1, 2, 3])
+  assert.ok(designs.every((d) => d.source?.id === id))
   assert.equal(session?.events.filter((e) => e.kind === 'request').at(-1)?.from, 2)
   assert.deepEqual(session?.events.filter((e) => e.kind === 'review').at(-1)?.claudeTokens, {
     input: 400,

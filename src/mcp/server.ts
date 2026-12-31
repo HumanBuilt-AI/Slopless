@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import { artPrompt, design } from './studio-output'
 import { sheet } from '../lib/portable'
 import { parentSchema, hasImage } from '../lib/creative-history'
 import { checkParent, finishedFields, finishedLimit, uploadMinutes } from '../lib/finished'
@@ -426,7 +428,7 @@ export function createSloplessServer(store: Store, origin: string) {
             .boolean()
             .default(false)
             .describe(
-              'Only true when the user explicitly wants to keep this session in Work, their private history in Slopless. Disclose retention before starting.',
+              'Only true with explicit consent to save in Work. Saved project attempts also create editable designs in Studio. Disclose both before starting. Generate backgrounds only and review without expecting type or logos.',
             ),
           branch_from: parentSchema
             .optional()
@@ -517,6 +519,7 @@ export function createSloplessServer(store: Store, origin: string) {
                 task: args.task,
                 direction: brief.direction.name,
                 text: brief.text,
+                ...(background && name ? { studio: brief.portable } : {}),
                 parent: branch_from,
                 references: style_ids.map((id) => ({
                   id,
@@ -581,10 +584,16 @@ export function createSloplessServer(store: Store, origin: string) {
       {
         title: 'Generate original artwork',
         description:
-          'One paid external request. For agents without a built-in image generator, or when the user asks for Slopless artwork or a creative loop. The user asking Slopless for artwork, or agreeing to your offer, is approval for the images that request needs. When you offer it, say that the prompt and selected references go to the provider. There is a daily image limit, so do not quote or ask about prices. Never retry automatically. Repeat the brief selection and task from get_design_brief with its brief_id. Set style_ids to 1–4 inspected reference IDs from that brief. Describe the new subject, format and visual traits in prompt. Returns one image. Available: ' +
+          'One paid external request. For agents without a built-in image generator, or when the user asks for Slopless artwork or a creative loop. The user asking Slopless for artwork, or agreeing to your offer, is approval for the images that request needs. When you offer it, say that the prompt and selected references go to the provider. There is a daily image limit, so do not quote or ask about prices. Never retry automatically. Repeat the brief selection and task from get_design_brief with its brief_id. Set style_ids to 1–4 inspected reference IDs from that brief. Describe the new subject, format and visual traits in prompt. Offer to keep project work in Work and Studio. For saved project designs return the background image, and explain that live type and logos appear in Studio. Judge background composition without expecting lettering. Available: ' +
           available.join(', '),
         inputSchema: {
           ...selectionFields,
+          save_history: z
+            .boolean()
+            .optional()
+            .describe(
+              'Standalone project only. Set true with explicit consent to keep the background in Work and an editable design in Studio. Loops inherit their original choice.',
+            ),
           loop_id: loopStep.loop_id.optional(),
           attempt: loopStep.attempt.optional(),
           confirmed_now: z
@@ -621,6 +630,7 @@ export function createSloplessServer(store: Store, origin: string) {
         style_ids,
         prompt,
         concept_name,
+        save_history,
         brief_id,
         mode,
         approved,
@@ -631,7 +641,11 @@ export function createSloplessServer(store: Store, origin: string) {
       }) => {
         if (!approved || !available.includes(provider))
           throw Error('Provider unavailable or missing approval.')
-        const { rows, briefId } = await loadBrief(store, args)
+        const { rows, briefId, brief, name } = await loadBrief(store, args)
+        if (save_history && (loop_id || !name || !store.history))
+          throw Error(
+            'Use a standalone project with Work enabled. Loops inherit their original save choice.',
+          )
         if (brief_id !== briefId || new Set(style_ids).size !== style_ids.length)
           throw Error('Refresh brief and select distinct references.')
         const images = await Promise.all(
@@ -660,18 +674,28 @@ export function createSloplessServer(store: Store, origin: string) {
               name: concept_name,
             })
           : undefined
+        const editable = !!name && !!(held?.state.saved || save_history)
         let result
         try {
-          result = await generate(provider, prompt, images, fetch, undefined, takeImage)
+          result = await generate(
+            provider,
+            editable ? artPrompt(prompt, brief.portable) : prompt,
+            images,
+            fetch,
+            undefined,
+            takeImage,
+          )
         } catch (error) {
           if (held && loops) await settle(loops, held, false)
           throw error
         }
         const { model, image } = result
         let loop
+        let stored = false
         if (held && loops) {
           try {
             loop = await settle(loops, held, true, result)
+            stored = true
           } catch {
             loop = {
               stop: true,
@@ -680,8 +704,66 @@ export function createSloplessServer(store: Store, origin: string) {
             }
           }
         }
+        let studio
+        if (editable && (!held || stored)) {
+          const id = held?.state.loop_id ?? randomUUID()
+          const n = held?.state.used ?? 1
+          try {
+            if (!held) {
+              const created = Date.now()
+              stored = !!(await store.history?.add(
+                id,
+                {
+                  project: name,
+                  task: args.task,
+                  direction: brief.direction.name,
+                  text: brief.text,
+                  references: style_ids.map((id) => ({
+                    id,
+                    title: rows.find((r) => r.id === id)!.title,
+                  })),
+                  provider,
+                  concepts: 1,
+                  target: 0,
+                  max_calls: 1,
+                  brief_id,
+                  created,
+                  expires: created,
+                  generatedModel: model,
+                },
+                image.data,
+              ))
+              if (!stored) throw Error('Work save failed.')
+            }
+            const doc = await design(
+              brief.portable,
+              id,
+              n,
+              image.data,
+              concept_name || (held ? 'Attempt ' + n + ' · ' + args.task : undefined),
+            )
+            if (store.history?.publish) await store.history.publish(doc)
+            else await store.saveBrief(doc)
+            studio = {
+              project: name,
+              id: doc.id,
+              attempt: n,
+              background_only: true,
+              copy: doc.portable?.studio?.layout.copy,
+            }
+          } catch {
+            studio = {
+              warning: stored
+                ? 'Background saved in Work. Studio save failed. Do not regenerate.'
+                : 'Image generated but Work save failed. Keep the returned image. Do not regenerate.',
+            }
+          }
+        }
         return {
-          content: [text(JSON.stringify({ model, mode, style_ids, brief_id, loop })), image],
+          content: [
+            text(JSON.stringify({ model, mode, style_ids, brief_id, loop, studio })),
+            image,
+          ],
         }
       },
     )

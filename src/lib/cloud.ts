@@ -313,7 +313,9 @@ export async function cloudStore(
     async briefs() {
       const { data, error } = await db
         .from('slo_briefs')
-        .select('id,project,title,created,direction:body->>direction,images:body->images')
+        .select(
+          'id,project,title,created,direction:body->>direction,images:body->images,source:body->portable->studio->source',
+        )
         .order('created', { ascending: false })
       // Slopless keeps working, without saved briefs, until the migration is applied.
       if (error && ['PGRST205', '42P01'].includes(error.code)) return null
